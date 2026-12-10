@@ -337,3 +337,17 @@
     animation: fit-ring-draw 0.7s cubic-bezier(0.2, 0.9, 0.3, 1);
   }
 }
+
+/* The desktop sidebar: full (248px) or an icon rail (64px). The wrapper carries data-sidebar and the
+   grid follows --sidebar-w, so the aside and the page always agree. Below lg there is no sidebar. */
+[data-sidebar="expanded"] {
+  --sidebar-w: 248px;
+}
+[data-sidebar="rail"] {
+  --sidebar-w: 64px;
+}
+@media (min-width: 1024px) {
+  [data-sidebar] {
+    transition: grid-template-columns 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}

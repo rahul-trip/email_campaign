@@ -45,15 +45,16 @@ export function SettingsPage() {
   const mapped = asked ? (LEGACY[asked] ?? asked) : undefined;
   const allowed = visibleItems(admin).flatMap((g) => g.items.map((i) => i.place));
   const wanted = (TABS as readonly string[]).includes(mapped ?? "") ? (mapped as Tab) : undefined;
+  const locked = Boolean(wanted) && !allowed.includes(wanted as Tab);
   const tab: Tab = wanted && allowed.includes(wanted) ? wanted : firstTab(admin);
   // A legacy or hidden tab in the address is replaced by the one shown, so a reload lands on it.
   useEffect(() => {
-    if (asked !== tab) void navigate({ to: "/settings", search: { tab }, replace: true });
+    if (asked !== tab && !locked) void navigate({ to: "/settings", search: { tab }, replace: true });
   }, [asked, tab, navigate]);
   const setup = useQuery({ queryKey: ["setup"], queryFn: () => ok(client.GET("/api/setup")), enabled: admin });
   const left = setup.data && !setup.data.done ? setup.data.items.filter((i) => i.status !== "ok").length : 0;
   return (
-    <SettingsLayout active={tab} subtitle={tab === "sender" && mode === "job" ? undefined : SUBTITLE[tab]}>
+    <SettingsLayout active={tab} subtitle={!locked && tab === "sender" && mode === "job" ? undefined : SUBTITLE[tab]}>
       {/* Setup check is the whole list, so the short reminder is not repeated there. */}
       {left > 0 && tab !== "setup" && (
         <Notice
@@ -68,17 +69,18 @@ export function SettingsPage() {
           {setup.data?.next ? setup.data.next.title : say("The engine works best with everything in place.", "Outbound works best with everything in place.")}
         </Notice>
       )}
-      {tab === "setup" && <SetupCheck />}
+      {locked && <Notice tone="warn" title="Admins only">Admins of this workspace connect chat apps and tokens. Ask one of them.</Notice>}
+      {!locked && tab === "setup" && <SetupCheck />}
       {tab === "sender" && <ProfileTab />}
-      {tab === "mailboxes" && <MailboxesTab />}
-      {tab === "limits" && <LimitsTab />}
-      {tab === "team" && <TeamTab />}
-      {tab === "plan" && <PlanTab />}
-      {tab === "chat" && <ChatAppsTab />}
-      {tab === "webhook" && <WebhookTab />}
-      {tab === "tokens" && <TokensTab />}
-      {tab === "me" && <ProfileMeTab />}
-      {tab === "security" && <SecurityTab />}
+      {!locked && tab === "mailboxes" && <MailboxesTab />}
+      {!locked && tab === "limits" && <LimitsTab />}
+      {!locked && tab === "team" && <TeamTab />}
+      {!locked && tab === "plan" && <PlanTab />}
+      {!locked && tab === "chat" && <ChatAppsTab />}
+      {!locked && tab === "webhook" && <WebhookTab />}
+      {!locked && tab === "tokens" && <TokensTab />}
+      {!locked && tab === "me" && <ProfileMeTab />}
+      {!locked && tab === "security" && <SecurityTab />}
     </SettingsLayout>
   );
 }

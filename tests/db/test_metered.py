@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -590,3 +591,31 @@ def test_a_model_call_with_a_charge_set_uses_no_ai_credits_either(
 def _window() -> tuple[datetime, datetime]:
     now = datetime.now(UTC)
     return now - timedelta(days=1), now + timedelta(days=1)
+
+
+def test_an_unusable_reusable_reply_is_not_replayed(factory: UnitOfWorkFactory, ws: str) -> None:
+    from outbound.providers.llm_json import ask_object
+
+    inner = FakeLlm()
+    llm = MeteredLlm(inner, meter(factory, ws), ttl=timedelta(days=30))
+    for _ in range(2):
+        with contextlib.suppress(Exception):  # FakeLlm text is not JSON
+            ask_object(llm, "s", "u")
+    # each ask is two calls (a reminder retry); neither pair may be answered from the cache
+    assert inner.calls == 4
+
+
+def test_an_unreadable_cache_entry_is_logged_and_replaced(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    from structlog.testing import capture_logs
+
+    inner = FakeLlm()
+    llm = MeteredLlm(inner, meter(factory, ws), ttl=timedelta(days=30))
+    llm.complete("s", "u")
+    llm.discard_last()
+    with capture_logs() as logs:
+        llm.complete("s", "u")
+    assert any(e["event"] == "cache_entry_unreadable" for e in logs)
+    llm.complete("s", "u")
+    assert inner.calls == 2

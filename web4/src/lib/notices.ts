@@ -20,10 +20,9 @@ export const str = (value: unknown): string | null => (typeof value === "string"
 /** What a notice says, in the words of the workspace it is about, and where it belongs. */
 export function describe(n: Notice, kind: Schemas["WorkspaceKind"] | undefined): Described {
   const words = DICTIONARY[modeOf(kind)];
-  const job = modeOf(kind) === "job";
   const d = n.data;
   const records = words.records.toLowerCase();
-  const draft = job ? ["intro note", "intro notes"] : ["draft", "drafts"];
+  const draft = [words.message.toLowerCase(), words.messages.toLowerCase()];
   const workspace = str(d.workspace_name) ?? "a workspace";
   const run = str(d.run_id);
   switch (n.kind) {

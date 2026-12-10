@@ -407,6 +407,11 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Risk:** `outbound/providers/adapters/tavily.py::TavilySearch` drops blocked addresses before extraction, but not one the vendor is redirected to. Our own reader checks after a redirect (`outbound/providers/adapters/jobboards.py::JobBoards`).
 - **Next:** none known short of not sending outside addresses to extraction.
 
+### R-97 · P3 · Operations: the shared call cache has no prune — open
+
+- **Risk:** `shared_call_cache` ([ADR 0055](adr/0055-shared-cache-for-public-vendor-answers.md)) keeps one row per public request and is never cleaned, so it grows with every new company searched. A row past its TTL is ignored but stays.
+- **Next:** delete rows older than 90 days from the worker's upkeep.
+
 ### R-87 · P2 · Sources: the Mojeek backup search is unproven — open
 
 - **Risk:** `outbound/providers/adapters/mojeek.py::MojeekSearch` has never been called live, and whether its `q` takes OR and parentheses with `site:` is unconfirmed. Its price is a conversion from GBP. The key test (`outbound/providers/keycheck.py::check_key`) cannot check the plan, so a key without storage rights is accepted.

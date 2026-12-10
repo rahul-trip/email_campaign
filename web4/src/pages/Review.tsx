@@ -21,7 +21,7 @@ import { readSkipped, useWide, writeSkipped } from "./review/local";
  * (`?message=`), so a reload or a shared link lands on the same one.
  */
 export function ReviewPage() {
-  const { mode, words } = useMode();
+  const { words } = useMode();
   const { workspace } = useCurrent();
   const toast = useToast();
   const navigate = useNavigate();
@@ -40,7 +40,7 @@ export function ReviewPage() {
   const queue = useQuery({
     queryKey: ["review"],
     queryFn: () => ok(client.GET("/api/review", { params: { query: { slim: true } } })),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   const boxes = useQuery({
     queryKey: ["mailboxes"],
@@ -98,6 +98,8 @@ export function ReviewPage() {
   const current = items[index];
   const sender = (boxes.data?.find((b) => b.is_default && b.status === "active") ?? boxes.data?.find((b) => b.status === "active"))?.address ?? null;
 
+  const noMailbox = !!boxes.data && !boxes.data.some((b) => b.status === "active");
+
   const pick = useCallback(
     (id: string | undefined) =>
       void navigate({
@@ -150,11 +152,11 @@ export function ReviewPage() {
   const subtitle = queue.data
     ? items.length
       ? `${items.length} ${items.length === 1 ? words.message.toLowerCase() : words.messages.toLowerCase()} to approve. Nothing reaches your mailbox until you approve it.`
-      : "Nothing is waiting for you."
+      : undefined
     : undefined;
 
   const panel = current && waiting.some((r) => r.message.id === current.message.id) ? (
-    <RewritingNote name={current.company.name ?? current.company.domain} />
+    <RewritingNote name={current.company.name ?? current.company.domain} onCancel={() => setRewriting((all) => all.filter((r) => r.message.id !== current.message.id))} />
   ) : current && (
     <DraftPanel
       key={current.message.id}
@@ -176,11 +178,7 @@ export function ReviewPage() {
   return (
     // Wrap the whole review page (including PageHeader) as the review shortcut context.
     <div data-review-context>
-      {wide && mode === "job" ? (
-        <h1 className="sr-only">{words.toApprove}</h1>
-      ) : (
-        <PageHeader title={wide ? words.toApprove : `${words.toApprove}${items.length ? ` · ${index + 1} of ${items.length}` : ""}`} subtitle={wide ? subtitle : undefined} />
-      )}
+      <PageHeader title={wide ? words.toApprove : `${words.toApprove}${items.length ? ` · ${index + 1} of ${items.length}` : ""}`} subtitle={wide ? subtitle : undefined} />
       {queue.isError ? (
         <ErrorState onRetry={() => void queue.refetch()} />
       ) : !queue.data ? (
@@ -209,12 +207,20 @@ export function ReviewPage() {
         <Empty
           title={`No ${words.messages.toLowerCase()} are waiting`}
           action={
-            <Link to="/runs" className={buttonClass("secondary")}>
-              See {words.searches.toLowerCase()}
-            </Link>
+            noMailbox ? (
+              <Link to="/settings" search={{ tab: "mailboxes" } as never} className={buttonClass("secondary")}>
+                Connect mailbox
+              </Link>
+            ) : (
+              <Link to="/runs" className={buttonClass("secondary")}>
+                See {words.searches.toLowerCase()}
+              </Link>
+            )
           }
         >
-          New ones appear here as the engine finishes writing them. Approved ones are saved as drafts in your mailbox within 15 minutes.
+          {noMailbox
+            ? "New ones appear here as the engine finishes writing them. Approved ones wait until you connect a mailbox."
+            : "New ones appear here as the engine finishes writing them. Approved ones are saved as drafts in your mailbox within 15 minutes."}
         </Empty>
       ) : wide ? (
         <MasterDetail
@@ -252,12 +258,6 @@ export function ReviewPage() {
           <NarrowChips all={queue.data} only={only} onOnly={setOnly} />
           <div className="flex items-center justify-between">
             <span className="flex flex-col">
-              {/* Job Search on a phone says "1 of 5" once, in the title (screen 6e). */}
-              {mode !== "job" && (
-                <span className="tnum text-body font-semibold text-ink">
-                  {index + 1} of {items.length}
-                </span>
-              )}
               <ReviewedToday reviewed={reviewed} />
             </span>
             <span className="flex gap-1">

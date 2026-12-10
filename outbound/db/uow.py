@@ -41,6 +41,7 @@ from outbound.db.repositories.plans_lead import LeadPlanRepository
 from outbound.db.repositories.policies import CountryPolicyRepository
 from outbound.db.repositories.proof_pages import ProofPageRepository
 from outbound.db.repositories.reports import ReportRepository
+from outbound.db.repositories.shared_cache import SharedCallCacheRepository
 from outbound.db.repositories.suppressions import SuppressionRepository
 from outbound.db.repositories.workspaces import (
     CampaignRepository,
@@ -99,6 +100,7 @@ class UnitOfWork:
         self.platform_settings = PlatformSettingsRepository(self.session)
         self.runs = RunRepository(*args)
         self.calls = ProviderCallRepository(*args)
+        self.shared_calls = SharedCallCacheRepository(self.session)
         self.erasure = ErasureRepository(*args)
         self.reports = ReportRepository(*args)
         self.own_workspace = OwnWorkspaceRepository(self.session, self.workspace_id)

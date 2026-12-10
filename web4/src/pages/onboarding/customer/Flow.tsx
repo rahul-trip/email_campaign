@@ -16,8 +16,8 @@ import { Safety } from "./Safety";
 
 const STEPS: StepDef[] = [
   { id: 1, name: "Your company", about: "We read your website and draft what you sell." },
-  { id: 2, name: "ICP brief", about: "The kind of account and the people you want to reach." },
-  { id: 3, name: "Proof & CTA", about: "Your proof points, your ask, and who to leave alone." },
+  { id: 2, name: "Ideal Customer Profile", about: "The kind of account and the people you want to reach." },
+  { id: 3, name: "Proof and call to action", about: "Your proof points, your ask, and who to leave alone." },
   { id: 4, name: "Preview accounts", about: "See a few matching accounts and a sample email." },
   { id: 5, name: "Mailbox & safety", about: "Connect your mailbox; approved drafts are saved there." },
 ];

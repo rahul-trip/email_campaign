@@ -68,10 +68,10 @@ export function RecordsPage() {
     queryKey: ["companies", "records", search],
     queryFn: () => ok(client.GET("/api/companies", { params: { query: { ...query, sort, direction, include: "summary", limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE } } })),
     placeholderData: keepPreviousData,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   const inArchive = tab === "archived";
-  const counts = useQuery({ queryKey: ["companies", "counts", query], queryFn: () => filterCounts(query), placeholderData: keepPreviousData, refetchInterval: 15_000 });
+  const counts = useQuery({ queryKey: ["companies", "counts", query], queryFn: () => filterCounts(query), placeholderData: keepPreviousData, refetchInterval: 30_000 });
   // A tab keeps the other filters, so its number is counted with them.
   const liveQuery = { ...listQuery(search, "tab"), archived: undefined };
   const archivedQuery = { ...liveQuery, archived: true as const };
@@ -158,12 +158,10 @@ export function RecordsPage() {
         {/* Do not offer Run search / Add action links to a read-only viewer. */}
         {!readOnly && (
           <div className="flex flex-wrap items-center gap-2">
-            {/* Job Search: a search is where most companies come from. It opens Searches, where a search is started. */}
-            {job && (
-              <Link to="/runs" className={buttonClass("secondary")}>
-                <Play className="size-4" aria-hidden /> Run search
-              </Link>
-            )}
+            {/* A search is where most companies come from. It opens Searches, where a search is started. */}
+            <Link to="/runs" className={buttonClass("secondary")}>
+              <Play className="size-4" aria-hidden /> Run search
+            </Link>
             <Link to="/targets" className={buttonClass("primary")}>
               <Plus className="size-4" aria-hidden /> {job ? "Add a company" : `Add ${words.records.toLowerCase()}`}
             </Link>

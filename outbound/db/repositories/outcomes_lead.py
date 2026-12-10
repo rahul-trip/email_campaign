@@ -1,5 +1,6 @@
-"""What came of each company (``lead_outcomes``), for a job seeker: replied, interview, not here,
-or a no. The engine never reads it. Also the one definition of "contacted"."""
+"""What came of each company (``lead_outcomes``): replied, a no, and a job seeker's interview or
+not here or a seller's meeting or not now. The engine never reads it. Also the one definition
+of "contacted"."""
 
 from __future__ import annotations
 
@@ -93,8 +94,9 @@ class LeadOutcomeRepository(ScopedRepository):
         )
         return True
 
-    def counts(self) -> dict[str, int]:
-        """``contacted``, ``waiting`` (contacted, no outcome) and each outcome's count."""
+    def counts(self, kinds: Collection[LeadOutcome] = tuple(LeadOutcome)) -> dict[str, int]:
+        """``contacted``, ``waiting`` (contacted, no outcome) and the count of each of ``kinds``
+        (the outcomes the workspace's kind records)."""
         reached = self._session.scalar(
             select(func.count())
             .select_from(CompanyRow)
@@ -106,6 +108,6 @@ class LeadOutcomeRepository(ScopedRepository):
             .group_by(LeadOutcomeRow.outcome)
         ).all()
         by_outcome = {row[0]: row[1] for row in rows}
-        counts = {o.value: int(by_outcome.get(o, 0)) for o in LeadOutcome}
+        counts = {o.value: int(by_outcome.get(o, 0)) for o in kinds}
         total = int(reached or 0)
         return {"contacted": total, "waiting": total - sum(counts.values()), **counts}

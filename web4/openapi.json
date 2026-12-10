@@ -6270,12 +6270,14 @@
         "type": "object"
       },
       "LeadOutcome": {
-        "description": "What came of a company, for a job seeker (``lead_outcomes``). A note the person keeps;\nnothing reads it but the reports.",
+        "description": "What came of a company (``lead_outcomes``). A note the person keeps; nothing reads it but\nthe reports. A job seeker records ``SEEKER_OUTCOMES``, a seller ``SELLER_OUTCOMES``.",
         "enum": [
           "replied",
           "interview",
           "not_here",
-          "no"
+          "no",
+          "meeting",
+          "not_now"
         ],
         "title": "LeadOutcome",
         "type": "string"
@@ -8189,16 +8191,52 @@
             "type": "integer"
           },
           "interview": {
-            "title": "Interview",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview"
+          },
+          "meeting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting"
           },
           "no": {
             "title": "No",
             "type": "integer"
           },
           "not_here": {
-            "title": "Not Here",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Here"
+          },
+          "not_now": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Now"
           },
           "replied": {
             "title": "Replied",
@@ -8213,8 +8251,6 @@
           "contacted",
           "waiting",
           "replied",
-          "interview",
-          "not_here",
           "no"
         ],
         "title": "OutcomeCountsOut",
@@ -10931,6 +10967,19 @@
         "title": "RequestCreditsIn",
         "type": "object"
       },
+      "ResetCheckOut": {
+        "properties": {
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid"
+        ],
+        "title": "ResetCheckOut",
+        "type": "object"
+      },
       "ResetIn": {
         "additionalProperties": false,
         "properties": {
@@ -11456,6 +11505,41 @@
         "title": "RunCallOut",
         "type": "object"
       },
+      "RunExplanationOut": {
+        "description": "A seller's search that added nothing: what it looked at and the likely reasons.",
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "left_out": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Left Out",
+            "type": "object"
+          },
+          "looked_at": {
+            "title": "Looked At",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/SearchReasonOut"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "looked_at",
+          "added",
+          "left_out",
+          "reasons"
+        ],
+        "title": "RunExplanationOut",
+        "type": "object"
+      },
       "RunIn": {
         "additionalProperties": false,
         "properties": {
@@ -11757,6 +11841,36 @@
           "detail"
         ],
         "title": "RunStepOut",
+        "type": "object"
+      },
+      "SearchReasonOut": {
+        "properties": {
+          "code": {
+            "enum": [
+              "too_narrow",
+              "none_in_region",
+              "all_contacted",
+              "over_limit",
+              "not_judged"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "SearchReasonOut",
         "type": "object"
       },
       "SeekerPreferencesIn": {
@@ -12478,6 +12592,105 @@
           "name"
         ],
         "title": "SignInWorkspaceOut",
+        "type": "object"
+      },
+      "SignalOut": {
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "date": {
+            "default": "",
+            "title": "Date",
+            "type": "string"
+          },
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "news",
+              "trigger",
+              "hiring",
+              "tech",
+              "hook"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "matters": {
+            "default": "",
+            "title": "Matters",
+            "type": "string"
+          },
+          "seen": {
+            "default": "",
+            "title": "Seen",
+            "type": "string"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id",
+          "company_name",
+          "domain",
+          "kind",
+          "headline"
+        ],
+        "title": "SignalOut",
+        "type": "object"
+      },
+      "SignalsListOut": {
+        "properties": {
+          "by_kind": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Kind",
+            "type": "object"
+          },
+          "companies": {
+            "title": "Companies",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SignalOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "companies",
+          "by_kind"
+        ],
+        "title": "SignalsListOut",
         "type": "object"
       },
       "SkipCheckIn": {
@@ -13377,6 +13590,17 @@
               }
             ],
             "title": "Do It At"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
           },
           "email": {
             "anyOf": [
@@ -19133,6 +19357,49 @@
         ]
       }
     },
+    "/api/auth/password/reset/{token}": {
+      "get": {
+        "description": "Public. Whether a reset link can still be used, without using it up, so the page can show\na dead link before a person types a password. The answer is only ``valid`` true or false and\nnames no account. Rate-limited per token and per client.",
+        "operationId": "reset_check_api_auth_password_reset__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Check",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/remove-my-data": {
       "post": {
         "description": "Public. Sends a confirmation link to the address; never says whether we held it.",
@@ -19810,7 +20077,9 @@
                     "replied",
                     "interview",
                     "not_here",
-                    "no"
+                    "no",
+                    "meeting",
+                    "not_now"
                   ],
                   "type": "string"
                 },
@@ -20239,7 +20508,9 @@
                     "replied",
                     "interview",
                     "not_here",
-                    "no"
+                    "no",
+                    "meeting",
+                    "not_now"
                   ],
                   "type": "string"
                 },
@@ -21136,7 +21407,7 @@
     },
     "/api/companies/{company_id}/outcome": {
       "put": {
-        "description": "Record what came of a company (replied, interview, not hiring in my country, a no), or\nclear it with ``outcome`` null. Only for a job-seeker workspace. The engine does not read\nit and nothing is sent.",
+        "description": "Record what came of a company, or clear it with ``outcome`` null. A job seeker records\nreplied, interview, not_here or no; a seller replied, meeting, not_now or no (another\nkind's value is 409 ``outcome_not_for_workspace``). The engine does not read it and\nnothing is sent.",
         "operationId": "set_outcome_api_companies__company_id__outcome_put",
         "parameters": [
           {
@@ -23758,7 +24029,26 @@
     },
     "/api/me/notifications": {
       "get": {
+        "description": "The person's notices. With ``workspace_id``, only that workspace's (it only ever filters\ntheir own notices), and ``unread`` counts the same set.",
         "operationId": "notifications_api_me_notifications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -23769,6 +24059,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Notifications",
@@ -25197,6 +25497,49 @@
         ]
       }
     },
+    "/api/runs/{run_id}/explanation": {
+      "get": {
+        "description": "Sellers: why a search added few or no companies, in the likely reasons (ICP too narrow,\nnothing in the region or sources, all already contacted). Worked out from the run's stored\ncandidates, nothing new is read. A job seeker's workspace answers 409 (it has\n``/screening``).",
+        "operationId": "run_explanation_api_runs__run_id__explanation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunExplanationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Explanation",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/api/runs/{run_id}/leads": {
       "get": {
         "description": "Every lead the run moved, held, failed or deferred, each with its steps.",
@@ -26331,6 +26674,121 @@
         ]
       }
     },
+    "/api/signals": {
+      "get": {
+        "description": "Buying signals across every company: dated news and market triggers, then hiring,\ntechnology and hooks research noted. Newest first, undated last. Read only.",
+        "operationId": "signals_list_api_signals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "news",
+                    "trigger",
+                    "hiring",
+                    "tech",
+                    "hook"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 365,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since Days"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalsListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Signals List",
+        "tags": [
+          "leads"
+        ]
+      }
+    },
     "/api/status": {
       "get": {
         "operationId": "status_api_status_get",
@@ -26890,8 +27348,20 @@
     },
     "/api/triage/hot-leads": {
       "get": {
-        "description": "Every hot lead, best fit first, with one next action (approve the email, fix a flagged\none, send the LinkedIn message, add a person, retry, wait, skip by the person's plan, done),\nwhy, who to contact, what is ready, and the page where the action is done; and how many\nhave each action. The same rows the chat tool ``outbound_triage_hot_leads`` gives.",
+        "description": "Every hot lead, best fit first, with one next action (approve the email, fix a flagged\none, send the LinkedIn message, add a person, retry, wait, skip by the person's plan, done),\nwhy, who to contact, what is ready, and the page where the action is done; and how many\nhave each action. ``with_domain`` adds each company's website. The same rows the chat tool\n``outbound_triage_hot_leads`` gives.",
         "operationId": "hot_leads_api_triage_hot_leads_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "with_domain",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "With Domain",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -26902,6 +27372,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Hot Leads",

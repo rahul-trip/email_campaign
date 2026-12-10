@@ -10,7 +10,7 @@ import { readAttribution } from "../../app/attribution";
 import { forgetLinkTarget, linkTarget } from "../../app/signInLink";
 import { DICTIONARY } from "../../mode/dictionary";
 import { go, homeFor, inWorkspace, rememberWorkspace, useMe, type Me } from "../../app/session";
-import { Button } from "../../ui/core";
+import { Button, buttonClass } from "../../ui/core";
 import { Field } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
 import { FrameLoading, PasswordField, PublicFrame, QuietLink, passwordMeetsRule, TextInput, isDeadLink, problemMessage } from "./shared";
@@ -39,7 +39,7 @@ export function ForgotPassword() {
     <PublicFrame title="Reset your password" subtitle="We email you a link that works once, for 30 minutes.">
       {ask.isSuccess ? (
         <Notice tone="good" title="Check your email">
-          If {email.trim()} can sign in or has an invitation, we have emailed it. It can take a minute or two; look in spam as well.
+          If an account exists for {email.trim()}, we have emailed a reset link. It can take a minute or two; look in spam as well.
         </Notice>
       ) : (
         <form onSubmit={submit} noValidate className="space-y-4">
@@ -47,7 +47,7 @@ export function ForgotPassword() {
             {(props) => <TextInput {...props} ref={emailRef} type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />}
           </Field>
           <Button type="submit" variant="primary" busy={ask.isPending} disabled={!email.trim()} className="w-full">
-            Email me a link
+            Email me a reset link
           </Button>
         </form>
       )}
@@ -67,8 +67,29 @@ export function ResetPassword({ token }: { token: string }) {
     onSuccess: (me) => go(landing(me)),
     onError: (error) => (isDeadLink(error) ? undefined : passwordRef.current?.focus()),
   });
+  // Ask first whether the link still works, so a dead one never shows the form. If that check
+  // itself fails (offline, or asked too often) the form shows as before and the save still says.
+  const check = useQuery({
+    queryKey: ["reset-link", token],
+    queryFn: () => ok(client.GET("/api/auth/password/reset/{token}", { params: { path: { token } } })),
+    enabled: Boolean(token),
+    retry: false,
+    staleTime: Infinity,
+  });
   const mismatch = again !== "" && again !== password;
   const dead = reset.isError && isDeadLink(reset.error);
+  if (token && check.isPending) return <FrameLoading title="Checking your reset link" />;
+  if (token && check.data?.valid === false)
+    return (
+      <PublicFrame title="This link cannot be used">
+        <Notice tone="error" title="This reset link has run out">
+          Reset links work once and expire after 30 minutes. This one was used or has run out. Your password has not changed.
+        </Notice>
+        <a href="/forgot-password" className={buttonClass("primary", "md", "w-full text-center")}>
+          Email me a new reset link
+        </a>
+      </PublicFrame>
+    );
   if (!token)
     return (
       <PublicFrame title="This link is incomplete">
@@ -120,6 +141,8 @@ export function ResetPassword({ token }: { token: string }) {
  */
 export function SignInLink({ token }: { token: string }) {
   const [asked] = useState(linkTarget);
+  const [again, setAgain] = useState(asked?.email ?? "");
+  const resend = useMutation({ mutationFn: () => ok(client.POST("/api/auth/sign-in-link", { body: { email: again.trim() } })) });
   const use = useMutation({
     mutationFn: () => ok(client.POST("/api/auth/sign-in-link/use", { body: { token, attribution: readAttribution() } })),
     onSuccess: (me) => {
@@ -137,9 +160,20 @@ export function SignInLink({ token }: { token: string }) {
           <Notice tone="warn" title={token ? "It was used, replaced or has expired" : "The link is missing its code"}>
             A sign-in link works once, for 15 minutes, and a newer one replaces it. Ask for a new one, or use your password.
           </Notice>
-          <a href="/sign-in" className="inline-flex min-h-10 w-full items-center justify-center rounded-control bg-primary px-4 text-body font-semibold text-primary-ink hover:bg-primary-hover">
-            Back to sign in
-          </a>
+          {resend.isSuccess ? (
+            <Notice tone="good" title="Check your email">
+              If that address can sign in by email, a new link is on its way. It works once, for 15 minutes.
+            </Notice>
+          ) : (
+            <>
+              <Field label="Your email">{(props) => <TextInput {...props} type="email" autoComplete="email" placeholder="name@company.com" value={again} onChange={(e) => setAgain(e.target.value)} />}</Field>
+              <Button variant="primary" busy={resend.isPending} disabled={!again.includes("@")} onClick={() => resend.mutate()} className="w-full">
+                Email me a new link
+              </Button>
+              {resend.isError && <p role="alert" className="text-small text-error">We could not send a link just now. Try again.</p>}
+            </>
+          )}
+          <QuietLink href="/sign-in">Use your password</QuietLink>
         </>
       ) : (
         <>
@@ -211,14 +245,14 @@ export function RemoveMyData({ token }: { token: string }) {
           }}
         >
           <Field label="Your work email" error={missingAt ? 'That address is missing an "@". Check it and try again.' : ask.isError ? problemMessage(ask.error) : null}>
-            {(props) => <TextInput {...props} ref={emailRef} type="email" autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />}
+            {(props) => <TextInput {...props} ref={emailRef} type="email" autoComplete="email" placeholder="name@company.com" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />}
           </Field>
           <Button type="submit" variant="primary" busy={ask.isPending} disabled={!email.trim()} className="w-full">
-            Email me a link
+            Send confirmation link
           </Button>
         </form>
       )}
-      <QuietLink href="/">Back to Outbound</QuietLink>
+      <QuietLink href="/welcome/customer">What is Outbound?</QuietLink>
     </PublicFrame>
   );
 }
@@ -365,5 +399,21 @@ function SignInFirst({ token, email, signedInAs }: { token: string; email: strin
         </Button>
       )}
     </div>
+  );
+}
+
+// ------------------------------------------------------------------ unknown address
+
+/** An address that matches nothing, outside a workspace: say so, and offer the way in. */
+export function PageNotFound() {
+  return (
+    <PublicFrame title="Page not found" subtitle="That address does not lead anywhere. The link may be old or mistyped.">
+      <a href="/sign-in" className="inline-flex min-h-10 w-full items-center justify-center rounded-control bg-primary px-4 text-body font-semibold text-primary-ink hover:bg-primary-hover">
+        Go to sign in
+      </a>
+      <Button variant="secondary" onClick={() => window.history.back()} className="w-full">
+        Back
+      </Button>
+    </PublicFrame>
   );
 }

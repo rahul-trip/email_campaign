@@ -410,6 +410,18 @@ CREATE TABLE platform_issues (         -- the admin notice board (0056); platfor
 CREATE UNIQUE INDEX uq_platform_issues_key ON platform_issues (issue_key);
 ```
 
+```sql
+CREATE TABLE shared_call_cache (       -- public vendor answers shared by every workspace (0057, ADR 0055); platform table, no RLS
+  id            TEXT PRIMARY KEY,
+  provider      TEXT NOT NULL,
+  operation     TEXT NOT NULL,
+  request_hash  TEXT NOT NULL,        -- the hash only, never the request
+  response      JSON NOT NULL,        -- a public answer: never an address, a name, a profile or workspace text
+  created_at    TIMESTAMP NOT NULL,   -- read against the call's TTL
+  UNIQUE (provider, operation, request_hash)
+);                                      -- no workspace_id: it cannot say who asked; grants SELECT, INSERT, UPDATE, DELETE
+```
+
 `audit_log` grants only `SELECT, INSERT`; `user_activity` grants `SELECT, INSERT, UPDATE, DELETE`
 so a deleted account's rows can be anonymised and old rows pruned
 ([ADR 0052](../adr/0052-a-user-activity-log-separate-from-the-audit-log.md)).
@@ -564,13 +576,14 @@ CREATE TABLE lead_plans (                          -- migration 0039, ADR 0041
 -- lead_plan_set / lead_plan_cleared on the company. Deleted with the lead and the workspace.
 -- Row-level security as for every tenant table.
 
-CREATE TABLE lead_outcomes (                       -- migration 0049, job seekers only
+CREATE TABLE lead_outcomes (                       -- migration 0049; 0058 adds meeting, not_now
   company_id   TEXT NOT NULL,                      -- tenant-bound FK, ON DELETE CASCADE; one per lead
                                                    -- (UNIQUE workspace_id, company_id)
-  outcome      TEXT NOT NULL CHECK (outcome IN ('replied','interview','not_here','no')),
+  outcome      TEXT NOT NULL CHECK (outcome IN ('replied','interview','not_here','no','meeting','not_now')),
   set_by       TEXT NOT NULL                       -- the actor, e.g. user:<id>
 );
--- What came of a company, as the person recorded it ('not_here': not hiring in my country). The
+-- What came of a company, as the person recorded it ('not_here': not hiring in my country; a job
+-- seeker records replied/interview/not_here/no, a seller replied/meeting/not_now/no). The
 -- engine never reads it. Events lead_outcome_set / lead_outcome_cleared keep the history. Deleted
 -- with the lead and the workspace. Row-level security as for every tenant table.
 

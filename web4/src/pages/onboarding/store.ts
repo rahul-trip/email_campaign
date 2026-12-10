@@ -12,10 +12,23 @@ import { useSetup } from "../../lib/setup";
 
 // ------------------------------------------------------------------ the "Saved automatically" stamp
 
-let stamp: Date | null = null;
+const STAMP_KEY = "ob.saved-at";
+let stamp: Date | null = (() => {
+  try {
+    const at = Number(window.localStorage.getItem(STAMP_KEY));
+    return at ? new Date(at) : null;
+  } catch {
+    return null;
+  }
+})();
 const listeners = new Set<() => void>();
 export function markSaved() {
   stamp = new Date();
+  try {
+    window.localStorage.setItem(STAMP_KEY, String(stamp.getTime()));
+  } catch {
+    // the stamp is only a courtesy
+  }
   for (const l of listeners) l();
 }
 export const useSavedStamp = (): Date | null =>

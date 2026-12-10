@@ -8,7 +8,7 @@ test("the guided tour never covers a page other than Today", async ({ page }) =>
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.waitForTimeout(1200); // the tour waits 600ms for the menu before it opens
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("link", { name: "Today" }).first().click();
+  await page.getByRole("link", { name: "Your desk" }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
@@ -33,7 +33,7 @@ test("To approve fits a phone with a long sender address, and Approve stays abov
   const approve = page.getByRole("button", { name: new RegExp(address) });
   await expect(approve).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  const menu = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  const menu = await page.getByRole("navigation", { name: "Tabs" }).boundingBox();
   const button = await approve.boundingBox();
   expect(button!.y + button!.height).toBeLessThanOrEqual(menu!.y);
 });
@@ -63,7 +63,7 @@ test("a plan note without a next step survives a reload; the palette lists each 
   await expect(page.getByText("Choose a next step to save it.")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });
-  await expect(palette.getByRole("option", { name: "Reports" })).toHaveCount(1);
+  await expect(palette.getByRole("option", { name: "Scoreboard" })).toHaveCount(1);
 });
 
 test("automatic searching says one thing while setup is unfinished", async ({ page }) => {

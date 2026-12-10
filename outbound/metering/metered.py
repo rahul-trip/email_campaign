@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -18,6 +19,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
+
+from sqlalchemy.exc import SQLAlchemyError
 
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
@@ -62,7 +65,7 @@ FINDER_TTL = timedelta(days=90)
 VERIFIER_TTL = timedelta(days=90)
 RESOLVER_TTL = timedelta(days=90)
 SEARCH_TTL = timedelta(days=30)
-CODE_HOST_TTL = timedelta(days=1)
+CODE_HOST_TTL = timedelta(days=7)
 JOB_BOARD_TTL = timedelta(hours=6)  # open roles change daily; a re-check asks fresh
 NEWS_TTL = timedelta(days=7)  # "recent" must stay recent when a lead is researched again
 # Sources of who is hiring now are kept no longer than the hiring they report.
@@ -136,6 +139,20 @@ def request_hash(provider: str, operation: str, request: Mapping[str, Any]) -> s
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+_PUBLIC: ContextVar[bool] = ContextVar("public_data", default=False)
+
+
+@contextmanager
+def public_data() -> Iterator[None]:
+    """Mark the calls made inside as asking only about public things (a company's name or its own
+    pages, never a person). A wrapper allowed to share (ADR 0055) shares only inside this."""
+    token = _PUBLIC.set(True)
+    try:
+        yield
+    finally:
+        _PUBLIC.reset(token)
+
+
 class Meter:
     def __init__(
         self,
@@ -165,20 +182,28 @@ class Meter:
         decode: Callable[[dict[str, Any]], Any],
         asked: str = "",
         got: Callable[[Any], str] | None = None,
+        shared: bool = False,
     ) -> Any | None:
-        """A stored answer to this exact request, recorded as a free cache hit; else ``None``."""
+        """A stored answer to this exact request, recorded as a free cache hit; else ``None``.
+        ``shared`` also looks in the platform cache of public answers (ADR 0055)."""
         digest = request_hash(provider, operation, request)
         scope = current_scope()
         if scope.fresh:
             return None
         with self._uow(self._workspace_id) as uow:
-            stored = uow.calls.cached_response(provider, operation, digest, self._clock() - ttl)
+            since = self._clock() - ttl
+            stored = uow.calls.cached_response(provider, operation, digest, since)
+            if stored is None and shared:
+                stored = uow.shared_calls.get(provider, operation, digest, since)
             if stored is None:
                 return None
             try:
                 result = decode(stored)
             except (ValueError, KeyError):
-                return None  # an unreadable entry is a miss, not an error
+                # An unreadable entry (say, after a schema change) is a miss, not an error. The
+                # fresh answer is recorded newer, so it replaces this one.
+                log.warning("cache_entry_unreadable", provider=provider, operation=operation)
+                return None
             uow.calls.record(
                 provider=provider,
                 operation=operation,
@@ -255,14 +280,16 @@ class Meter:
         asked: str = "",
         got: Callable[[T], str] | None = None,
         tokens: Callable[[T], tuple[str, int, int]] | None = None,
+        shared: bool = False,
     ) -> T:
         """Cache, cap, call, record. ``found`` false makes the entry a miss (still reusable).
         ``asked`` and ``got`` say in words what was asked and what came back; they are kept on
         the ledger row for the lead page."""
         if ttl is not None:
             cached: T | None = self.lookup(
-                provider, operation, request, ttl=ttl, decode=decode, asked=asked, got=got
-            )
+                provider, operation, request, ttl=ttl, decode=decode, asked=asked, got=got,
+                shared=shared,
+            )  # fmt: skip
             if cached is not None:
                 return cached
 
@@ -298,7 +325,24 @@ class Meter:
             detail=_detail(asked, got(result) if got else ""),
             tokens=tokens(result) if tokens else None,
         )
+        if shared and ttl is not None:
+            self._share(provider, operation, request, encode(result))
         return result
+
+    def _share(
+        self, provider: str, operation: str, request: Mapping[str, Any], response: dict[str, Any]
+    ) -> None:
+        """Keep a public answer for every workspace. Best effort: a failure here never fails
+        the call that already succeeded."""
+        try:
+            with self._uow(self._workspace_id) as uow:
+                uow.shared_calls.put(
+                    provider, operation, request_hash(provider, operation, request),
+                    response, self._clock(),
+                )  # fmt: skip
+                uow.commit()
+        except SQLAlchemyError:
+            log.warning("shared_cache_write_failed", provider=provider, operation=operation)
 
     def _enforce_cap(
         self, provider: str, operation: str, request: Mapping[str, Any], asked: str = ""
@@ -371,6 +415,7 @@ class MeteredFinder:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def find(self, person: PersonQuery, domain: str) -> FinderResult:
@@ -397,6 +442,7 @@ class MeteredVerifier:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def verify(self, email: str) -> VerificationResult:
@@ -429,6 +475,7 @@ class MeteredResolver:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
         self.realtime = bool(getattr(inner, "realtime", False))  # its answer comes with the call
 
@@ -478,10 +525,19 @@ def _decode_resolution(stored: dict[str, Any]) -> ResolutionResult:
 
 
 class MeteredSearch:
-    def __init__(self, inner: SearchProvider, meter: Meter, *, ttl: timedelta = SEARCH_TTL) -> None:
+    def __init__(
+        self,
+        inner: SearchProvider,
+        meter: Meter,
+        *,
+        ttl: timedelta = SEARCH_TTL,
+        shared: bool = False,
+    ) -> None:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
+        self._shared = shared  # share answers asked inside ``public_data()`` (ADR 0055)
         self.name = inner.name
 
     def search(
@@ -505,6 +561,7 @@ class MeteredSearch:
             encode=lambda hits: {"items": [h.model_dump(mode="json") for h in hits]},
             decode=lambda stored: [SearchHit.model_validate(i) for i in stored["items"]],
             found=bool,
+            shared=self._shared and _PUBLIC.get(),
             ttl=NEWS_TTL if topic == "news" else self._ttl,
             asked=_quote(query)
             + (", news" if topic == "news" else "")
@@ -524,7 +581,7 @@ class MeteredSearch:
             encode=lambda pages: {"items": [p.model_dump(mode="json") for p in pages]},
             decode=lambda stored: [PageText.model_validate(i) for i in stored["items"]],
             found=bool,
-            ttl=self._ttl,
+            ttl=self._ttl,  # never shared: a company's /team and /contact pages name people
             asked=", ".join(sorted(urls)[:3])
             + (f" +{len(urls) - 3} more" if len(urls) > 3 else ""),
             got=lambda pages: f"{len(pages)} of {len(urls)} pages read",
@@ -540,6 +597,7 @@ class MeteredGroups:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def members(self, legal_name: str) -> list[GroupMember]:
@@ -561,9 +619,12 @@ class MeteredLeadSource:
     """A company directory or index, cached per query like a search (a directory changes
     slowly; a new run with the same brief asks the same question)."""
 
-    def __init__(self, inner: LeadSource, meter: Meter, *, ttl: timedelta | None = None) -> None:
+    def __init__(
+        self, inner: LeadSource, meter: Meter, *, ttl: timedelta | None = None, shared: bool = False
+    ) -> None:
         self._inner = inner
         self._meter = meter
+        self._shared = shared
         self._ttl = ttl or SOURCE_TTL.get(inner.name, SEARCH_TTL)
         self.name = inner.name
 
@@ -585,6 +646,7 @@ class MeteredLeadSource:
             encode=lambda found: {"items": [m.model_dump(mode="json") for m in found]},
             decode=lambda stored: [CompanyMention.model_validate(i) for i in stored["items"]],
             found=bool,
+            shared=self._shared,
             ttl=self._ttl,
             asked=_quote(", ".join([*query.keywords, *query.regions]) or "the brief"),
             got=lambda found: f"{len(found)} companies",
@@ -592,13 +654,14 @@ class MeteredLeadSource:
 
 
 class MeteredCodeHost:
-    """A person's public code profile, cached for a day (a profile changes slowly, and the
+    """A person's public code profile, cached for a week (a profile changes slowly, and the
     same person is read again when they confirm or redraft). Free, but on the ledger."""
 
     def __init__(self, inner: CodeHost, meter: Meter, *, ttl: timedelta = CODE_HOST_TTL) -> None:
         self._inner = inner
         self._meter = meter
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def profile(self, username: str) -> CodeProfile | None:
@@ -622,10 +685,14 @@ class MeteredJobBoard:
     """A company's open roles from a public job board, cached for six hours (a re-check made
     inside ``call_scope(fresh=True)`` asks again). Free, but on the ledger."""
 
-    def __init__(self, inner: JobBoard, meter: Meter, *, ttl: timedelta = JOB_BOARD_TTL) -> None:
+    def __init__(
+        self, inner: JobBoard, meter: Meter, *, ttl: timedelta = JOB_BOARD_TTL, shared: bool = False
+    ) -> None:
         self._inner = inner
         self._meter = meter
+        self._shared = shared
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def postings(self, board: BoardRef) -> list[JobPosting]:
@@ -636,6 +703,7 @@ class MeteredJobBoard:
             run=lambda: self._inner.postings(board),
             encode=lambda found: {"items": [p.model_dump(mode="json") for p in found]},
             decode=lambda stored: [JobPosting.model_validate(i) for i in stored["items"]],
+            shared=self._shared,
             ttl=self._ttl,
             asked=_quote(f"{board.vendor}: {board.name}"),
             got=lambda found: f"{len(found)} open roles",
@@ -649,6 +717,7 @@ class MeteredJobBoard:
             run=lambda: self._inner.careers_links(url),
             encode=lambda found: {"items": [x.model_dump(mode="json") for x in found]},
             decode=lambda stored: [PageLink.model_validate(i) for i in stored["items"]],
+            shared=self._shared,
             ttl=self._ttl,
             asked=_quote(url),
             got=lambda found: f"{len(found)} links",
@@ -659,7 +728,8 @@ class MeteredLlm:
     """Model calls are priced per token and, by default, never replayed.
 
     Two identical prompts are usually asked for two different drafts, so a cache would be wrong
-    for copy. Pass ``ttl`` for a deterministic task such as classification.
+    for copy. Pass ``ttl`` for a deterministic task such as classification; ``ask_json`` and
+    ``ask_object`` call ``discard_last`` when a reply is unusable so it is never replayed.
     """
 
     def __init__(
@@ -674,6 +744,7 @@ class MeteredLlm:
         self._meter = meter
         self._prices = dict(DEFAULT_LLM_PRICES if prices is None else prices)
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
         self.model = inner.model
         self.max_tokens: int | None = getattr(inner, "max_tokens", None)
@@ -688,17 +759,19 @@ class MeteredLlm:
         temperature: float | None = None,
         max_tokens: int | None = None,
     ) -> LlmResult:
+        request = {
+            "model": self.model,
+            "system": system,
+            "user": user,
+            "json_mode": json_mode,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        self._last.request = request if self._ttl is not None else None
         return self._meter.call(
             provider=self.name,
             operation="complete",
-            request={
-                "model": self.model,
-                "system": system,
-                "user": user,
-                "json_mode": json_mode,
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            },
+            request=request,
             run=lambda: self._inner.complete(
                 system, user, json_mode=json_mode, temperature=temperature, max_tokens=max_tokens
             ),
@@ -711,16 +784,38 @@ class MeteredLlm:
             tokens=lambda r: (self.model, r.input_tokens, r.output_tokens),
         )
 
+    def discard_last(self) -> None:
+        """The caller could not use this thread's last reply: stop it being replayed. A newer,
+        empty entry is stored, which reads as unreadable, so the next identical ask is paid."""
+        request = getattr(self._last, "request", None)
+        if request is None:
+            return
+        self._last.request = None
+        self._meter.record(
+            self.name,
+            "complete",
+            request,
+            outcome=CallOutcome.MISS,
+            response={"discarded": True},
+        )
+
 
 class MeteredRegistry:
     """Registry lookups are free but rate-limited, so repeated names come from the ledger."""
 
     def __init__(
-        self, inner: CompanyRegistry, meter: Meter, *, ttl: timedelta = SEARCH_TTL
+        self,
+        inner: CompanyRegistry,
+        meter: Meter,
+        *,
+        ttl: timedelta = SEARCH_TTL,
+        shared: bool = False,
     ) -> None:
         self._inner = inner
         self._meter = meter
+        self._shared = shared
         self._ttl = ttl
+        self._last = threading.local()
         self.name = inner.name
 
     def search(self, company_name: str, *, max_results: int = 5) -> list[RegistryEntry]:
@@ -732,6 +827,7 @@ class MeteredRegistry:
             encode=lambda entries: {"items": [e.model_dump(mode="json") for e in entries]},
             decode=lambda stored: [RegistryEntry.model_validate(i) for i in stored["items"]],
             found=bool,
+            shared=self._shared,
             ttl=self._ttl,
             asked=_quote(company_name),
             got=lambda entries: (

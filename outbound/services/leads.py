@@ -26,6 +26,8 @@ from outbound.domain.entities import (
     ProviderCall,
 )
 from outbound.domain.enums import (
+    SEEKER_OUTCOMES,
+    SELLER_OUTCOMES,
     WORKABLE_CONTACT_STATUSES,
     CompanySource,
     CompanyStatus,
@@ -134,6 +136,15 @@ class LeadError(Exception):
     """The action cannot be done to this lead; the message says why in plain words."""
 
 
+class OutcomeNotForWorkspace(LeadError):
+    """The outcome is one the other kind of workspace records (a seller's meeting, a job
+    seeker's interview)."""
+
+    def __init__(self, outcome: LeadOutcome) -> None:
+        super().__init__("That outcome is not one this workspace records.")
+        self.outcome = outcome
+
+
 @dataclass(frozen=True)
 class FreshPerson:
     """Someone a people search added to the lead."""
@@ -188,7 +199,7 @@ class LeadDetail:
     messages: list[Message]
     notes: list[Note]
     plan: LeadPlan | None = None  # a person's own next step for it (``lead_plans``)
-    outcome: LeadOutcomeRecord | None = None  # what came of it, for a job seeker
+    outcome: LeadOutcomeRecord | None = None  # what came of it
     # For a held lead: the stage whose country check held it (gate, contacts, email, copy or
     # deliver), so the screen offers to skip the rule from there or earlier.
     held_at: PolicyStage | None = None
@@ -406,10 +417,15 @@ class LeadService:
         self, company_id: str, outcome: LeadOutcome | None, *, actor: str | None = None
     ) -> LeadOutcomeRecord | None:
         """Record what came of a company, or clear it (``outcome`` None). A note for the person:
-        the engine never reads it and nothing is sent. The same value again writes nothing."""
+        the engine never reads it and nothing is sent. The same value again writes nothing.
+        The value must be one this workspace's kind records (``OutcomeNotForWorkspace``)."""
         actor = actor or self._actor
         with self._uow(self._workspace_id) as uow:
             uow.companies.get(company_id)  # NotFound for an unknown lead or another workspace's
+            if outcome is not None and outcome not in (
+                SEEKER_OUTCOMES if kind_in(uow) is WorkspaceKind.JOB_SEEKER else SELLER_OUTCOMES
+            ):
+                raise OutcomeNotForWorkspace(outcome)
             if outcome is None:
                 uow.lead_outcomes.clear(company_id, actor=actor)
                 uow.commit()

@@ -2,7 +2,8 @@ import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Schemas } from "../../api/client";
 import { cx } from "../../lib/cx";
-import { OUTCOME_LABELS, OUTCOMES } from "../../lib/outcome";
+import { outcomeLabel, outcomesFor } from "../../lib/outcome";
+import type { Mode } from "../../mode/dictionary";
 import { PLAN_CHOICES, planChoice } from "../../lib/plan";
 import { describe, describeHold, HOLD_REASONS, LEAD_STATUSES, leadStatus } from "../../lib/status";
 import { useKind } from "../../lib/words";
@@ -15,12 +16,12 @@ import { CLEAR, listQuery, SOURCES, type FilterKey } from "./query";
 
 export type ActiveFilter = { key: FilterKey; label: string; off: SearchBag };
 
-/** A job seeker's records only: the server keeps no outcomes for a seller. */
-const OUTCOME_WORDS: Record<string, string> = {
+/** The Outcome filter's words, in the workspace's own wording. */
+const outcomeWords = (mode: Mode): Record<string, string> => ({
   any: "Any recorded",
   none: "Contacted, none recorded",
-  ...OUTCOME_LABELS,
-};
+  ...Object.fromEntries(outcomesFor(mode).map((o) => [o, outcomeLabel(mode, o)])),
+});
 
 /** Each filter that is on (the tab and the search box aside), with its words and how to remove it. */
 export function useActiveFilters(search: SearchBag): ActiveFilter[] {
@@ -31,9 +32,9 @@ export function useActiveFilters(search: SearchBag): ActiveFilter[] {
   const planned = query.plan_due === true ? (plan && query.plan !== "any" ? `${plan}, due now` : "Due now") : query.plan_due === false ? `${plan ?? "has a plan"}, not due` : plan;
   const labels: [FilterKey, string | undefined][] = [
     ["status", query.status && `Status: ${describe(leadStatus, query.status, kind).label}`],
-    ["hold", query.hold_reason && `Hold: ${describeHold(query.hold_reason, kind).label}`],
-    ["plan", planned && `Plan: ${planned}`],
-    ["outcome", query.outcome && `Outcome: ${OUTCOME_WORDS[query.outcome]}`],
+    ["hold", query.hold_reason && `Paused: ${describeHold(query.hold_reason, kind).label}`],
+    ["plan", planned && `Next step: ${planned}`],
+    ["outcome", query.outcome && `Outcome: ${outcomeWords(mode)[query.outcome] ?? query.outcome}`],
     ["country", query.country && `Country: ${countryName(query.country)}`],
     ["source", query.source && `Source: ${SOURCES[query.source]}`],
     ["fit", query.min_fit !== undefined ? `Fit ${query.min_fit}+` : undefined],
@@ -71,7 +72,8 @@ export function FilterBar({
   const plan = query.plan_due === true && !query.plan ? "due" : (query.plan ?? (query.plan_due === undefined ? "" : "due"));
   const fits = [60, 70, 80, 90, ...(query.min_fit !== undefined && ![60, 70, 80, 90].includes(query.min_fit) ? [query.min_fit] : [])];
 
-  const toggle = (key: "hot" | "roles", label: string, on: boolean, count: number | undefined, reason: string) => (
+  const toggle = (key: "hot" | "roles", label: string, on: boolean, count: number | undefined, reason: string) =>
+    !on && count === 0 ? null : (
     <FilterPill label={label} selected={on} count={on ? counts?.total : count} onToggle={() => set(on ? CLEAR[key] : { ...CLEAR[key], [key]: true })} disabledReason={reason} />
   );
 
@@ -84,14 +86,14 @@ export function FilterBar({
           </option>
         ))}
       </SelectPill>
-      <SelectPill name="Hold" on={labelOf("hold")} value={query.hold_reason ?? ""} onChange={(v) => pick("hold", "hold", v)}>
+      <SelectPill name="Paused" on={labelOf("hold")} value={query.hold_reason ?? ""} onChange={(v) => pick("hold", "hold", v)}>
         {HOLD_REASONS.map((h) => (
           <option key={h} value={h}>
             {describeHold(h, kind).label}
           </option>
         ))}
       </SelectPill>
-      <SelectPill name="Plan" on={labelOf("plan")} value={plan} onChange={(v) => pick("plan", "plan", v)}>
+      <SelectPill name="Next step" on={labelOf("plan")} value={plan} onChange={(v) => pick("plan", "plan", v)}>
         <option value="due">Due now</option>
         <option value="any">Has a plan</option>
         {PLAN_CHOICES.map((c) => (
@@ -100,11 +102,11 @@ export function FilterBar({
           </option>
         ))}
       </SelectPill>
-      {(mode === "job" || query.outcome) && (
+      {(
         <SelectPill name="Outcome" on={labelOf("outcome")} value={query.outcome ?? ""} onChange={(v) => pick("outcome", "outcome", v)}>
-          {["any", "none", ...OUTCOMES].map((o) => (
+          {["any", "none", ...outcomesFor(mode)].map((o) => (
             <option key={o} value={o}>
-              {OUTCOME_WORDS[o]}
+              {outcomeWords(mode)[o]}
             </option>
           ))}
         </SelectPill>

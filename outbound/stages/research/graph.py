@@ -65,6 +65,7 @@ from outbound.domain.placement import (
 from outbound.domain.qualification import Check, checks, denies, qualify
 from outbound.domain.ranking import is_decision_maker, is_role
 from outbound.logging import get_logger
+from outbound.metering.metered import public_data
 from outbound.prompts import research as prompts
 from outbound.prompts.tracks import seeker_for
 from outbound.providers.adapters.hiring_boards import curated_boards
@@ -449,7 +450,8 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                 "thin": False,
             }
         # The site could not be read: fall back to what a search says about the company.
-        hits = deps.search.search(f"{inp.company_name} {inp.domain}", max_results=5)
+        with public_data():
+            hits = deps.search.search(f"{inp.company_name} {inp.domain}", max_results=5)
         snippets = {hit.url: f"{hit.title}. {hit.snippet}" for hit in hits if hit.snippet}
         return {"page_text": snippets, "thin": True}
 
@@ -543,12 +545,11 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         asks = bool(inp.questions) or seeker
 
         def company_news() -> list[SearchHit]:
-            hits = _dated(
-                deps.search.search(
+            with public_data():
+                found_news = deps.search.search(
                     f'"{name}"', max_results=8, topic="news", days=COMPANY_NEWS_DAYS
-                ),
-                COMPANY_NEWS_DAYS,
-            )
+                )
+            hits = _dated(found_news, COMPANY_NEWS_DAYS)
             # A news hit must use the company's whole name. The website's name alone is not enough
             # here: "Acme" matches every Acme in the news, and a wrong story is worse than none.
             return [h for h in hits if mentions_company(f"{h.title} {h.snippet}", name, "")]
@@ -556,20 +557,20 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         def market_news() -> list[SearchHit]:
             if not site.sector.strip():
                 return []
-            return _dated(
-                deps.search.search(
+            with public_data():
+                market = deps.search.search(
                     f"{site.sector.strip()} {MARKET_TERMS}",
                     max_results=6,
                     topic="news",
                     days=MARKET_NEWS_DAYS,
-                ),
-                MARKET_NEWS_DAYS,
-            )
+                )
+            return _dated(market, MARKET_NEWS_DAYS)
 
         def careers() -> list[SearchHit]:
-            return deps.search.search(
-                f"{name} {inp.domain} careers hiring technology", max_results=5
-            )
+            with public_data():
+                return deps.search.search(
+                    f"{name} {inp.domain} careers hiring technology", max_results=5
+                )
 
         # The searches do not depend on each other, so they are made together.
         found = together_tolerant([company_news, market_news, *([careers] if asks else [])])

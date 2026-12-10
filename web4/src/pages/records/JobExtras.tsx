@@ -10,7 +10,9 @@ import { Check, Copy, EyeOff, Globe, PenLine, RefreshCw, ExternalLink } from "lu
 import { useEffect, useState } from "react";
 import { ApiProblem, client, ok, type Schemas } from "../../api/client";
 import { moment, shortDay } from "../../lib/format";
-import { OUTCOME_LABELS, type OutcomeValue } from "../../lib/outcome";
+import { outcomeLabel, outcomesFor, type OutcomeValue } from "../../lib/outcome";
+import type { Mode } from "../../mode/dictionary";
+import { useMode } from "../../mode/ModeContext";
 import { cx } from "../../lib/cx";
 import { Block, Button, buttonClass, Card } from "../../ui/core";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
@@ -122,16 +124,14 @@ export function OpenRolesCard({ company, readOnly, ycJobsUrl }: { company: Compa
 }
 
 // The API's outcomes, worded as the screen words them. "No reply" is no outcome recorded.
-const CHOICES: { value: OutcomeValue | null; label: string }[] = [
+const choicesFor = (mode: Mode): { value: OutcomeValue | null; label: string }[] => [
   { value: null, label: "No reply" },
-  { value: "replied", label: OUTCOME_LABELS.replied },
-  { value: "interview", label: OUTCOME_LABELS.interview },
-  { value: "no", label: "Not a fit" },
-  { value: "not_here", label: OUTCOME_LABELS.not_here },
+  ...outcomesFor(mode).map((value) => ({ value, label: mode === "job" && value === "no" ? "Not a fit" : outcomeLabel(mode, value) })),
 ];
 
 export function OutcomeCard({ companyId, outcome, readOnly }: { companyId: string; outcome: Schemas["OutcomeOut"] | null | undefined; readOnly: boolean }) {
   const { run, is } = useAct();
+  const { mode, words } = useMode();
   const saved = outcome?.outcome ?? null;
   const [picked, setPicked] = useState<OutcomeValue | null>(saved);
   useEffect(() => setPicked(saved), [saved]);
@@ -143,16 +143,16 @@ export function OutcomeCard({ companyId, outcome, readOnly }: { companyId: strin
       </h2>
       <p className="mb-4 text-body text-ink-2">Your own record. The engine never reads it.</p>
       <div role="group" aria-label="What came of it" className="flex flex-wrap gap-2">
-        {CHOICES.map((c) => (
+        {choicesFor(mode).map((c) => (
           <button
             key={c.label}
             type="button"
-            aria-pressed={picked === c.value}
+            aria-pressed={c.value === null ? picked === null && !!outcome : picked === c.value}
             disabled={readOnly}
             onClick={() => setPicked(c.value)}
             className={cx(
               "min-h-10 rounded-control border px-4 text-body transition-colors duration-150 disabled:cursor-not-allowed",
-              picked === c.value ? "border-line-strong bg-surface-3 font-semibold text-ink" : "border-line bg-surface text-ink-2 hover:bg-surface-2",
+              (c.value === null ? picked === null && !!outcome : picked === c.value) ? "border-line-strong bg-surface-3 font-semibold text-ink" : "border-line bg-surface text-ink-2 hover:bg-surface-2",
             )}
           >
             {c.label}
@@ -163,12 +163,11 @@ export function OutcomeCard({ companyId, outcome, readOnly }: { companyId: strin
         {outcome?.updated_at && <span className="text-small text-ink-2">Saved {shortDay(outcome.updated_at)}</span>}
         {!readOnly && (
           <Button
-            variant="tertiary"
+            variant="secondary"
             size="sm"
-            className="text-primary"
             busy={is("outcome")}
             disabled={picked === saved}
-            onClick={() => void run("outcome", () => put(picked), { done: "Saved. Reports counts it.", undo: () => put(saved) })}
+            onClick={() => void run("outcome", () => put(picked), { done: mode === "job" ? "Saved. Reports counts it." : `Saved. ${words.reports} counts it.`, undo: () => put(saved) })}
           >
             Save
           </Button>

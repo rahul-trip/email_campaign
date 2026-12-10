@@ -148,7 +148,7 @@ def test_an_edited_send_keeps_the_body_that_went_out_and_how_far_it_moved(
     factory: UnitOfWorkFactory, ws: str
 ) -> None:
     mid = drafted(factory, ws)
-    edited = BODY.replace("Would a call help?", "Free for a quick chat on Thursday?")
+    edited = BODY.replace("Would a call help?", "Open for a quick chat on Thursday?")
     run(factory, ws, SentFolder([sent_mail("<s1@x>", body=edited)]))
     message = state(factory, ws, mid)
     assert message.state is MessageState.SENT

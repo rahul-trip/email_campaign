@@ -173,13 +173,39 @@ BLOCKING_RULES = frozenset(
 )
 
 
-def blocking_issues(message: Message) -> list[str]:
+# A seller's blocking rules at review time, applied to an edit (``_edit_problems``): the edit
+# must pass them before it is approved. The reading level is judged when the email is written
+# and still blocks, as it always has (``BLOCKING_RULES``).
+SELLER_BLOCKING_RULES = frozenset({"length", "placeholder", "footer", "banned_phrase"})
+
+
+def blocking_issues(message: Message, seller: bool = False) -> list[str]:
     issues = (message.lint_report or {}).get("issues") or []
-    return [
-        str(i.get("message"))
-        for i in issues
-        if i.get("rule") in BLOCKING_RULES and i.get("message")
+    rules = BLOCKING_RULES | SELLER_BLOCKING_RULES if seller else BLOCKING_RULES
+    return [str(i.get("message")) for i in issues if i.get("rule") in rules and i.get("message")]
+
+
+def _seller_issues(
+    message: Message, text: str, settings: Mapping[str, Any]
+) -> list[dict[str, str]]:
+    """What a seller's email fails at review time, whether the engine or a person wrote it:
+    the workspace's length band, placeholders, the footer and banned phrases, all blocking. The
+    writer is not told: these are read at review time only."""
+    low = int(settings.get("email_min_words") or 50)
+    high = int(settings.get("email_max_words") or 90)
+    report = lint(
+        body=text,
+        subject=message.subject,
+        step=message.step,
+        footer=footer_of(message.generated_body),
+        rules=LintRules.with_length(low, max(low, high)),
+    )
+    found = [
+        {"rule": i.rule, "message": i.message}
+        for i in report.issues
+        if i.rule in SELLER_BLOCKING_RULES
     ]
+    return found
 
 
 def _stale_checked(message: Message, profile: Mapping[str, Any], seeker: bool) -> Message:
@@ -421,14 +447,14 @@ class ReviewService:
                     + "; ".join(flag_texts(item.message))
                     + ". Read it, then confirm you know before approving (or edit it)."
                 )
-            if item.flagged and not changed and blocking_issues(item.message):
+            if item.flagged and not changed and blocking_issues(item.message, self._is_seller(uow)):
                 raise ReviewError(
                     say_in(
                         uow,
                         "The checker found a problem that cannot be kept as written: ",
                         "The checker found a problem that cannot be kept as written: ",
                     )
-                    + "; ".join(blocking_issues(item.message))
+                    + "; ".join(blocking_issues(item.message, self._is_seller(uow)))
                     + ". Rewrite it, or edit the text, then approve."
                 )
             if edited is not None and changed:
@@ -485,14 +511,17 @@ class ReviewService:
             return approved
 
     def check_text(self, message_id: str, text: str) -> list[str]:
-        """What a person's edited text still fails (job-seeker workspaces only), in plain words.
-        Nothing is saved: saving their words is never refused, only approving them."""
+        """What a person's edited text still fails, in plain words: a job seeker's note rules,
+        a seller's blocking rules. Nothing is saved: saving their words is never refused, only
+        approving them."""
         with self._uow(self._workspace_id) as uow:
             return self._edit_problems(uow, self._pending(uow, message_id), text.strip())
 
     @staticmethod
     def _edit_problems(uow: UnitOfWork, message: Message, edited: str) -> list[str]:
         workspace = uow.workspace()
+        if workspace is not None and workspace.kind is WorkspaceKind.SELLER:
+            return [i["message"] for i in _seller_issues(message, edited, workspace.settings)]
         if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
             return []
         profile = workspace.sender_profile
@@ -803,6 +832,11 @@ class ReviewService:
                 )
             )
         return message
+
+    @staticmethod
+    def _is_seller(uow: UnitOfWork) -> bool:
+        workspace = uow.workspace()
+        return workspace is not None and workspace.kind is WorkspaceKind.SELLER
 
     @staticmethod
     def _check_footer(message: Message, edited: str) -> None:

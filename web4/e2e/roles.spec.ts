@@ -302,6 +302,9 @@ test("staff reveal a vendor key only when asked, and once", { tag: ["@roles", "@
   expect(revealed).toBe(0);
   await reveal.click();
   const dialog = page.getByRole("dialog");
+  expect(revealed).toBe(0);
+  await dialog.getByRole("textbox").fill("reveal");
+  await dialog.getByRole("button", { name: "Show the key" }).click();
   await expect(dialog.getByText("This view is recorded in the audit log.")).toBeVisible();
   await expect(dialog.getByText("a stand-in, not a key")).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
@@ -316,7 +319,7 @@ test("a member who adds a lead is offered Start now, which starts one run of wha
   await open(page, "/targets");
   await main(page).getByRole("textbox", { name: /website, work email or LinkedIn profile$/ }).fill(unique("start-now"));
   await main(page).getByRole("button", { name: /^Add / }).click();
-  const start = main(page).getByRole("button", { name: "Start now" });
+  const start = main(page).getByRole("button", { name: "Process what I added" });
   await expect(start).toBeVisible();
   const sent = page.waitForResponse((r) => r.url().endsWith("/api/runs") && r.request().method() === "POST");
   await start.click();

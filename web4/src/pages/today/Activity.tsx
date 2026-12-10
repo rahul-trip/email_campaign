@@ -42,8 +42,13 @@ export function Activity() {
   const { words } = useMode();
   const queryClient = useQueryClient();
   const notices = useQuery({
-    queryKey: ["notifications"],
-    queryFn: () => ok(client.GET("/api/me/notifications")),
+    queryKey: ["notifications", workspace.id],
+    queryFn: () =>
+      ok(
+        client.GET("/api/me/notifications", {
+          params: { query: { workspace_id: workspace.id } },
+        }),
+      ),
     refetchInterval: 30_000,
   });
   const mine = (notices.data?.items ?? []).filter(

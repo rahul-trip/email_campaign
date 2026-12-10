@@ -57,13 +57,14 @@ const linkBase = "relative flex min-h-9 items-center gap-2 rounded-lg px-3 text-
 const linkActive = "bg-primary-soft font-semibold !text-primary-on-soft hover:bg-primary-soft before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary";
 
 function Layout() {
-  const { me, role, isSuper } = useStaff();
+  const { me, role } = useStaff();
   const signOut = useMutation({ mutationFn: () => client.POST("/api/auth/logout"), onSuccess: () => go("/sign-in") });
-  const groups = GROUPS.map((g) => ({ label: g.label, items: g.items.filter((item) => !("superOnly" in item) || isSuper) })).filter((g) => g.items.length);
+  const groups = GROUPS.map((g) => ({ label: g.label, items: g.items as readonly { to: string; label: string; icon: typeof Users }[] })).filter((g) => g.items.length);
   const items = groups.flatMap((g) => g.items);
   const [bell, setBell] = useState(false);
   return (
     <div className="min-h-screen bg-bg">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-body focus:font-semibold focus:text-ink focus:shadow-3">Skip to the page</a>
       <div className="fixed inset-x-0 top-0 z-40">
         <div className="flex h-7 items-center justify-center gap-2 bg-staff text-label font-semibold text-on-fill" role="status">
           <ShieldCheck className="size-3.5" aria-hidden /> Admin console · platform staff
@@ -109,7 +110,7 @@ function Layout() {
           </A>
         ))}
       </nav>
-      <main id="main" className="px-4 pt-[132px] pb-12 sm:px-6 lg:ml-56 lg:pt-[100px]">
+      <main id="main" tabIndex={-1} className="px-4 pt-[132px] pb-12 sm:px-6 lg:ml-56 lg:pt-[100px]">
         <div className="mx-auto max-w-[1280px]">
           <Outlet />
         </div>

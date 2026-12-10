@@ -202,6 +202,7 @@ export function TeamTab() {
           {data.members.map((m) => {
             const you = m.user_id === me.user.id;
             const name = m.name || m.email;
+            const soleAdmin = you && m.role === "admin" && data.members.filter((x) => x.role === "admin").length === 1;
             return (
               <li
                 key={m.user_id}
@@ -212,6 +213,8 @@ export function TeamTab() {
                   aria-label={`Role of ${name}`}
                   value={m.role}
                   className="w-32"
+                  disabled={soleAdmin}
+                  title={soleAdmin ? "You are the only admin. Make someone else admin first." : undefined}
                   onChange={(e) =>
                     setAsk({
                       kind: "role",
@@ -227,6 +230,8 @@ export function TeamTab() {
                 <Button
                   variant="danger"
                   size="sm"
+                  disabled={soleAdmin}
+                  title={soleAdmin ? "You are the only admin. Make someone else admin first." : undefined}
                   onClick={() =>
                     setAsk({ kind: "remove", userId: m.user_id, name, you })
                   }
@@ -268,7 +273,7 @@ export function TeamTab() {
               role === "admin"
                 ? "Everything, including people, billing and settings"
                 : say(
-                    "Day-to-day work: leads, searches, approving, campaigns",
+                    "Day-to-day work: accounts, searches, approving, campaigns",
                     "Day-to-day work: companies, searches, notes, job search",
                   )
             }
@@ -449,7 +454,7 @@ export function TeamTab() {
         {ask?.kind === "remove" && (
           <>
             They lose access at once. Their{" "}
-            {say("leads and approvals", "companies and notes")} and history
+            {say("accounts and approvals", "companies and notes")} and history
             stay. They can be invited again later.
           </>
         )}

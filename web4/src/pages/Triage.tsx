@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { useMode } from "../mode/ModeContext";
 import { StatusBadge, type StatusKind } from "../ui/badges";
-import { Block, Button, buttonClass, Card, ErrorState, PageHeader } from "../ui/core";
+import { Block, Button, buttonClass, Card, Empty, ErrorState, PageHeader } from "../ui/core";
 import { LeadIcon } from "../ui/LeadIcon";
 import { FilterPill } from "../ui/nav";
 import { useToast } from "../ui/overlay";
@@ -82,16 +82,7 @@ export function TriagePage() {
   const search = useSearch({ strict: false }) as { action?: string };
   const only = search.action ?? null;
   const [skipped, setSkipped] = useState<string[]>(readSkipped);
-  const triage = useQuery({ queryKey: ["triage", "hot-leads"], queryFn: () => ok(client.GET("/api/triage/hot-leads")), refetchInterval: 30_000 });
-
-  // A triage row names its company but not its website, which the logo needs. One page (200, the
-  // API's most) of the same hot records, best fit first; any beyond it shows its initial.
-  const sites = useQuery({
-    queryKey: ["companies", "hot-domains"],
-    queryFn: () => ok(client.GET("/api/companies", { params: { query: { hot: true, sort: "fit", limit: 200 } } })),
-    staleTime: 60_000,
-  });
-  const domains = useMemo(() => new Map((sites.data?.items ?? []).map((c) => [c.id, c.domain])), [sites.data]);
+  const triage = useQuery({ queryKey: ["triage", "hot-leads"], queryFn: () => ok(client.GET("/api/triage/hot-leads", { params: { query: { with_domain: true } } })), refetchInterval: 30_000 });
 
   const keep = (next: string[]) => {
     setSkipped(next);
@@ -133,46 +124,33 @@ export function TriagePage() {
           ))}
         </div>
       ) : shown.length === 0 ? (
-        <Card className="mx-auto flex max-w-xl flex-col items-center gap-3 p-8 text-center">
-          {triage.data.items.length === 0 ? (
-            <>
-              <p className="text-body text-ink-2">
-                No hot {words.records.toLowerCase()} right now. {words.records} appear here when their {words.score.toLowerCase()} is above 75.
-              </p>
-              <Link to="/leads" className={buttonClass("tertiary")}>
+        triage.data.items.length === 0 ? (
+          <Empty
+            title={`No hot ${words.records.toLowerCase()} yet`}
+            action={
+              <Link to="/leads" className={buttonClass("secondary")}>
                 See all {words.records.toLowerCase()}
               </Link>
-            </>
-          ) : items.length === 0 ? (
-            <>
-              <p className="text-body text-ink-2">You skipped every {words.record.toLowerCase()} for now.</p>
-              <Button variant="tertiary" onClick={() => keep([])}>
-                Bring them back
-              </Button>
-            </>
-          ) : (
-            <>
-              <p className="text-body text-ink-2">Nothing left under this next step.</p>
-              <Button variant="tertiary" onClick={() => setOnly(null)}>
-                Show all
-              </Button>
-            </>
-          )}
-        </Card>
+            }
+          >
+            They appear here when their {words.score.toLowerCase()} is high enough to be hot.
+          </Empty>
+        ) : items.length === 0 ? (
+          <Empty title={`You skipped every ${words.record.toLowerCase()} for now`} action={<Button variant="secondary" onClick={() => keep([])}>Bring them back</Button>} />
+        ) : (
+          <Empty title="Nothing left under this next step" action={<Button variant="secondary" onClick={() => setOnly(null)}>Show all</Button>} />
+        )
       ) : (
         <ul className="grid gap-3">
           {shown.map((row, i) => (
             <li key={row.id}>
               <Card as="article" className="flex flex-col gap-3 p-5 md:flex-row md:items-center md:gap-5">
                 <div className="flex min-w-0 items-center gap-3 md:w-72 md:shrink-0">
-                  <span className="tnum shrink-0 text-small text-muted">
-                    <span className="sr-only">Rank </span>#{row.n}
-                  </span>
                   <span className="tnum shrink-0 rounded-lg bg-surface-3 px-2.5 py-1 text-small font-semibold text-ink">
-                    <span className="sr-only">{words.score} </span>
-                    {row.fit_score ?? "—"}
+                    <span className="sr-only">Rank {row.n}. </span>
+                    Fit {row.fit_score ?? "—"}
                   </span>
-                  <LeadIcon domain={domains.get(row.id)} name={row.name} />
+                  <LeadIcon domain={row.domain} name={row.name} />
                   <div className="min-w-0">
                     <h2 className="text-heading font-semibold text-ink">
                       <Link to="/leads/$companyId" params={{ companyId: row.id }} className="hover:underline">
@@ -189,7 +167,7 @@ export function TriagePage() {
                   {(row.contact || row.email) && <p className="text-small text-muted">{[row.contact, row.email && `${mode === "job" ? "Address" : "Email"}: ${row.email}`].filter(Boolean).join(" · ")}</p>}
                   {(row.email_waiting || row.linkedin_ready) && (
                     <div className="mt-1 flex flex-wrap gap-1.5">
-                      {row.email_waiting && <StatusBadge kind="check" label={`${mode === "job" ? "Note" : "Email"} waiting`} />}
+                      {row.email_waiting && <StatusBadge kind="unknown" label={`${mode === "job" ? "Note" : "Email"} waiting`} />}
                       {row.linkedin_ready && <StatusBadge kind="pass" label="LinkedIn ready" />}
                     </div>
                   )}

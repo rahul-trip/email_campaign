@@ -126,9 +126,11 @@ export type NextInput = {
   looked: number;
   /** Plural, lower case, in the workspace's words: "intro notes" or "outreach drafts". */
   nouns: { message: string; messages: string };
+  /** A seller's own checks (left out for a job seeker): the order is brief, targets or first search, mailbox. */
+  seller?: { briefMissing: boolean; targets: number; mailbox: "none" | "broken" | "ok" | undefined };
 };
 export type Step = {
-  key: "setup" | "review" | "linkedin" | "profile" | "search" | "caught_up";
+  key: "setup" | "review" | "linkedin" | "brief" | "profile" | "search" | "mailbox" | "caught_up";
   title: string;
   detail: string;
   /** The one filled button; absent when everything is caught up. */
@@ -156,6 +158,13 @@ export function nextStep(i: NextInput): Step {
       detail: "Drafted for you to paste by hand.",
       primary: { label: `Send ${n(i.linkedin, "LinkedIn message", "LinkedIn messages")}`, target: { to: "/linkedin" } },
     };
+  if (i.seller?.briefMissing)
+    return {
+      key: "brief",
+      title: "Write your Ideal Customer Profile (ICP)",
+      detail: "It says who to look for. Searches and the fit score read it.",
+      primary: { label: "Write your Ideal Customer Profile (ICP)", target: { to: "/campaigns" } },
+    };
   if (i.missing)
     return {
       key: "profile",
@@ -163,8 +172,24 @@ export function nextStep(i: NextInput): Step {
       detail: "A fuller profile makes every message sound more like you.",
       primary: { label: `Add ${i.missing.label}`, target: i.missing.target },
     };
-  if (!i.searching && i.looked === 0)
+  if (!i.searching && i.looked === 0) {
+    if (i.seller)
+      return {
+        key: "search",
+        title: "Add targets or run your first search",
+        detail: "Add the companies you already have in mind, or let a search find accounts that fit.",
+        primary: { label: "Run your first search", target: { to: "/runs" } },
+        secondary: { label: "Add targets", target: { to: "/targets" } },
+      };
     return { key: "search", title: "Start a search", detail: "Nothing has been found yet.", primary: { label: "Start a search", target: { to: "/runs" } } };
+  }
+  if (i.seller && i.seller.mailbox && i.seller.mailbox !== "ok")
+    return {
+      key: "mailbox",
+      title: i.seller.mailbox === "none" ? "Connect your mailbox" : "Reconnect your mailbox",
+      detail: `Approved ${i.nouns.messages} are saved as drafts in your mailbox. Nothing is sent without you.`,
+      primary: { label: i.seller.mailbox === "none" ? "Connect mailbox" : "Reconnect mailbox", target: { to: "/settings", search: { tab: "mailboxes" } } },
+    };
   return { key: "caught_up", title: "You're all caught up", detail: "Nothing needs you right now. New work appears here as it is found.", secondary: { label: "See what was found", target: { to: "/leads" } } };
 }
 

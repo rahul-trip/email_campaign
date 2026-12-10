@@ -130,13 +130,13 @@ def test_approving_a_draft_records_it_with_the_role_and_no_text(
     api: Api, app: FastAPI, ws: str
 ) -> None:
     _, mid = seed_review(app.state.container.uow, ws)
-    edited = BODY.replace("Would a call help?", "Free for a call?")
+    edited = BODY.replace("Would a call help?", "Open for a call?")
     assert api.post(f"/api/review/{mid}/approve", json={"edited_body": edited}).status_code == 200
     [approved] = named(app, "draft_approved")
     assert approved["workspace_id"] == ws and approved["actor_role"] == "admin"
     assert approved["category"] == "review" and approved["channel"] == "web"
     assert approved["properties"]["edited"] is True
-    assert "Free for a call" not in str(approved["properties"])
+    assert "Open for a call" not in str(approved["properties"])
 
 
 @pytest.fixture

@@ -26,6 +26,8 @@ from outbound.domain.discovery import (
     with_india,
 )
 from outbound.domain.enums import (
+    SEEKER_OUTCOMES,
+    SELLER_OUTCOMES,
     CallOutcome,
     CandidateVerdict,
     CompanyStatus,
@@ -50,7 +52,7 @@ class QualityReport:
     unedited: int
     companies: int
     holds: dict[HoldReason, int]
-    outcomes: dict[str, int] | None = None  # a job seeker's: contacted, waiting, each outcome
+    outcomes: dict[str, int] | None = None  # contacted, waiting, each outcome of the kind
 
     @property
     def unedited_share(self) -> float | None:
@@ -226,7 +228,10 @@ class ReportService:
             companies, holds = uow.reports.company_counts()
             workspace = uow.workspace()
             seeker = workspace is not None and workspace.kind is WorkspaceKind.JOB_SEEKER
-            outcomes = uow.lead_outcomes.counts() if seeker else None
+            counts = uow.lead_outcomes.counts(SEEKER_OUTCOMES if seeker else SELLER_OUTCOMES)
+            recorded = any(counts.get(o.value) for o in SELLER_OUTCOMES)
+            # A seller who has recorded none yet gets the answer as it was.
+            outcomes = counts if seeker or recorded else None
         return QualityReport(
             touch.written, touch.flagged, touch.sent, touch.unedited, companies, holds, outcomes
         )

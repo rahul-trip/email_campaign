@@ -8,6 +8,7 @@ import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
 import { shortDay } from "../lib/format";
 import { describe, str, TONE, type Notice, type Target } from "../lib/notices";
+import { DICTIONARY, modeOf } from "../mode/dictionary";
 import { Button } from "../ui/core";
 import { panelClass, useDismiss, type MenuProps } from "./menus";
 import {
@@ -48,8 +49,13 @@ export function Bell({ open, onOpen }: MenuProps) {
   const close = useCallback(() => onOpen(false), [onOpen]);
   useDismiss(root, open, close);
   const notices = useQuery({
-    queryKey: ["notifications"],
-    queryFn: () => ok(client.GET("/api/me/notifications")),
+    queryKey: ["notifications", workspace?.id ?? null],
+    queryFn: () =>
+      ok(
+        client.GET("/api/me/notifications", {
+          params: { query: { workspace_id: workspace?.id ?? null } },
+        }),
+      ),
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
@@ -100,7 +106,7 @@ export function Bell({ open, onOpen }: MenuProps) {
 
   return (
     <div ref={root} className="relative">
-      <Tooltip text={hint("bell")}>
+      <Tooltip text={hint("bell")} disabled={open}>
         <button
           type="button"
           aria-haspopup="dialog"
@@ -129,7 +135,7 @@ export function Bell({ open, onOpen }: MenuProps) {
           // On a phone the panel spans the screen under the top bar instead of hanging off the bell.
           className={cx(
             panelClass,
-            "fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:w-[400px]",
+            "animate-none fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:w-[400px]",
           )}
         >
           <div className="flex min-h-14 items-center justify-between border-b border-line px-5">
@@ -178,7 +184,7 @@ export function Bell({ open, onOpen }: MenuProps) {
               <div className="px-5 py-8 text-center">
                 <p className="text-body font-semibold text-ink">Nothing new</p>
                 <p className="mt-1 text-small text-muted">
-                  When drafts are ready or a search finishes, it shows here.
+                  When {DICTIONARY[modeOf(workspace?.kind)].messages.toLowerCase()} are ready or a search finishes, it shows here.
                 </p>
               </div>
             ) : (

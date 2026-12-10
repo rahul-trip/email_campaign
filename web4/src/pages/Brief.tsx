@@ -53,7 +53,7 @@ export function BriefPage() {
     <>
       <PageHeader
         title={words.criteria}
-        subtitle={`Who to look for. Searches, research and the ${words.score.toLowerCase()} all read this.`}
+        subtitle={`${words.criteria === "Ideal Customer Profile" ? "The Ideal Customer Profile (ICP) says who to look for." : "Who to look for."} Searches, research and the ${words.score.toLowerCase()} all read this.`}
         actions={
           <>
             {all.length > 1 && (
@@ -210,10 +210,12 @@ function Editor({ campaign }: { campaign: Campaign }) {
           hint={job ? "Job titles of the people we write to at each company, best first. The roles you want are in Settings, under your profile." : "Best first. People found are ranked against these."}
         >
           <ChipRow label={job ? "Job titles to write to" : "Decision-maker titles"} values={form.titles} onChange={(v) => set({ titles: v })} />
+          {!job && <QuickChips label="Titles: quick answers" options={QUICK_TITLES} taken={form.titles} onPick={(t) => set({ titles: [...form.titles, t] })} />}
         </Section>
 
         <Section icon={Globe} title="Where" summary={summaryOf(job && form.remote && "Remote", form.lists.regions)} open>
           <ChipRow label="Regions" values={form.lists.regions} onChange={setList("regions")} />
+          {!job && <QuickChips label="Regions: quick answers" options={QUICK_REGIONS} taken={form.lists.regions} onPick={(r) => setList("regions")([...form.lists.regions, r])} />}
           {job && (
             <div className="mt-3 flex items-center gap-3">
               <Switch checked={form.remote} onChange={(v) => set({ remote: v })} label="Include remote roles" />
@@ -245,9 +247,12 @@ function Editor({ campaign }: { campaign: Campaign }) {
                   ))}
                 </div>
               ) : (
+                <div className="space-y-2">
+                <QuickChips label="Size: quick answers" options={SIZE_BANDS} taken={[form.sizeRange.trim()]} onPick={(b) => set({ sizeRange: b })} />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Employees">{(p) => <Input {...p} value={form.sizeRange} onChange={(e) => set({ sizeRange: e.target.value })} placeholder="50-200 employees" />}</Field>
                   <Field label="Founded after">{(p) => <Input {...p} type="number" value={form.foundedAfter} onChange={(e) => set({ foundedAfter: e.target.value })} placeholder="2015" />}</Field>
+                </div>
                 </div>
               )}
             </div>
@@ -447,5 +452,25 @@ function NewCampaign({ onDone, onCreated }: { onDone: () => void; onCreated: (id
         </Button>
       </form>
     </Card>
+  );
+}
+
+/** Three common titles, size bands and regions a seller may tap. A tap only fills the field above: nothing is saved or submitted. */
+const QUICK_TITLES = ["Founder", "Head of Operations", "Managing Director"];
+const QUICK_REGIONS = ["United Kingdom", "United States", "Europe", "India"];
+const SIZE_BANDS = ["1-10 employees", "11-50 employees", "51-200 employees", "201-1,000 employees", "1,000+ employees"];
+
+function QuickChips({ label, options, taken, onPick }: { label: string; options: readonly string[]; taken: readonly string[]; onPick: (value: string) => void }) {
+  const left = options.filter((o) => !taken.some((t) => t.toLowerCase() === o.toLowerCase()));
+  if (left.length === 0) return null;
+  return (
+    <div role="group" aria-label={label} className="mt-2 flex flex-wrap items-center gap-2">
+      <span className="text-small text-muted">Quick answers</span>
+      {left.map((o) => (
+        <ChipToggle key={o} picked={false} onToggle={() => onPick(o)}>
+          {o}
+        </ChipToggle>
+      ))}
+    </div>
   );
 }
