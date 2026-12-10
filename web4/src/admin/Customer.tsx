@@ -20,7 +20,7 @@ import { DirectorySync } from "./DirectorySync";
 
 type Detail = Schemas["CustomerDetailOut"];
 type Row = Schemas["CustomerRowOut"];
-const TABS = ["overview", "access", "people", "mailboxes", "activity"] as const;
+const TABS = ["overview", "plan", "people", "mailboxes", "activity"] as const;
 type Tab = (typeof TABS)[number];
 
 const say = <T,>(kind: Kind | undefined, seller: T, seeker: T): T => (kind === "job_seeker" ? seeker : seller);
@@ -46,6 +46,7 @@ export function CustomerPage() {
   const queryClient = useQueryClient();
   const detail = useQuery({ queryKey: ["admin", "customer", id], queryFn: () => ok(client.GET("/api/admin/customers/{workspace_id}", { params: { path: { workspace_id: id } } })) });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["admin"] });
+  // Old links said ?tab=access: its controls are on the overview now.
   const current = (TABS as readonly string[]).includes(tab) ? (tab as Tab) : "overview";
   return (
     <>
@@ -63,20 +64,15 @@ export function CustomerPage() {
               onChange={setTab}
               tabs={[
                 { value: "overview", label: "Overview" },
-                { value: "access", label: "Access and plan" },
+                { value: "plan", label: "Plan and limits" },
                 { value: "people", label: "People", count: d.members.length },
                 { value: "mailboxes", label: "Mailboxes", count: d.mailboxes.length },
                 { value: "activity", label: "Activity" },
               ]}
             />
             <div role="tabpanel" className="mt-4">
-              {current === "overview" && (
-                <div className="space-y-4">
-                  <Overview d={d} onChange={refresh} />
-                  <DirectorySync workspaceId={d.row.id} disabled={d.row.status === "deleted"} />
-                </div>
-              )}
-              {current === "access" && <Access d={d} onChange={refresh} />}
+              {current === "overview" && <Overview d={d} onChange={refresh} />}
+              {current === "plan" && <PlanAndLimits d={d} onChange={refresh} />}
               {current === "people" && (
                 <>
                   <People d={d} onChange={refresh} />
@@ -97,11 +93,11 @@ export function CustomerPage() {
 
 function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
   const { isSuper } = useStaff();
-  const [action, setAction] = useState<"grant" | "extend" | null>(null);
+  const [granting, setGranting] = useState(false);
   const row = d.row;
   const gone = row.status === "deleted" || row.status === "pending_deletion";
   const done = () => {
-    setAction(null);
+    setGranting(false);
     onChange();
   };
   return (
@@ -127,11 +123,8 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
         }
         actions={
           <>
-            <Button variant="primary" disabled={gone} onClick={() => setAction("grant")}>
+            <Button variant="primary" disabled={gone} onClick={() => setGranting(true)}>
               Grant AI credits
-            </Button>
-            <Button variant="secondary" disabled={gone} onClick={() => setAction("extend")}>
-              Extend access
             </Button>
             {isSuper ? (
               <a href={`/w/${row.slug}/`} className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-line-strong bg-surface px-4 text-body font-semibold text-ink hover:bg-surface-2">
@@ -145,8 +138,7 @@ function Header({ d, onChange }: { d: Detail; onChange: () => void }) {
           </>
         }
       />
-      {action === "grant" && <GrantDialog d={d} onClose={() => setAction(null)} onDone={done} />}
-      {action === "extend" && <ExtendDialog d={d} onClose={() => setAction(null)} onDone={done} />}
+      {granting && <GrantDialog d={d} onClose={() => setGranting(false)} onDone={done} />}
     </>
   );
 }
@@ -311,12 +303,16 @@ function ExtendDialog({ d, onClose, onDone }: { d: Detail; onClose: () => void; 
 
 // ------------------------------------------------------------------ overview
 
+/** Everything staff change for this customer, on the first tab: the controls with their state, credits, then the record. */
 function Overview({ d, onChange }: { d: Detail; onChange: () => void }) {
   return (
     <div className="space-y-4">
-      <GettingStarted d={d} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Controls d={d} onChange={onChange} />
         <CreditsCard d={d} onChange={onChange} />
+      </div>
+      <GettingStarted d={d} />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Section title="Totals" subtitle="Staff only: the platform cost is what vendors billed us, not what the customer pays.">
           <dl className="space-y-2 text-body">
             <Line label={say(d.row.kind, "Leads", "Companies")} value={d.row.leads} />
@@ -325,7 +321,9 @@ function Overview({ d, onChange }: { d: Detail; onChange: () => void }) {
             <Line label="On this plan since" value={d.plan_started_at ? day(d.plan_started_at) : "Not known"} />
           </dl>
         </Section>
+        <DirectorySync workspaceId={d.row.id} disabled={d.row.status === "deleted"} />
       </div>
+      <DangerZone d={d} onChange={onChange} />
     </div>
   );
 }
@@ -534,7 +532,7 @@ const FEATURES: [string, string, string][] = [
   ["auto_send", "Automatic sending", "Later sending without a person pressing Send (not built yet)."],
 ];
 
-type Dialogs = "plan" | "review" | "country" | "takedown" | "suspend" | "pause" | "restore" | "stop-engine" | "start-engine" | "reopen-setup" | "empty-leads" | "delete" | null;
+type Dialogs = "plan" | "extend" | "review" | "country" | "takedown" | "suspend" | "pause" | "restore" | "stop-engine" | "start-engine" | "reopen-setup" | "empty-leads" | "delete" | null;
 
 /** Whether the worker does this customer's work by itself, and who stopped it. */
 function engineWords(row: Pick<Row, "status" | "access" | "engine_stop">): string {
@@ -544,10 +542,124 @@ function engineWords(row: Pick<Row, "status" | "access" | "engine_stop">): strin
   return stop ?? "Running";
 }
 
-function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
+/** One setting as a row: what it is now, and the one thing staff can do about it. */
+function Control({ label, value, hint, children }: { label: string; value: ReactNode; hint?: ReactNode; children?: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+      <div className="min-w-0">
+        <div className="text-small text-muted">{label}</div>
+        <div data-value className="text-body font-medium text-ink">{value}</div>
+        {hint && <div className="text-small text-muted">{hint}</div>}
+      </div>
+      {children && <div className="flex shrink-0 flex-wrap gap-2">{children}</div>}
+    </div>
+  );
+}
+
+const ACCOUNT_STATE: Record<string, string> = { active: "Open to its members", paused: "Runs paused", suspended: "Suspended" };
+const countryWords = (choice: Row["country_rules"]) => (choice === "on" ? "On for this customer" : choice === "off" ? "Off for this customer" : "Same as every customer");
+
+/** The account's settings, each with its state beside the action that changes it. */
+function Controls({ d, onChange }: { d: Detail; onChange: () => void }) {
+  const row = d.row;
+  const [open, setOpen] = useState<Dialogs>(null);
+  const gone = row.status === "deleted" || row.status === "pending_deletion";
+  const close = () => setOpen(null);
+  const done = () => {
+    close();
+    onChange();
+  };
+  return (
+    <Section title="Controls" subtitle="Each change asks first and is recorded in the audit log.">
+      <div className="divide-y divide-line">
+        <Control label="Plan" value={row.plan_name}>
+          <Button variant="secondary" size="sm" disabled={gone} onClick={() => setOpen("plan")}>Change plan</Button>
+        </Control>
+        <Control label="Access" value={<AccessPill row={row} />}>
+          <Button variant="secondary" size="sm" disabled={gone} onClick={() => setOpen("extend")}>Extend access</Button>
+        </Control>
+        {!gone && (
+          <Control label="Account" value={ACCOUNT_STATE[row.status] ?? row.status}>
+            {row.status === "active" ? (
+              <Button variant="secondary" size="sm" onClick={() => setOpen("pause")}>Pause all runs</Button>
+            ) : (
+              <Button variant="primary" size="sm" onClick={() => setOpen("restore")}>Restore</Button>
+            )}
+          </Control>
+        )}
+        {!gone && (
+          <Control label="Automatic work" value={engineWords(row)}>
+            {row.engine_stop ? (
+              <Button variant="secondary" size="sm" onClick={() => setOpen("start-engine")}>Start automatic work</Button>
+            ) : (
+              row.status === "active" && <Button variant="secondary" size="sm" onClick={() => setOpen("stop-engine")}>Stop automatic work</Button>
+            )}
+          </Control>
+        )}
+        <Control label="Review hold limit" value={`Search stops at ${row.review_limit} waiting`}>
+          <Button variant="secondary" size="sm" disabled={gone} aria-label="Change review hold limit" onClick={() => setOpen("review")}>Change</Button>
+        </Control>
+        <Control label="Country rules" value={countryWords(row.country_rules)}>
+          <Button variant="secondary" size="sm" disabled={gone} aria-label="Change country rules" onClick={() => setOpen("country")}>Change</Button>
+        </Control>
+        <Control label="Setup" value="Show them the guided setup again">
+          <Button variant="secondary" size="sm" disabled={gone} onClick={() => setOpen("reopen-setup")}>Reopen setup</Button>
+        </Control>
+      </div>
+      {open === "plan" && <PlanDialog d={d} onClose={close} onDone={done} />}
+      {open === "extend" && <ExtendDialog d={d} onClose={close} onDone={done} />}
+      {open === "review" && <ReviewLimitDialog d={d} onClose={close} onDone={done} />}
+      {open === "country" && <CountryRulesDialog d={d} onClose={close} onDone={done} />}
+      <StatusConfirm d={d} to={open === "restore" ? "active" : open === "pause" ? "paused" : null} onClose={close} onDone={done} />
+      {(open === "stop-engine" || open === "start-engine") && <EngineConfirm d={d} running={open === "start-engine"} onClose={close} onDone={done} />}
+      {open === "reopen-setup" && <ReopenSetupConfirm d={d} onClose={close} onDone={done} />}
+    </Section>
+  );
+}
+
+/** What cannot be undone in a click, apart from the rest, each with a line on what it does. */
+function DangerZone({ d, onChange }: { d: Detail; onChange: () => void }) {
+  const row = d.row;
+  const [open, setOpen] = useState<Dialogs>(null);
+  if (row.status === "deleted" || row.status === "pending_deletion") return null;
+  const close = () => setOpen(null);
+  const done = () => {
+    close();
+    onChange();
+  };
+  return (
+    <section aria-labelledby="danger-zone" className="rounded-card border border-error bg-surface p-5">
+      <h2 id="danger-zone" className="text-heading font-semibold text-error">Danger zone</h2>
+      <div className="mt-3 divide-y divide-line">
+        {row.status !== "suspended" && (
+          <Control label="Suspend" value="Close it to its members" hint="Nobody can sign in or run anything until you restore it.">
+            <Button variant="danger" size="sm" onClick={() => setOpen("suspend")}>Suspend</Button>
+          </Control>
+        )}
+        {row.kind === "job_seeker" && (
+          <Control label="Public page" value="Take one page offline" hint="By its link; the rest of their pages stay up.">
+            <Button variant="danger" size="sm" onClick={() => setOpen("takedown")}>Take down a public page</Button>
+          </Control>
+        )}
+        <Control label="Leads" value={`Delete all ${row.leads.toLocaleString()}`} hint="Profile, campaigns, mailboxes, settings and opt-outs are kept. Stop automatic work first.">
+          <Button variant="danger" size="sm" onClick={() => setOpen("empty-leads")}>Empty all leads</Button>
+        </Control>
+        <Control label="Customer" value="Delete the workspace" hint="Closed now, deleted after 30 days; until then it can be restored.">
+          <Button variant="danger" size="sm" onClick={() => setOpen("delete")}>Delete the customer</Button>
+        </Control>
+      </div>
+      {open === "takedown" && <TakeDown d={d} onClose={close} />}
+      <StatusConfirm d={d} to={open === "suspend" ? "suspended" : null} onClose={close} onDone={done} />
+      {open === "empty-leads" && <EmptyLeadsConfirm d={d} onClose={close} onDone={done} />}
+      {open === "delete" && <DeleteConfirm d={d} onClose={close} onDone={done} />}
+    </section>
+  );
+}
+
+/** What the plan allows and which features are on, with every change made for this customer. */
+function PlanAndLimits({ d, onChange }: { d: Detail; onChange: () => void }) {
   const row = d.row;
   const [edit, setEdit] = useState<string | null>(null);
-  const [open, setOpen] = useState<Dialogs>(null);
   const toggle = useMutation({
     mutationFn: (v: { feature: string; on: boolean }) => ok(client.PUT("/api/admin/customers/{workspace_id}/overrides", { params: { path: { workspace_id: row.id } }, body: { key: `feature.${v.feature}`, value: v.on, note: "set in the console" } })),
     onSuccess: onChange,
@@ -560,42 +672,24 @@ function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
     ["max_prospect_budget", row.max_prospect_budget_credits],
   ];
   const gone = row.status === "deleted" || row.status === "pending_deletion";
-  const close = () => setOpen(null);
-  const done = () => {
-    close();
-    onChange();
-  };
-  const suspended = row.status === "suspended" || row.status === "paused";
   const overrides = d.overrides.filter((o) => o.key !== "monthly_credits").sort((a, b) => b.created_at.localeCompare(a.created_at));
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Section title="Account" subtitle="One place to stop, pause, suspend or restore this customer.">
-        <div className="flex flex-wrap items-center gap-2">
-          <AccessPill row={row} />
-        </div>
-        {!gone && (
-          <p className="mt-3 text-body">
-            <span className="text-muted">Automatic work: </span>
-            <strong className="font-medium">{engineWords(row)}</strong>
-          </p>
-        )}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={gone} onClick={() => setOpen("plan")}>Change plan</Button>
-          {suspended ? (
-            <Button variant="primary" onClick={() => setOpen("restore")}>Restore</Button>
-          ) : (
-            <Button variant="danger" disabled={gone} onClick={() => setOpen("suspend")}>Suspend</Button>
-          )}
-          {row.engine_stop && !gone && <Button variant="secondary" onClick={() => setOpen("start-engine")}>Start automatic work</Button>}
-          {!row.engine_stop && row.status === "active" && <Button variant="secondary" onClick={() => setOpen("stop-engine")}>Stop automatic work</Button>}
-          {row.status === "active" && <Button variant="secondary" onClick={() => setOpen("pause")}>Pause all runs</Button>}
-          <Button variant="secondary" disabled={gone} onClick={() => setOpen("reopen-setup")}>Reopen setup</Button>
-          <Button variant="secondary" disabled={gone} onClick={() => setOpen("review")}>Review hold limit</Button>
-          <Button variant="secondary" disabled={gone} onClick={() => setOpen("country")}>Country rules</Button>
-          {row.kind === "job_seeker" && <Button variant="danger" disabled={gone} onClick={() => setOpen("takedown")}>Take down a public page</Button>}
-          {!gone && <Button variant="danger" onClick={() => setOpen("empty-leads")}>Empty all leads</Button>}
-          {!gone && <Button variant="danger" onClick={() => setOpen("delete")}>Delete the customer</Button>}
-        </div>
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Section title="Allowances" subtitle={`From the ${row.plan_name} plan, unless changed for this customer.`}>
+        <Table>
+          <tbody>
+            {numbers.map(([key, value]) => (
+              <tr key={key}>
+                <Td className="font-medium">{OVERRIDE_LABELS[key]}</Td>
+                <Td className="tnum whitespace-nowrap">{value ?? "No limit"}</Td>
+                <Td className="text-right">
+                  <Button variant="tertiary" size="sm" disabled={gone} onClick={() => setEdit(key)}>Edit</Button>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+        <OverrideHistory d={d} overrides={overrides} onChange={onChange} />
       </Section>
       <Section title="Features" subtitle="Switch a capability on or off for this customer.">
         <ul className="space-y-3">
@@ -607,32 +701,7 @@ function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
         </ul>
         <Problem error={toggle.error} className="mt-2" />
       </Section>
-      <Section title="Allowances" subtitle="From the plan, unless changed for this customer." className="lg:col-span-2">
-        <Table>
-          <tbody>
-            {numbers.map(([key, value]) => (
-              <tr key={key}>
-                <Td className="font-medium">{OVERRIDE_LABELS[key]}</Td>
-                <Td className="tnum">{value ?? "No limit"}</Td>
-                <Td className="text-right">
-                  <Button variant="tertiary" size="sm" disabled={gone} onClick={() => setEdit(key)}>Edit</Button>
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-        <OverrideHistory d={d} overrides={overrides} onChange={onChange} />
-      </Section>
       {edit && <OverrideDialog d={d} keyName={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); onChange(); }} />}
-      {open === "plan" && <PlanDialog d={d} onClose={close} onDone={done} />}
-      {open === "review" && <ReviewLimitDialog d={d} onClose={close} onDone={done} />}
-      {open === "country" && <CountryRulesDialog d={d} onClose={close} onDone={done} />}
-      {open === "takedown" && <TakeDown d={d} onClose={close} />}
-      <StatusConfirm d={d} to={open === "restore" ? "active" : open === "suspend" ? "suspended" : open === "pause" ? "paused" : null} onClose={close} onDone={done} />
-      {(open === "stop-engine" || open === "start-engine") && <EngineConfirm d={d} running={open === "start-engine"} onClose={close} onDone={done} />}
-      {open === "reopen-setup" && <ReopenSetupConfirm d={d} onClose={close} onDone={done} />}
-      {open === "empty-leads" && <EmptyLeadsConfirm d={d} onClose={close} onDone={done} />}
-      {open === "delete" && <DeleteConfirm d={d} onClose={close} onDone={done} />}
     </div>
   );
 }

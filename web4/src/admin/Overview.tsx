@@ -39,17 +39,6 @@ export function OverviewPage() {
                 <Stat label="AI credits used this month" value={credits(o.credits_milli, false)} hint={`Platform cost ${usd(o.cost_micro_usd)} (vendor bills)`} />
                 <Stat label="Waiting for credits" value={o.waiting.toLocaleString()} hint={o.waiting_customers === 1 ? "1 customer" : `${o.waiting_customers} customers`} tone={o.waiting ? "attention" : undefined} />
               </div>
-              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-                <WritingCard writing={o.writing} />
-                <ByVendorCard credits={o.credits_by_provider} cost={o.cost_by_provider} />
-              </div>
-              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <Gate query={customers} rows={4}>{(rows) => <WorkspacesTable rows={rows} />}</Gate>
-                <div className="min-w-0 space-y-4">
-                  <WorkerCard worker={o.worker} />
-                  <CapsCard />
-                </div>
-              </div>
               <RequestsCard requests={requests.data ?? []} />
               <Section title="Needs attention">
                 {attention.length === 0 ? (
@@ -72,6 +61,17 @@ export function OverviewPage() {
                   </ul>
                 )}
               </Section>
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+                <WritingCard writing={o.writing} />
+                <ByVendorCard credits={o.credits_by_provider} cost={o.cost_by_provider} />
+              </div>
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <Gate query={customers} rows={4}>{(rows) => <WorkspacesTable rows={rows} />}</Gate>
+                <div className="min-w-0 space-y-4">
+                  <WorkerCard worker={o.worker} />
+                  <CapsCard />
+                </div>
+              </div>
               <Section title="Recent admin activity" actions={<A to="/audit" className="text-small font-semibold text-primary hover:underline">Audit log</A>}>
                 {o.activity.length === 0 ? (
                   <p className="text-body text-muted">Nothing yet.</p>
