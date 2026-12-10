@@ -99,6 +99,12 @@ test("AI models: a suggested model and a mismatch warning appear for the faster 
   await expect(screening).toContainText("slower and dearer");
   await expect(screening).toContainText("800 tokens");
   await expect(page.locator('[data-chips="slow"]')).toContainText("used for: Screening model");
+  // The profile draft and the brief are onboarding steps: a strong model, no small suggestion.
+  await expect(page.getByRole("heading", { name: "Onboarding: profile and brief" })).toBeVisible();
+  for (const slot of ["draft", "brief"]) {
+    await expect(page.locator(`[data-slot="${slot}"]`)).toContainText("leave unset");
+    await expect(page.locator(`[data-slot="${slot}"]`).getByText("Suggested", { exact: true })).toHaveCount(0);
+  }
 });
 
 test("AI models: Copy opens a filled form and saves a new model that reuses the original's key", { tag: ["@admin"] }, async ({ page }) => {

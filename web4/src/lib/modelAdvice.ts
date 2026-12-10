@@ -41,9 +41,11 @@ export function warnings(slot: SlotKey, chosen: Choices, models: AdvModel[]): st
     if (effort(model) >= 2) out.push(WORDS.warnHighEffort(model.label, step));
     if (model.max_tokens < advice.needsTokens) out.push(WORDS.warnTokens(model.label, step, model.max_tokens, advice.needsTokens));
     if (chosen.default && code === chosen.default) out.push(WORDS.warnSameAsDefault(model.label, step));
-  } else if (slot === "writer") {
+  } else if (slot !== "default") {
+    // A strong slot (writer, profile draft, brief) sharing its model with a small slot was given a small model.
     const small = (Object.keys(SLOTS) as SlotKey[]).filter((k) => SLOTS[k].tier === "small" && chosen[k] === code);
-    if (small.length) out.push(WORDS.warnStrongSlot(model.label, SLOTS[small[0]!].label.toLowerCase()));
+    if (small.length) out.push(WORDS.warnStrongSlot(model.label, step, SLOTS[small[0]!].label.toLowerCase()));
+    if (model.max_tokens < advice.needsTokens) out.push(WORDS.warnTokens(model.label, step, model.max_tokens, advice.needsTokens));
   }
   return out;
 }

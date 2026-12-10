@@ -5,6 +5,9 @@
  * `needsTokens` is the smallest Max tokens a model should have for the step. Reasoning tokens
  * count against it, so it is the reply plus room to think. Screening replies are short JSON lists
  * for ten companies; the profile draft is a long structured answer (about 3-4k tokens).
+ *
+ * The profile draft and the brief are "strong" (owner, 2026-12-11): every later step builds on them,
+ * and they run about once per workspace or campaign, so a strong model costs little there.
  */
 export type SlotKey = "default" | "writer" | "extract" | "draft" | "screening" | "planning" | "brief";
 export type Tier = "small" | "strong";
@@ -55,11 +58,11 @@ export const SLOTS: Record<SlotKey, SlotAdvice> = {
   },
   draft: {
     label: "Draft model",
-    tier: "small",
-    recommended: "Recommended: small and fast, low reasoning, 4,000+ tokens. The profile draft is one long structured answer.",
-    reason: "Small: one structured read of a résumé the person then checks.",
-    ifWrong: "The person fixes a few fields by hand.",
-    notSmall: "Keep the default if drafts often miss details or come back cut off.",
+    tier: "strong",
+    recommended: "Recommended: leave unset, so your strongest model drafts the profile; 4,000+ tokens. It runs about once per workspace.",
+    reason: "Strong: the profile is what every lead is found, scored and written from, and a strong model costs little here.",
+    ifWrong: "Details from the résumé or site are lost, and every later step works from a thinner profile.",
+    notSmall: "Do not use a small model here.",
     needsTokens: 4000,
   },
   screening: {
@@ -82,11 +85,11 @@ export const SLOTS: Record<SlotKey, SlotAdvice> = {
   },
   brief: {
     label: "Brief model",
-    tier: "small",
-    recommended: "Recommended: small and fast, low reasoning, 2,500+ tokens. Drafts the ideal-customer brief the person edits.",
-    reason: "Small: a short draft the person edits.",
-    ifWrong: "The person rewrites some of the brief; discovery follows the brief, so check it.",
-    notSmall: "Keep the default if briefs come back thin or generic.",
+    tier: "strong",
+    recommended: "Recommended: leave unset, so your strongest model drafts the ideal-customer brief; 2,500+ tokens. It runs about once per campaign.",
+    reason: "Strong: discovery searches, screens and scores every company against this brief.",
+    ifWrong: "A generic brief: discovery finds and keeps the wrong companies.",
+    notSmall: "Do not use a small model here.",
     needsTokens: 2500,
   },
 };
@@ -94,6 +97,8 @@ export const SLOTS: Record<SlotKey, SlotAdvice> = {
 export const WORDS = {
   heading: "Faster models for simple steps",
   headingNote: "Each of these uses its model's own temperature, max tokens and reasoning effort. Unset: the default model is used.",
+  onboardingHeading: "Onboarding: profile and brief",
+  onboardingNote: "Every lead is found, scored and written from these two drafts. Leave them unset to use the default model, or pick another strong one; each uses its model's own settings.",
   suggested: "Suggested",
   none: "Add a small, fast model first",
   addModel: "Add a model",
@@ -103,6 +108,7 @@ export const WORDS = {
   warnTokens: (label: string, step: string, have: number, need: number) =>
     `${label} allows ${have.toLocaleString()} tokens; ${step} needs about ${need.toLocaleString()}. Replies may be cut off (see the notice board). Raise Max tokens in this model's settings.`,
   warnSameAsDefault: (label: string, step: string) => `${label} is also the default model, so ${step} gains no speed or saving. Choose a smaller model or leave this unset.`,
-  warnStrongSlot: (label: string, step: string) => `${label} is also used for ${step}, which should stay on a strong model. Use a stronger one for the writing model.`,
+  warnStrongSlot: (label: string, step: string, smallStep: string) =>
+    `${label} is also used for ${smallStep}, a step for small, fast models. Use a strong model for ${step}, or leave it unset.`,
   usedBy: "Used for",
 };
