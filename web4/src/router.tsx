@@ -7,6 +7,7 @@ import { Shell } from "./app/Shell";
 const BriefPage = lazyRouteComponent(() => import("./pages/Brief"), "BriefPage");
 const CompliancePage = lazyRouteComponent(() => import("./pages/Compliance"), "CompliancePage");
 const JobsPage = lazyRouteComponent(() => import("./pages/Jobs"), "JobsPage");
+const SignalsPage = lazyRouteComponent(() => import("./pages/Signals"), "SignalsPage");
 const LinkedInPage = lazyRouteComponent(() => import("./pages/LinkedIn"), "LinkedInPage");
 const NeedsYouPage = lazyRouteComponent(() => import("./pages/NeedsYou"), "NeedsYouPage");
 const OnboardingPage = lazyRouteComponent(() => import("./pages/Onboarding"), "OnboardingPage");
@@ -51,6 +52,7 @@ const routeTree = root.addChildren([
   page("/linkedin", LinkedInPage),
   page("/triage", TriagePage),
   page("/jobs", JobsPage),
+  page("/signals", SignalsPage),
   page("/reports", ReportsPage),
   page("/compliance", CompliancePage),
   page("/settings", SettingsPage),

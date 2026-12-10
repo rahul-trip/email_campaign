@@ -19,6 +19,7 @@ import { Details, InfoBadge, inSentence, TableWrap, Td, Th } from "./finding/com
 import { OUTCOME_LABEL, STAGES, countsOf, discoveryLine, phaseLabel, stageLabel, totalsOf } from "./finding/runs";
 import { RunningSearch, useCancel } from "./finding/runs-ui";
 import { useUrlParam } from "./finding/useUrlParam";
+import { WhyNothingSeller } from "./finding/WhyNothingSeller";
 
 type Candidate = Schemas["CandidateOut"];
 type RunLead = Schemas["RunLeadOut"];
@@ -48,6 +49,9 @@ export function SearchPage() {
   const [show, setShow] = useUrlParam<Show>("show", "all", SHOWS);
   // Job seekers: why a search's companies did not become ones to work (sellers get 409, so it is not asked).
   const screening = useQuery({ queryKey: ["run-screening", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/screening", path)), enabled: kind === "job_seeker" && !live && !!run.data });
+
+  // Sellers: the likely reasons a search added nothing (job seekers get 409, so it is asked only for sellers).
+  const explanation = useQuery({ queryKey: ["run-explanation", runId], queryFn: () => ok(client.GET("/api/runs/{run_id}/explanation", path)), enabled: kind === "seller" && !live && !!run.data });
 
   const back = (
     <Link to="/runs" className="mb-3 inline-flex min-h-8 items-center gap-1 text-small font-semibold text-ink-2 hover:text-ink">
@@ -136,6 +140,8 @@ export function SearchPage() {
         </Card>
 
         {kind === "job_seeker" && !live && madeLeads === 0 && (data.params as { mode?: string } | null)?.mode !== "manual" && screening.data && <WhyNothing screening={screening.data} />}
+
+        {kind === "seller" && !live && madeLeads === 0 && (data.params as { mode?: string } | null)?.mode !== "manual" && explanation.data && <WhyNothingSeller explanation={explanation.data} />}
 
         <AskedCard params={data.params} />
 

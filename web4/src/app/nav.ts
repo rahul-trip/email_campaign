@@ -1,5 +1,5 @@
 import { useMailboxState } from "../lib/mailboxState";
-import { BarChart3, Briefcase, Building2, CalendarDays, CircleCheckBig, FileText, ListChecks, MessageSquare, Search, Settings, TriangleAlert, type LucideIcon } from "lucide-react";
+import { BarChart3, Briefcase, Building2, CalendarDays, CircleCheckBig, FileText, ListChecks, MessageSquare, Radar, Search, Settings, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
@@ -88,8 +88,8 @@ export function useNavGroups(): NavGroup[] {
   const find: (NavItem & NavName)[] = [
     { to: "/leads", label: words.leads, icon: Building2, badge: fresh, waiting: "new since you last looked", tour: "nav-leads" },
     { to: "/runs", label: words.searches, icon: Search, tour: "nav-runs" },
-    // Job Search has one place of its own: the open roles at the companies found.
-    ...(mode === "job" ? [{ to: "/jobs", label: words.jobs, icon: Briefcase }] : []),
+    // Each kind has one place of its own: open roles (Job Search), or buying signals (Customer Search).
+    ...(mode === "job" ? [{ to: "/jobs", label: words.jobs, icon: Briefcase }] : [{ to: "/signals", label: words.jobs, icon: Radar }]),
     { to: "/campaigns", label: words.criteria, short: words.criteriaShort, icon: FileText, tour: "nav-campaigns" },
   ];
   const learn: (NavItem & NavName)[] = [{ to: "/reports", label: words.reports, icon: BarChart3 }];
