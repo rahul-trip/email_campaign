@@ -17,6 +17,19 @@ export type Described = { title: string; detail: string; icon: LucideIcon; tone:
 export const num = (value: unknown): number => (typeof value === "number" ? value : 0);
 export const str = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
 
+/** A staff alert's labelled facts (what failed, the error, its message, where, when, what to do); null for any other notice. */
+export function alertFacts(n: Notice): [string, string][] | null {
+  if (n.kind !== "platform_alert" || !Array.isArray(n.data.facts)) return null;
+  const rows = (n.data.facts as unknown[]).filter(
+    (f): f is [string, string] => Array.isArray(f) && f.length === 2 && typeof f[0] === "string" && typeof f[1] === "string",
+  );
+  return rows.length ? rows : null;
+}
+
+/** A staff alert as plain text to paste into a ticket or a chat. */
+export const alertText = (title: string, summary: string, facts: [string, string][]): string =>
+  [title, summary, "", ...facts.map(([label, value]) => `${label}: ${value}`)].join("\n");
+
 /** What a notice says, in the words of the workspace it is about, and where it belongs. */
 export function describe(n: Notice, kind: Schemas["WorkspaceKind"] | undefined): Described {
   const words = DICTIONARY[modeOf(kind)];

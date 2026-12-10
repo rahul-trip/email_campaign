@@ -211,7 +211,7 @@ Every notice kind and what it says (seller / seeker):
 | run_failed | "A run failed: {reason}" | the run |
 | discovery_paused | "Automatic discovery is paused: Review holds {n} drafts" / "…{n} notes wait for you" | Review |
 | account | free text, or "A notice about your account" | the workspace |
-| platform_alert (staff) | "{title}: {first line}" or "Something needs the platform team" | `/admin...` |
+| platform_alert (staff) | "{title}: {first line}" or "Something needs the platform team"; a crash alert expands in place to its facts, with Copy details | `/admin...` |
 
 ### Command palette (⌘K)
 - **Opened by:** `⌘K` / `Ctrl+K` anywhere (toggles), or the sidebar's "Search or jump to…" button. Modal over a blurred scrim; clicking the scrim or pressing Escape closes it.

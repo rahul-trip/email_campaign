@@ -47,7 +47,7 @@ A vendor key or model setting that staff change in the console reaches the worke
 - **Engine chip** (top bar, a-shell): "Engine idle", "Run queued", "Run in progress", or "Run waiting for a worker" (red, once a run has been queued for more than 45 s). It reflects only runs. It does not say whether the engine is stopped or paused.
 - **"stuck" banner** (a-shell): "…The worker is probably not running: start it with `uv run outbound worker`." This is a terminal command shown to customers. It also fires for a workspace the worker deliberately skips (one that is paused or expired), where the advice is wrong.
 - **Admin Overview → Worker card** (f-admin): the heartbeat figures and "Nothing is being worked on until it reports again".
-- Staff get a bell notice "Something broke: {where}" (at most once an hour per place and error type) when a run, a tick, a pipeline pass, a platform job or the worker itself crashes (`services/staff_alerts.py::StaffAlerts.error`). The API's own server errors raise the same alert (`api/errors.py`).
+- Staff get a bell notice "Something broke: {where}" (at most once an hour per place and error type) when a run, a tick, a pipeline pass, a platform job or the worker itself crashes (`services/staff_alerts.py::StaffAlerts.error`). The API's own server errors raise the same alert (`api/errors.py`). The notice carries `facts` (what failed, error type, its message cleaned by `staff_alerts.py::error_message`, the place in our code from `code_location`, context, when, what to do), and the bell lists them when the alert is opened; platform jobs are named in plain words in `cli/serve.py` (the worker's `periodic` pairs).
 
 ---
 

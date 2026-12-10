@@ -360,12 +360,41 @@ def test_a_crash_is_an_alert_for_staff_at_most_hourly_and_never_for_customers(
     assert alerts.error("a run", RuntimeError("again")) == 0  # same place, error and hour
     items = staff.get("/api/me/notifications").json()["items"]
     crash = [n for n in items if n["kind"] == "platform_alert"]
-    assert len(crash) == 1 and "RuntimeError in a run" in crash[0]["data"]["text"]
+    assert len(crash) == 1 and crash[0]["data"]["title"] == "Something broke: a run"
+    facts = dict(crash[0]["data"]["facts"])
+    assert facts["Error"] == "RuntimeError" and facts["Message"] == "boom"
+    assert facts["Context"] == "Run r1." and facts["When"] == "18 Nov 2026, 09:05 UTC"
     customer = sign_in(app_and_services[0], ADMIN)
     assert not [
         n for n in customer.get("/api/me/notifications").json()["items"]
         if n["kind"] == "platform_alert"
     ]  # fmt: skip
+
+
+def test_a_database_error_alert_says_what_it_means_without_the_sql_or_an_address() -> None:
+    from sqlalchemy.exc import OperationalError
+
+    from outbound.services.staff_alerts import code_location, error_message
+
+    driver = Exception("connection to server failed: FATAL:  Max client connections reached\n")
+    wrapped = OperationalError("SELECT * FROM users WHERE email = %(e)s", {"e": "a@b.co"}, driver)
+    assert error_message(wrapped) == (
+        "connection to server failed: FATAL: Max client connections reached"
+    )
+    assert error_message(ValueError("no row for jane.doe@example.com")) == (
+        "no row for j***@example.com"
+    )
+    from outbound.logging import normalise_level
+
+    try:
+        normalise_level("loud")
+    except ValueError as error:
+        where = code_location(error) or ""
+        assert where.startswith("outbound/logging.py, normalise_level(), line ")
+    try:
+        raise wrapped
+    except OperationalError as error:
+        assert code_location(error) is None  # raised in a test, not in outbound/
 
 
 def test_an_alert_that_cannot_be_written_does_not_break_the_caller() -> None:
@@ -395,7 +424,11 @@ def test_an_unexpected_server_error_reaches_staff_in_the_admin_bell(
         n for n in staff.get("/api/me/notifications").json()["items"]
         if n["kind"] == "platform_alert"
     ]  # fmt: skip
-    assert len(crash) == 1 and "KeyError in the server (GET /api/boom)" in crash[0]["data"]["text"]
+    assert len(crash) == 1
+    assert crash[0]["data"]["title"] == "Something broke: the server (GET /api/boom)"
+    facts = dict(crash[0]["data"]["facts"])
+    assert facts["Error"] == "KeyError" and facts["Context"].startswith("Reference ")
+    assert "bug" in facts["What to do"]
 
 
 def test_a_vendor_takes_any_number_of_keys_pasted_at_once(
