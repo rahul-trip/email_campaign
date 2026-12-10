@@ -9,6 +9,7 @@ import { Block, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
 import { useMailboxState } from "../lib/mailboxState";
 import { isViewing, useCurrent } from "../app/session";
 import { Activity } from "./today/Activity";
+import { Desk } from "./today/desk/Desk";
 import { CampaignCard } from "./today/CampaignCard";
 import { ChatAppsNudge } from "./today/ChatApps";
 import { FirstDay, firstDaySubtitle, isFirstDay } from "./today/FirstDay";
@@ -81,6 +82,17 @@ export function Today() {
           <PageHeader title={words.home} subtitle={subtitle} />
         </Welcome>
         <FirstDay>{sections}</FirstDay>
+      </>
+    );
+
+  // Job Search: the desk (a letter, what waits, what was done); Customer Search keeps the cards and figures below.
+  if (job)
+    return (
+      <>
+        <h1 className="sr-only">{words.home}</h1>
+        <MailboxLine />
+        <SearchWaiting />
+        <Desk items={top.data} error={top.isError} retry={() => void top.refetch()} />
       </>
     );
 

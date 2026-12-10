@@ -860,9 +860,22 @@ On the roles step, the roles your résumé holds (up to five), the city it names
 
 ## Today: the welcome
 
-In Job Search this page is called **Your desk**; the address and everything on it are the same.
+In Job Search this page is called **Your desk** and is laid out as below (see "Your desk in Job Search"). The rest of this section describes the Customer Search page.
 
 Above Today's usual content, a greeting ("Good morning, <first name>", from your computer's clock), one summary line, and a **Your next step** card with one button. The step is chosen in this order: finish setup; review the notes or emails waiting in To approve; send waiting LinkedIn messages; add the most useful missing profile detail; start a search; otherwise "You're all caught up" with no button. Beside it, your profile (or, for a company search, your company) shows what we know, with **Edit**. Rows marked "Needs check" have an **Add** link. Job Search also shows which of the four source kinds (résumé, LinkedIn, GitHub, website) were read; at least two are needed. The salary floor is read from your search's text. The bar counts filled details only. If the profile cannot be read, the rest of Today still shows.
+
+### Your desk in Job Search
+
+Once your first notes exist, **Your desk** reads like a short letter, top to bottom (on a phone, in one column):
+
+- **The date and what I am doing**: a word at the right says what the engine is doing now ("Researching the companies", "starting a search", "watching"), or "paused" when the engine is stopped. No time is promised.
+- **The letter**: "Since you were last here I read 12 companies, found 14 worth your time and wrote 6 notes. 2 I held back: pay band was missing." The figures are counted from the history since you last had the desk open in this browser (a day if the browser has no record); nothing is averaged or guessed, and a quiet stretch says so.
+- **Waiting on you**: one card with your best notes, each with why it fits, and one filled button. **Approve the N that pass my checks** saves those notes as drafts in your mailbox and tells you which it left and why (flagged by the checker, a skipped check, or a page you have not looked at). Nothing is sent: you send from your mailbox. With no mailbox connected, or when none passes, the button is off or becomes **Look at them in Approve**, and says why.
+- **What I did**: the newest things done for your companies, with the time. **Why** opens that company's journey; **Fix it** opens the company, where the retry, edit or find-address button is.
+- **You**: your profile as "4 of 5 set up" (a count of set-up steps, never a percentage), your roles, where you look, how many of the four source kinds were read, and one link for the most useful thing to add. The pencil opens **Your profile** (a bottom sheet on a phone, a dialog on a computer): roles, where you look for work and notice period are saved as you type (the line at the top says Saving, Saved or what went wrong), and Done closes it. These saves never mark your whole profile as confirmed; that is still done in Settings.
+- **How much I do alone**: two positions, **Ask first** and **Auto for routine**. In Job Search only Ask first is available: each note links a public page that only your approval publishes, so every note waits for you.
+- **This week**: the outcomes you recorded in the last seven days (replied, interview, ...), counted. Nothing recorded says so, with a link to record one. There are no rates.
+- **Tell me what to do...** is shown switched off ("coming soon"); it does nothing yet.
 
 ### Hints on hover
 
