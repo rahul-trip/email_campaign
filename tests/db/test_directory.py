@@ -257,6 +257,8 @@ def test_the_app_role_cannot_read_who_contributed_or_reported(engine: Engine) ->
             "SELECT * FROM directory_flags",
             "SELECT contributor_workspace_id FROM directory_observations",
             "SELECT id FROM directory_suppressions",
+            "SELECT * FROM directory_answers",  # vendors' whole answers (ADR 0056)
+            "SELECT value_hash FROM directory_answer_keys",
         ):
             with pytest.raises(DBAPIError):
                 connection.execute(text(sql))
@@ -302,3 +304,148 @@ def test_backfill_counts_first_then_shares_only_proven_addresses_not_typed_ones(
         uow.commit()
     assert service(platform).run()["emails"] == 1
     assert find(factory, other_ws) == "jane.doe@acme.com"
+
+
+def test_backfill_for_one_lead_shares_every_proven_address_whatever_its_date(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str, other_ws: str
+) -> None:
+    """What deleting a lead calls first: no date limit, only that lead, and typed-in addresses
+    only when the workspace opted in."""
+    from outbound.domain.enums import ContactSource, EmailStatus
+
+    with factory(ws) as uow:
+        ids = []
+        for domain, first in (("acme.com", "Jane"), ("beta.io", "Kim")):
+            company = uow.companies.create(domain=domain, source=CompanySource.MANUAL)
+            person = uow.contacts.add(
+                company.id, rank=1, source=ContactSource.SITE, full_name=f"{first} Doe",
+                first_name=first, last_name="Doe",
+            )  # fmt: skip
+            uow.emails.add(
+                person.id, f"{first.lower()}@{domain}", Provenance.OPERATOR_GIVEN,
+                status=EmailStatus.VALID, verified_by="zerobounce",
+            )  # fmt: skip
+            ids.append(company.id)
+        uow.commit()
+    with factory(ws) as uow:
+        assert uow.directory.backfill(None, dry_run=True, company_id=ids[0]) == 0  # typed in
+        assert (
+            uow.directory.backfill(
+                None, dry_run=False, company_id=ids[0], include_operator_given=True
+            )
+            == 1
+        )
+        uow.commit()
+    assert service(platform).run()["emails"] == 1
+    assert find(factory, other_ws) == "jane@acme.com"
+
+
+def test_an_older_observation_does_not_overwrite_a_newer_title(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str
+) -> None:
+    now = datetime.now(UTC)
+    for title, when in (("CFO", now), ("Finance lead", now - timedelta(days=400))):
+        with factory(ws) as uow:
+            uow.directory.observe_email(
+                email="jane.doe@acme.com", domain="acme.com", first_name="Jane",
+                last_name="Doe", full_name="Jane Doe", title=title,
+                provenance=Provenance.API_DATABASE.value, source="hunter",
+                verified_by="zerobounce", observed_at=when,
+            )  # fmt: skip
+            uow.commit()
+        service(platform).run()
+    with factory(ws) as uow:
+        people = uow.directory.people_at("acme.com", now)
+    assert [p.title for p in people] == ["CFO"]
+
+
+def observe_profile(factory: UnitOfWorkFactory, ws: str, when: datetime | None = None) -> None:
+    with factory(ws) as uow:
+        uow.directory.observe_person(
+            linkedin_url="https://www.linkedin.com/in/sam-lee", domain="acme.com",
+            first_name="Sam", last_name="Lee", full_name="Sam Lee", title="Head of Ops",
+            source="search", observed_at=when or datetime.now(UTC),
+        )  # fmt: skip
+        uow.commit()
+
+
+def test_a_person_known_only_by_linkedin_is_kept_and_served_to_another_customer(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str, other_ws: str
+) -> None:
+    observe_profile(factory, ws)
+    assert service(platform).run()["people"] == 1
+    with factory(other_ws) as uow:
+        people = uow.directory.people_at("acme.com", datetime.now(UTC))
+    assert [(p.full_name, p.title, p.linkedin_url) for p in people] == [
+        ("Sam Lee", "Head of Ops", "https://www.linkedin.com/in/sam-lee")
+    ]
+    assert find(factory, other_ws) is None  # no address to serve
+
+
+def test_a_verified_person_keeps_both_address_and_linkedin(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str, other_ws: str
+) -> None:
+    contribute(factory, ws)
+    with factory(ws) as uow:
+        uow.directory.observe_person(
+            linkedin_url="https://www.linkedin.com/in/jane-doe", domain="acme.com",
+            first_name="Jane", last_name="Doe", full_name="Jane Doe", title="CFO",
+            source="search", observed_at=datetime.now(UTC),
+        )  # fmt: skip
+        uow.commit()
+    service(platform).run()
+    with factory(other_ws) as uow:
+        people = uow.directory.people_at("acme.com", datetime.now(UTC))
+    assert [p.linkedin_url for p in people] == ["https://www.linkedin.com/in/jane-doe"]
+    assert find(factory, other_ws) == "jane.doe@acme.com"
+
+
+def test_a_forgotten_profile_and_every_vendor_answer_naming_it_go(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str, other_ws: str
+) -> None:
+    from outbound.db.models import DirectoryAnswerRow
+
+    observe_profile(factory, ws)
+    with factory(ws) as uow:
+        uow.directory.archive(
+            "search", "people", "acme.com",
+            [{"results": [{"url": "https://uk.linkedin.com/in/sam-lee/", "name": "Sam Lee"}]}],
+            datetime.now(UTC),
+        )  # fmt: skip
+        uow.directory.archive("search", "news", "acme.com", [{"x": "y"}], datetime.now(UTC))
+        uow.commit()
+    service(platform).run()
+    with factory(other_ws) as uow:
+        uow.directory.remove_person(None, "https://www.linkedin.com/in/sam-lee")
+        uow.commit()
+    service(platform).run()
+    with factory(other_ws) as uow:
+        assert uow.directory.people_at("acme.com", datetime.now(UTC)) == []
+    with platform() as p:
+        assert [r.operation for r in p.session.query(DirectoryAnswerRow)] == ["news"]
+    observe_profile(factory, ws)  # never learned again
+    service(platform).run()
+    with factory(other_ws) as uow:
+        assert uow.directory.people_at("acme.com", datetime.now(UTC)) == []
+
+
+def test_company_facts_from_research_and_sources_are_kept_newest_first(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str
+) -> None:
+    from outbound.db.models import DirectoryCompanyRow
+
+    now = datetime.now(UTC)
+    for facts, when in (
+        ({"description": "Billing software", "size": "11-50"}, now),
+        ({"description": "Old words", "founded": 2019, "hooks": "never kept"}, now - timedelta(1)),
+    ):
+        with factory(ws) as uow:
+            uow.directory.observe_company(
+                "acme.com", name=None, country_code=None, board=None, careers_url=None,
+                source="discovery", observed_at=when, facts=facts,
+            )  # fmt: skip
+            uow.commit()
+        service(platform).run()
+    with platform() as p:
+        details = p.session.query(DirectoryCompanyRow).one().details
+    assert details == {"description": "Billing software", "size": "11-50", "founded": 2019}

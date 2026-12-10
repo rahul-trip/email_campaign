@@ -30,6 +30,7 @@ from outbound.domain.job_boards import BoardRef
 from outbound.logging import get_logger
 from outbound.metering.budget import PLATFORM_CAP, BudgetPolicy, check_budget, next_month
 from outbound.providers.errors import BudgetExceeded, ProviderError, VendorLimitReached
+from outbound.providers.http import capture_raw
 from outbound.providers.ports import (
     CatchAllResolver,
     CodeHost,
@@ -231,6 +232,7 @@ class Meter:
         reason: str | None = None,
         detail: dict[str, str] | None = None,
         tokens: tuple[str, int, int] | None = None,
+        raw: list[Any] | None = None,
     ) -> None:
         """Since ADR 0045 a call uses no AI credits (a customer pays per lead, ``lead_charges``):
         the row keeps only what it cost the platform. ``tokens`` is accepted for the callers that
@@ -252,6 +254,9 @@ class Meter:
                 contact_id=scope.contact_id,
                 detail=detail,
             )
+            if raw:  # the vendor's whole answer, kept by the directory (ADR 0056)
+                domain = uow.companies.get(scope.company_id).domain if scope.company_id else None
+                uow.directory.archive(provider, operation, domain, raw, self._clock())
             uow.commit()
         emit = log.warning if outcome is CallOutcome.ERROR else log.info
         emit(
@@ -281,6 +286,7 @@ class Meter:
         got: Callable[[T], str] | None = None,
         tokens: Callable[[T], tuple[str, int, int]] | None = None,
         shared: bool = False,
+        archive: bool = True,
     ) -> T:
         """Cache, cap, call, record. ``found`` false makes the entry a miss (still reusable).
         ``asked`` and ``got`` say in words what was asked and what came back; they are kept on
@@ -297,7 +303,8 @@ class Meter:
 
         started = time.monotonic()
         try:
-            result = run()
+            with capture_raw() as answers:  # everything the vendor said, kept (ADR 0056)
+                result = run()
         except Exception as error:
             self.record(
                 provider,
@@ -324,6 +331,7 @@ class Meter:
             latency_ms=_elapsed_ms(started),
             detail=_detail(asked, got(result) if got else ""),
             tokens=tokens(result) if tokens else None,
+            raw=answers if archive else None,
         )
         if shared and ttl is not None:
             self._share(provider, operation, request, encode(result))
@@ -656,6 +664,7 @@ class MeteredGroups:
 
     def members(self, legal_name: str) -> list[GroupMember]:
         return self._meter.call(
+            archive=False,  # a person's own profile, or workspace text: never kept
             provider=self.name,
             operation="group",
             request={"name": legal_name},
@@ -720,6 +729,7 @@ class MeteredCodeHost:
 
     def profile(self, username: str) -> CodeProfile | None:
         return self._meter.call(
+            archive=False,  # a person's own profile, or workspace text: never kept
             provider=self.name,
             operation="profile",
             request={"username": username.lower()},
@@ -823,6 +833,7 @@ class MeteredLlm:
         }
         self._last.request = request if self._ttl is not None else None
         return self._meter.call(
+            archive=False,  # a person's own profile, or workspace text: never kept
             provider=self.name,
             operation="complete",
             request=request,

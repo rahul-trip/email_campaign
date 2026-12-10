@@ -97,10 +97,14 @@ Contributions go through observations folded later (`outbound/stages/contribute.
 | A verifier answers for an address at a domain (email stage) | whether the domain accepts every address (`details.catch_all` = `{value, at}`; `catch_all` for any catch-all answer, `false` for a proven or refused mailbox; newest wins). Read only when true and younger than `CATCH_ALL_TTL` (90 days): the waterfall then skips the verifier and the guessed formats and sends the address straight to the resolver (`Target.known_catch_all`); no person or address is part of the fact |
 | A LinkedIn profile is found, or the operator corrects a title or LinkedIn | the person's LinkedIn / title (only for a proven primary address) |
 | The person replies to our email (inbox, the sender is the address used) | the address re-verified and employment CURRENT |
+| Research or *Find more people* saves people, or a LinkedIn lookup finds a profile | every person placed at the company (not set aside) with a LinkedIn profile: name, title, profile, employment, with no proven address needed (`share_profiles`, a `person` observation; ADR 0056) |
+| Research reads a company, or a discovery source names one (fit or not) | `COMPANY_FACTS`: description, sector, products, tech, tags, founded, size, stage, legal entity type, source pages (never hooks, fit or answers) |
+| Any paid call (not model calls, the code host or the employer-group lookup) | the vendor's whole answer in `directory_answers`, with no workspace and no request, and the hash of every address and profile it names (`archive`) |
+| A lead is deleted, or a customer purged | every proven address and every profile it still held (`DirectoryRepository.backfill(None, company_id=...)`); not on forget, opt-out or removing a person matched by mistake |
 | A hard bounce | the held address flagged (`email`), so it is not served until staff decide |
-| An opt-out | every address of that person removed and blocked from being learned again (`remove_person`) |
+| An opt-out or a forget | the address and the LinkedIn profile hashed (`remove_person(email, linkedin_url)`); the next pass deletes the whole person (every address and the profile, whose hash is blocked too) and every vendor answer naming either |
 
-Folding takes title, LinkedIn and employment from the newest observation; "unknown" never overwrites, and LEFT stands until a newer CURRENT. People with no verified address are never contributed (open decision for the owner).
+Folding takes title, LinkedIn and employment from the newest observation (an older one, such as a share before a delete, never overwrites them); "unknown" never overwrites, and LEFT stands until a newer CURRENT. People with no verified address are kept when a LinkedIn profile names them (owner decision, 2026-12-10); `people_at` serves them after the people with a proven address.
 
 ## Invariants
 

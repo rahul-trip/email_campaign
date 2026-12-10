@@ -6,10 +6,12 @@ is worth contributing, and how a person is named for matching are decided here; 
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from outbound.domain.candidate import linkedin_profile_url
 from outbound.domain.enums import DirectoryStatus, EmailStatus
 
 DIRECTORY = "directory"  # its provider name in the cost ledger, and its finder's name
@@ -21,6 +23,25 @@ CONTRIBUTABLE = (EmailStatus.VALID, EmailStatus.CATCH_ALL_RESOLVED)
 # A domain's "accepts every address" answer is a property of its mail server, which can change;
 # an answer older than this is not used and the verifier is asked again.
 CATCH_ALL_TTL = timedelta(days=90)
+# What the directory keeps about a company beyond its name and country, newest first wins.
+COMPANY_FACTS = (
+    "description", "sector", "products", "tech", "tags", "founded", "size", "stage",
+    "legal_entity_type", "source_urls",
+)  # fmt: skip
+
+_EMAIL = re.compile(r"[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}", re.IGNORECASE)
+_LINKEDIN = re.compile(r"(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/in/[^\s\"'<>?#]+", re.I)
+
+
+def identifiers(text: str) -> set[str]:
+    """Every address and LinkedIn profile a vendor's answer names, as a removal would spell
+    them: an address lower-cased, a profile in its canonical form."""
+    found = {m.lower() for m in _EMAIL.findall(text)}
+    for match in _LINKEDIN.findall(text):
+        profile = linkedin_profile_url(match)
+        if profile:
+            found.add(profile)
+    return found
 
 
 def catch_all_fact(value: bool, observed_at: datetime) -> dict[str, Any]:

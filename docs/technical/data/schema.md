@@ -872,6 +872,24 @@ CREATE TABLE directory_flags (          -- a customer reports a fact wrong
 CREATE TABLE directory_suppressions (   -- people removed for good: hashes only
   id TEXT PRIMARY KEY, value_hash TEXT NOT NULL UNIQUE, created_at TIMESTAMP NOT NULL
 );
+-- Migration 0059 (ADR 0056): every vendor's whole answer to a paid call. No workspace, no request;
+-- the app role may only INSERT; the platform role reads and deletes.
+CREATE TABLE directory_answers (
+  id TEXT PRIMARY KEY, provider TEXT NOT NULL, operation TEXT NOT NULL,
+  domain TEXT,                     -- the company the call was for, when it was for one (indexed)
+  answers JSON NOT NULL,           -- {"answers": [...]}: as sent, secrets blanked, >256 kB left out
+  observed_at TIMESTAMP NOT NULL   -- indexed; deleted after RETENTION (730 days)
+);
+CREATE TABLE directory_answer_keys (   -- what a removal finds an answer by
+  id TEXT PRIMARY KEY,
+  answer_id TEXT NOT NULL REFERENCES directory_answers(id) ON DELETE CASCADE,
+  value_hash TEXT NOT NULL         -- sha256 of an address or canonical LinkedIn profile it names
+);
+-- directory_observations.target_type 'person' (ADR 0056): a person known by a LinkedIn profile
+-- (target_key), with no proven address. directory_people may now have no address: such a person
+-- is kept while their profile is confirmed within RETENTION. directory_companies.details also
+-- holds COMPANY_FACTS (description, sector, products, tech, tags, founded, size, stage,
+-- legal_entity_type, source_urls).
 -- Migration 0015: auth_tokens.purpose also allows 'remove_data' (the public "Remove my data" link).
 -- Migration 0016: contacts.refresh_email BOOLEAN NOT NULL DEFAULT false -- set by "Find email again";
 -- the email step tries that person alone with fresh vendor answers, then clears it.

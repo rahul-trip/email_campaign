@@ -36,6 +36,7 @@ from outbound.services.forget import (
 )
 from outbound.services.leads import LeadError
 from outbound.services.settings import keep_avoided_entry
+from outbound.stages.contribute import share_typed
 from outbound.stages.mailboxes import Mailboxes, MailboxUnavailable
 
 log = get_logger(__name__)
@@ -98,6 +99,8 @@ class PrivacyService:
             for address in uow.emails.for_contact(contact_id):
                 if address.email:  # an opt-out is never served to anyone again
                     uow.directory.remove_person(address.email)
+            if contact.linkedin_url:  # nor is their LinkedIn profile
+                uow.directory.remove_person(None, contact.linkedin_url)
             if CONTACT.allows(contact.status, ContactStatus.OPTED_OUT):
                 uow.contacts.transition(
                     contact_id, ContactStatus.OPTED_OUT, actor=actor, reason="suppressed"
@@ -241,6 +244,12 @@ class PrivacyService:
                 )
             draft_ids = tuple(drafts_of(messages))
             contacts = uow.contacts.for_company(company_id)
+            # What vendors proved about its people stays in the shared directory: deleting a
+            # lead is not saying its addresses are wrong (reporting or forgetting does that).
+            uow.directory.backfill(
+                None, dry_run=False, company_id=company_id,
+                include_operator_given=share_typed(uow),
+            )  # fmt: skip
             gone = uow.erasure.delete_company(
                 company_id,
                 actor=actor,

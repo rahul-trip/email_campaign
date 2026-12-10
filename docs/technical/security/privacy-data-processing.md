@@ -32,6 +32,7 @@ Column-level detail is in [schema](../data/schema.md). These are the places that
 | `inbound_messages`: `from_address`, `body_excerpt`, `extracted` | Replies (Phase 4; not written yet) | Blanked |
 | `provider_calls`: `response` | Vendors' answers: addresses, names, page text | Blanked for calls about the person, or containing their address or full name |
 | `provider_calls`: `detail` | One line of what the call asked ("Jane Doe at acme.com", an address, a search text) and one of what came back | Blanked with `response`, for calls about the person or whose detail mentions their address or full name |
+| `directory_people`, `directory_emails`, `directory_answers` (platform, shared, unattributed) | People at companies: name, title, LinkedIn profile, proven address; vendors' whole answers, which can name people ([ADR 0056](../adr/0056-keep-every-vendor-answer-whole.md)) | The person (by address or profile) and every answer naming either are deleted on the directory's next pass, and kept out for good by hash; an answer naming someone only by name ages out after 730 days (R-99) |
 | `import_rows`: `raw` | The row as submitted | `{"erased": true}` where it contains the address |
 | `companies`: `research`, `research_answers`, `fit_reason` | Research may quote people's names and published addresses (`research.site_emails`) | Substring-redacted |
 | `events`: `data` | Old and new values of changes | `{"erased": true}` for the person, their addresses and messages |

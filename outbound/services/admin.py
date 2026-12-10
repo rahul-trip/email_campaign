@@ -68,6 +68,7 @@ from outbound.services.autodiscovery import LIMIT_SETTING, review_limit
 from outbound.services.intake import IntakeService
 from outbound.services.resume import Released, ResumeService
 from outbound.services.setup import REOPENED_KEY, SetupService
+from outbound.stages.contribute import share_typed
 
 log = get_logger(__name__)
 
@@ -646,6 +647,11 @@ class AdminService:
             if found is None or found.status is not WorkspaceStatus.PENDING_DELETION:
                 raise AdminError(409, "not_pending", "This customer is not waiting to be deleted.")
         with self._uow(workspace_id) as uow:
+            # Every address a vendor proved for this customer is shared before it goes, so the
+            # platform never pays to find it again. Nothing in it says who contributed it.
+            shared = uow.directory.backfill(
+                None, dry_run=False, include_operator_given=share_typed(uow)
+            )
             counts = uow.erasure.purge_workspace()
             uow.commit()
         with self._identity() as ids:
@@ -667,7 +673,10 @@ class AdminService:
                 data={"rows": sum(counts.values())},
             )  # fmt: skip
             p.commit()
-        log.info("customer_deleted", workspace_id=workspace_id, rows=sum(counts.values()))
+        log.info(
+            "customer_deleted", workspace_id=workspace_id, rows=sum(counts.values()),
+            directory_shared=shared,
+        )  # fmt: skip
         return counts
 
     def purge_due(self) -> list[str]:

@@ -285,6 +285,30 @@ class DirectoryEmailRow(Identified, Base):
     verified_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
+class DirectoryAnswerRow(Identified, Base):
+    """A vendor's whole answer to a paid call, as it came (ADR 0056): the directory's archive.
+    No workspace and no request: it cannot say who asked or what about."""
+
+    __tablename__ = "directory_answers"
+
+    provider: Mapped[str] = mapped_column(String(60))
+    operation: Mapped[str] = mapped_column(String(60))
+    domain: Mapped[str | None] = mapped_column(String(253), index=True)
+    answers: Mapped[dict[str, Any]] = mapped_column(Json)
+    observed_at: Mapped[datetime] = mapped_column(UtcDateTime, index=True)
+
+
+class DirectoryAnswerKeyRow(Identified, Base):
+    """The hash of an address or LinkedIn profile an answer names, so a removal finds it."""
+
+    __tablename__ = "directory_answer_keys"
+
+    answer_id: Mapped[str] = mapped_column(
+        ForeignKey("directory_answers.id", ondelete="CASCADE"), index=True
+    )
+    value_hash: Mapped[str] = mapped_column(String(64), index=True)
+
+
 class DirectoryObservationRow(Identified, Base):
     """What a customer's run learned, append-only. The contributor is readable by the platform
     role only: the app role may insert here and nothing else."""

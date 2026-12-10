@@ -32,6 +32,11 @@ def employment_of(contact: Contact) -> EmploymentStatus | None:
     return None
 
 
+def share_typed(uow: UnitOfWork) -> bool:
+    """Whether the workspace opted in to sharing addresses its people typed in."""
+    return bool(uow.workspace_settings().get("directory_share_operator_contacts", False))
+
+
 def share_person(
     uow: UnitOfWork,
     company: Company,
@@ -50,9 +55,7 @@ def share_person(
     in. Returns whether an observation was written."""
     if status not in CONTRIBUTABLE or not (contact.first_name and contact.last_name):
         return False
-    if provenance is Provenance.OPERATOR_GIVEN and not bool(
-        uow.workspace_settings().get("directory_share_operator_contacts", False)
-    ):
+    if provenance is Provenance.OPERATOR_GIVEN and not share_typed(uow):
         return False
     uow.directory.observe_email(
         email=email,
@@ -71,6 +74,43 @@ def share_person(
     return True
 
 
+def share_profiles(uow: UnitOfWork, company: Company, now: datetime) -> int:
+    """Share every person placed at the company (not set aside) whose LinkedIn profile is known,
+    with no proven address needed: the profile alone saves another customer a people search.
+    A person with a proven address is shared with it too (``share_person``). Returns how many."""
+    shared = 0
+    for contact in uow.contacts.for_company(company.id):
+        if not (contact.linkedin_url and contact.first_name and contact.last_name):
+            continue
+        if contact.status not in WORKABLE_CONTACT_STATUSES:
+            continue
+        uow.directory.observe_person(
+            linkedin_url=contact.linkedin_url,
+            domain=company.domain,
+            first_name=contact.first_name,
+            last_name=contact.last_name,
+            full_name=contact.full_name or f"{contact.first_name} {contact.last_name}",
+            title=contact.title,
+            source=contact.source.value,
+            observed_at=now,
+            employment=employment_of(contact),
+        )
+        shared += 1
+    return shared
+
+
+def research_facts(research: dict[str, Any], legal_entity_type: str | None) -> dict[str, Any]:
+    """What research read about the company that holds true for every customer: never the
+    hooks, fit or answers, which are written for one workspace's brief."""
+    return {
+        "description": str(research.get("summary") or "")[:2_000],
+        "sector": research.get("sector"),
+        "products": research.get("products"),
+        "tech": research.get("tech"),
+        "legal_entity_type": legal_entity_type if legal_entity_type != "unknown" else None,
+    }
+
+
 def share_company(
     uow: UnitOfWork,
     company: Company,
@@ -79,9 +119,11 @@ def share_company(
     country_code: str | None,
     research: dict[str, Any],
     now: datetime,
+    legal_entity_type: str | None = None,
 ) -> None:
-    """Share what research found about the company itself: its own name, country, and the job
-    board and careers page. A name or country the operator typed is not shared as found."""
+    """Share what research found about the company itself: its own name, country, the job
+    board and careers page, and the facts every customer can use (``research_facts``). A name
+    or country the operator typed is not shared as found."""
     board = BoardRef.from_json(research.get("open_roles_board"))
     uow.directory.observe_company(
         company.domain,
@@ -91,6 +133,23 @@ def share_company(
         careers_url=board.page_url if board else None,
         source="research",
         observed_at=now,
+        facts=research_facts(research, legal_entity_type),
+    )
+
+
+def share_mention(
+    uow: UnitOfWork, domain: str, name: str, facts: dict[str, Any], now: datetime
+) -> None:
+    """Share what a lead source said about a company discovery found, fit or not."""
+    uow.directory.observe_company(
+        domain,
+        name=name or None,
+        country_code=None,
+        board=None,
+        careers_url=None,
+        source="discovery",
+        observed_at=now,
+        facts=facts,
     )
 
 

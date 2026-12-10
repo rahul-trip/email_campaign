@@ -7,7 +7,12 @@ never the URL, because several vendors take the API key as a query parameter.
 
 from __future__ import annotations
 
+import json
+import re
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -34,6 +39,48 @@ log = get_logger(__name__)
 
 DEFAULT_TIMEOUT_SECONDS = 30.0  # real-time verifiers can take 20s or more on slow servers
 DEFAULT_ATTEMPTS = 3
+# A vendor's whole answer is kept on the ledger (ADR 0056) up to this size; a bigger one (a
+# whole public directory) is left out, as it can be fetched again for nothing.
+MAX_RAW_BYTES = 256_000
+_SECRET_NAME = re.compile(r"key|token|secret|password|auth|signature", re.IGNORECASE)
+_captured: ContextVar[list[Any] | None] = ContextVar("vendor_answers", default=None)
+
+
+@contextmanager
+def capture_raw() -> Iterator[list[Any]]:
+    """Collect every JSON answer a vendor sends inside the block, as it came, so the meter can
+    keep the fields no adapter maps yet. Secrets the request carried are blanked."""
+    answers: list[Any] = []
+    token = _captured.set(answers)
+    try:
+        yield answers
+    finally:
+        _captured.reset(token)
+
+
+def _secrets(headers: dict[str, str], kwargs: dict[str, Any]) -> set[str]:
+    """The values a request sent under a secret-sounding name: a vendor may echo them back."""
+    found: set[str] = set()
+    named = [headers, *(v for k, v in kwargs.items() if k in ("params", "json", "data"))]
+    for mapping in named:
+        if not isinstance(mapping, dict):
+            continue
+        for name, value in mapping.items():
+            if isinstance(value, str) and _SECRET_NAME.search(str(name)):
+                found.update(part for part in (value, value.split(" ")[-1]) if len(part) >= 8)
+    return found
+
+
+def _kept(payload: Any, secrets: set[str]) -> Any:
+    text = json.dumps(payload, default=str)
+    for secret in secrets:
+        text = text.replace(secret, "[redacted]")
+    size = len(text.encode())
+    if size > MAX_RAW_BYTES:
+        return {"omitted": "too large", "bytes": size}
+    return json.loads(text)
+
+
 _DEFAULT_WAIT: wait_base = wait_exponential(multiplier=1, min=1, max=8)
 
 
@@ -186,7 +233,11 @@ class HttpClient:
             raise ProviderError(
                 self._provider, f"{method} {path}: {type(exc).__name__}", retryable=True
             ) from None
-        return self._interpret(method, path, response)
+        answer = self._interpret(method, path, response)
+        answers = _captured.get()
+        if answers is not None and answer is not None:
+            answers.append(_kept(answer, _secrets(headers, kwargs)))
+        return answer
 
     def _interpret(self, method: str, path: str, response: httpx.Response) -> Any:
         status = response.status_code

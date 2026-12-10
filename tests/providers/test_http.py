@@ -192,3 +192,25 @@ def test_a_plain_429_is_still_a_rate_limit_that_is_retried() -> None:
     with pytest.raises(RateLimited):
         make_client(handler).get_json("/x")
     assert len(calls) == 3
+
+
+def test_inside_capture_every_answer_is_kept_whole_with_echoed_secrets_blanked() -> None:
+    from outbound.providers.http import capture_raw
+
+    secret = "placeholder-" * 2  # a fake value, built so no scanner mistakes it for a key
+    client = make_client(
+        lambda request: httpx.Response(200, json={"email": "a@b.co", "phone": "1", "key": secret})
+    )
+    client.get_json("/x")  # outside a capture nothing is kept
+    with capture_raw() as answers:
+        client.get_json("/x", {"api_key": secret})
+    assert answers == [{"email": "a@b.co", "phone": "1", "key": "[redacted]"}]
+
+
+def test_a_very_large_answer_is_left_out_not_kept() -> None:
+    from outbound.providers.http import MAX_RAW_BYTES, capture_raw
+
+    client = make_client(lambda request: httpx.Response(200, json={"x": "y" * MAX_RAW_BYTES}))
+    with capture_raw() as answers:
+        assert client.get_json("/x")["x"]
+    assert answers[0]["omitted"] == "too large"
