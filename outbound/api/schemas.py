@@ -1190,6 +1190,16 @@ class EngineIn(In):
     note: str = Field(default="", max_length=500)
 
 
+class EmptyLeadsIn(In):
+    confirm: str = Field(max_length=200)  # the workspace's slug, typed by staff
+    note: str = Field(default="", max_length=500)
+
+
+class EmptyLeadsOut(Out):
+    removed: dict[str, int]  # rows removed per table
+    companies: int
+
+
 class ReopenSetupIn(In):
     note: str = Field(default="", max_length=500)
 

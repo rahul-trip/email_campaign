@@ -534,7 +534,7 @@ const FEATURES: [string, string, string][] = [
   ["auto_send", "Automatic sending", "Later sending without a person pressing Send (not built yet)."],
 ];
 
-type Dialogs = "plan" | "review" | "country" | "takedown" | "suspend" | "pause" | "restore" | "stop-engine" | "start-engine" | "reopen-setup" | "delete" | null;
+type Dialogs = "plan" | "review" | "country" | "takedown" | "suspend" | "pause" | "restore" | "stop-engine" | "start-engine" | "reopen-setup" | "empty-leads" | "delete" | null;
 
 /** Whether the worker does this customer's work by itself, and who stopped it. */
 function engineWords(row: Pick<Row, "status" | "access" | "engine_stop">): string {
@@ -593,6 +593,7 @@ function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
           <Button variant="secondary" disabled={gone} onClick={() => setOpen("review")}>Review hold limit</Button>
           <Button variant="secondary" disabled={gone} onClick={() => setOpen("country")}>Country rules</Button>
           {row.kind === "job_seeker" && <Button variant="danger" disabled={gone} onClick={() => setOpen("takedown")}>Take down a public page</Button>}
+          {!gone && <Button variant="danger" onClick={() => setOpen("empty-leads")}>Empty all leads</Button>}
           {!gone && <Button variant="danger" onClick={() => setOpen("delete")}>Delete the customer</Button>}
         </div>
       </Section>
@@ -630,6 +631,7 @@ function Access({ d, onChange }: { d: Detail; onChange: () => void }) {
       <StatusConfirm d={d} to={open === "restore" ? "active" : open === "suspend" ? "suspended" : open === "pause" ? "paused" : null} onClose={close} onDone={done} />
       {(open === "stop-engine" || open === "start-engine") && <EngineConfirm d={d} running={open === "start-engine"} onClose={close} onDone={done} />}
       {open === "reopen-setup" && <ReopenSetupConfirm d={d} onClose={close} onDone={done} />}
+      {open === "empty-leads" && <EmptyLeadsConfirm d={d} onClose={close} onDone={done} />}
       {open === "delete" && <DeleteConfirm d={d} onClose={close} onDone={done} />}
     </div>
   );
@@ -882,6 +884,47 @@ function ReopenSetupConfirm({ d, onClose, onDone }: { d: Detail; onClose: () => 
       onConfirm={() => change.mutate()}
     >
       Their guided setup opens again from step 1, with every step filled from what they saved. Nothing is deleted. Their workspace admin lands on setup the next time they open the app, and every page leads back to it until they finish.
+      <div className="mt-3"><NoteField value={note} onChange={setNote} /></div>
+      <Problem error={change.error} className="mt-2" />
+    </ConfirmDialog>
+  );
+}
+
+/**
+ * Delete every lead of a customer to start fresh from their current profile
+ * (``AdminService.empty_leads``). Staff only; typed confirmation; refused while a run is active.
+ */
+function EmptyLeadsConfirm({ d, onClose, onDone }: { d: Detail; onClose: () => void; onDone: () => void }) {
+  const [typed, setTyped] = useState("");
+  const [note, setNote] = useState("");
+  const [result, setResult] = useState<number | null>(null);
+  const change = useMutation({
+    mutationFn: () => ok(client.POST("/api/admin/customers/{workspace_id}/empty-leads", { params: { path: { workspace_id: d.row.id } }, body: { confirm: typed, note } })),
+    onSuccess: (r) => setResult(r.companies),
+  });
+  if (result !== null)
+    return (
+      <ConfirmDialog open title={`${d.row.name}: leads emptied`} confirmLabel="Done" onCancel={onDone} onConfirm={onDone}>
+        {result.toLocaleString()} {result === 1 ? "lead was" : "leads were"} deleted with everything found for them. Their profile, campaigns, mailboxes and opt-outs are kept. Start automatic work again when they are ready.
+      </ConfirmDialog>
+    );
+  return (
+    <ConfirmDialog
+      open
+      title={`Empty all leads of ${d.row.name}?`}
+      confirmLabel="Delete every lead"
+      danger
+      busy={change.isPending}
+      onCancel={onClose}
+      onConfirm={() => change.mutate()}
+    >
+      <span className="block"><strong className="font-semibold">Deletes, for good:</strong> {d.row.leads.toLocaleString()} {d.row.leads === 1 ? "lead" : "leads"}, with their people, emails, drafts not yet saved to a mailbox, LinkedIn messages, notes, activity, screened companies and past runs. Published proof pages go offline.</span>
+      <span className="mt-1 block"><strong className="font-semibold">Keeps:</strong> the profile and its earlier versions, campaigns and brief, résumé and links, mailboxes, settings, plan and credits, and every opt-out. Drafts already in their mailbox stay there.</span>
+      <span className="mt-1 block">Stop their automatic work first; it is refused while a run is working.</span>
+      <label className="mt-3 block text-small text-ink-2">
+        Type <strong className="font-mono">{d.row.slug}</strong> to confirm
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} className="mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-body text-ink" aria-label={`Type ${d.row.slug} to confirm`} />
+      </label>
       <div className="mt-3"><NoteField value={note} onChange={setNote} /></div>
       <Problem error={change.error} className="mt-2" />
     </ConfirmDialog>
