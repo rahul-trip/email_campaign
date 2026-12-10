@@ -7,16 +7,20 @@ from sqlalchemy import Engine, func, select
 
 from outbound.db.errors import NotFound
 from outbound.db.models import ProviderCallRow
+from outbound.db.platform import PlatformUnitOfWorkFactory
+from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import (
     CompanySource,
     CompanyStatus,
     ContactSource,
+    EmailStatus,
     EntityType,
     MessageState,
     Provenance,
 )
 from outbound.domain.errors import InvalidInput
+from outbound.services.directory import DirectoryService
 from outbound.services.leads import LeadError
 from outbound.services.privacy import PrivacyService
 from outbound.stages.base import StageContext, StageResult
@@ -62,10 +66,11 @@ def test_deleting_removes_the_lead_and_every_trace_of_its_people(
     service, ids = lead(factory, ws)
     result = service.delete_lead(ids["company"], confirm_domain=" ACME.com ")
     assert (result.domain, result.contacts_removed, result.messages_removed) == ("acme.com", 2, 3)
+    # The workspace keeps nothing. The shared directory keeps what vendors proved about the
+    # people (a LinkedIn profile, a proven address), with no link to the workspace (ADR 0056).
     for needle in (PERSON, NAME, "sam@acme.com", "Sam Roe", "forecast error at acme", "sailing"):
-        assert occurrences(owner_engine, needle) == [], (
-            f"{needle!r}: {occurrences(owner_engine, needle)}"
-        )
+        left = [o for o in occurrences(owner_engine, needle) if not o.startswith("directory_")]
+        assert left == [], f"{needle!r}: {left}"
     # Nothing points at the lead any more except the one record that it was deleted.
     assert set(occurrences(owner_engine, ids["company"])) == {"events.entity_id"}
     with factory(ws) as uow:
@@ -203,3 +208,23 @@ def test_a_lead_deleted_while_a_run_is_working_on_it_does_not_break_the_run(
     with factory(ws) as uow:
         assert uow.companies.by_domain("gone.com") is None
         assert uow.companies.get(kept).status is C.RESEARCHED
+
+
+def test_what_a_vendor_proved_about_its_people_stays_in_the_shared_directory(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str, other_ws: str
+) -> None:
+    """Deleting a lead is not saying its addresses are wrong: a proven one is shared first, so
+    no customer pays to find it again. The deleting workspace keeps nothing of it."""
+    service, ids = lead(factory, ws)
+    with factory(ws) as uow:
+        held = uow.emails.by_address(PERSON)
+        assert held is not None
+        uow.emails.transition(held.id, EmailStatus.VALID, verified_by="zerobounce")
+        uow.commit()
+    service.delete_lead(ids["company"], confirm_domain="acme.com")
+    DirectoryService(platform, finder_price_micro_usd=0).run()
+    with factory(other_ws) as uow:
+        hit = uow.directory.find_email("acme.com", "Jane", "Doe", utcnow())
+    assert hit is not None and hit.email == PERSON
+    with factory(ws) as uow:
+        assert uow.emails.by_address(PERSON) is None

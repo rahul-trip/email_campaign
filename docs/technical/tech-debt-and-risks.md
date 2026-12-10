@@ -407,6 +407,16 @@ These stay tracked in [phase-3b-hardening.md](../phases/phase-3b-hardening.md) �
 - **Risk:** `outbound/providers/adapters/tavily.py::TavilySearch` drops blocked addresses before extraction, but not one the vendor is redirected to. Our own reader checks after a redirect (`outbound/providers/adapters/jobboards.py::JobBoards`).
 - **Next:** none known short of not sending outside addresses to extraction.
 
+### R-99 · P2 · Privacy: an archived vendor answer naming someone only by name is not found by a removal — open
+
+- **Risk:** a forget or opt-out finds archived answers ([ADR 0056](adr/0056-keep-every-vendor-answer-whole.md)) by the hash of an address or LinkedIn profile they name. A people search or page read that names the person by name alone stays until it ages out (730 days).
+- **Next:** add the hash of the person's full name with the company's domain as a key, or let staff search the archive by name in the erasure runbook.
+
+### R-98 · P3 · Operations: `directory_answers` grows with every paid call — open
+
+- **Risk:** every paid call keeps the vendor's whole answer, up to 256 kB ([ADR 0056](adr/0056-keep-every-vendor-answer-whole.md)); only the 730-day retention sweep removes rows.
+- **Next:** measure the table after a week of live runs; compress or drop the bulkiest operations if it grows faster than the database plan allows.
+
 ### R-97 · P3 · Operations: the shared call cache has no prune — open
 
 - **Risk:** `shared_call_cache` ([ADR 0055](adr/0055-shared-cache-for-public-vendor-answers.md)) keeps one row per public request and is never cleaned, so it grows with every new company searched. A row past its TTL is ignored but stays.

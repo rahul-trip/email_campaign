@@ -45,6 +45,8 @@ EXPECTED_TABLES = {
     "platform_issues",
     # migration 0057: shared call cache
     "shared_call_cache",
+    "directory_answers",
+    "directory_answer_keys",
 }  # fmt: skip
 
 
@@ -60,7 +62,7 @@ def test_the_models_describe_exactly_the_tables_of_the_spec() -> None:
     assert set(Base.metadata.tables) == EXPECTED_TABLES
     # +1 for user_activity (0055)
     assert (
-        len(EXPECTED_TABLES) == 50
+        len(EXPECTED_TABLES) == 52
     )  # schema v1's 17, 6b's five identity tables, 6c's one, 6d's six, 6g's six, 6h's two,
     # discovery's one (0019), LinkedIn messages' one (0026), MCP tokens' one (0032), OAuth's
     # two (0033), lead plans' one (0039), lead charges' one (0042), proof pages' one,

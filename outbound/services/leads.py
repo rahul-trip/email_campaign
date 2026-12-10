@@ -70,7 +70,7 @@ from outbound.providers.ports import LlmClient, SearchProvider
 from outbound.services.journey import Journey, JourneyData, build_journey
 from outbound.services.voice import kind_in
 from outbound.services.voice import say_in as _say
-from outbound.stages.contribute import share_person
+from outbound.stages.contribute import share_person, share_profiles
 from outbound.stages.policy import policy_decision_for
 from outbound.stages.research.employment import Candidate, judge_people
 from outbound.stages.research.graph import Person, search_people
@@ -638,6 +638,7 @@ class LeadService:
         with self._uow(self._workspace_id) as uow:
             before = {c.full_name for c in uow.contacts.for_company(company_id)}
             added = save_people(uow, company_id, kept)
+            share_profiles(uow, uow.companies.get(company_id), utcnow())
             fresh = [c for c in uow.contacts.for_company(company_id) if c.full_name not in before]
             company = uow.companies.get(company_id)
             # The people step (or the email step, which writes only to someone who decides) failed
@@ -1615,7 +1616,8 @@ def _share_details(uow: UnitOfWork, contact_id: str, now: datetime) -> None:
         ),
         None,
     )
-    if proven is None:
+    if proven is None:  # no proven address: the LinkedIn profile alone is still shared
+        share_profiles(uow, uow.companies.get(contact.company_id), now)
         return
     share_person(
         uow,

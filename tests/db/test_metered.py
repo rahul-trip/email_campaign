@@ -669,3 +669,36 @@ def test_the_spare_search_never_hides_a_budget_stop_or_serves_news(
     with pytest.raises(ProviderError):
         both.search("acme")
     assert BackedUpSearch(FakeSearch([]), DownSearch(ProviderError("x", "b"))).search("a") == []
+
+
+def test_the_vendors_whole_answer_is_kept_by_the_directory_with_no_workspace(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory, ws: str
+) -> None:
+    """Fields no adapter maps yet are kept (ADR 0056), so they need not be bought again, and
+    the archive cannot say who asked."""
+    import httpx
+
+    from outbound.db.models import DirectoryAnswerKeyRow, DirectoryAnswerRow
+    from outbound.domain.hashing import hash_value
+    from outbound.providers.http import HttpClient
+
+    vendor = {"email": "jane@acme.com", "position": "CFO", "sources": [{"uri": "acme.com"}]}
+    answer_with = httpx.MockTransport(lambda request: httpx.Response(200, json=vendor))
+    http = HttpClient("hunter", "https://api.test", client=httpx.Client(transport=answer_with))
+
+    class Finder:
+        name = "hunter"
+
+        def find(self, person: PersonQuery, domain: str) -> FinderResult:
+            answer = http.get_object("/find")
+            return FinderResult(email=answer["email"], provider="hunter", billed=True)
+
+    company_id = new_company(factory, ws)
+    with call_scope(company_id=company_id):
+        MeteredFinder(Finder(), meter(factory, ws)).find(JANE, "acme.com")
+    with platform() as p:
+        row = p.session.query(DirectoryAnswerRow).one()
+        keys = {k.value_hash for k in p.session.query(DirectoryAnswerKeyRow)}
+    assert (row.provider, row.domain, row.answers) == ("hunter", "acme.com", {"answers": [vendor]})
+    assert not hasattr(row, "workspace_id")
+    assert keys == {hash_value("jane@acme.com")}

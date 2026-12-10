@@ -99,6 +99,7 @@ from outbound.providers.ports import (
 from outbound.services.brief import draft
 from outbound.services.intake import DomainResolver, IntakeService, SiteCandidate
 from outbound.services.voice import kind_in, say_in
+from outbound.stages.contribute import share_mention
 
 log = get_logger(__name__)
 
@@ -204,6 +205,8 @@ class Found:
     candidate_id: str | None = None  # the stored candidate, when an earlier run found it
     # Open roles a source confirmed at the company (role-first discovery, job seekers only).
     roles: list[dict[str, Any]] = field(default_factory=list)
+    # What the sources said about it (tags, founded, size, stage), kept by the directory.
+    facts: dict[str, Any] = field(default_factory=dict)
 
     @property
     def corroboration(self) -> int:
@@ -466,6 +469,10 @@ def merge(mentions: Iterable[CompanyMention]) -> list[Found]:
             by_name[name].append(found)
         if len(m.description) > len(found.description):
             found.description = m.description
+        for key, value in (("tags", list(m.tags)), ("founded", m.founded), ("size", m.size),
+                           ("stage", m.stage)):  # fmt: skip
+            if value and key not in found.facts:
+                found.facts[key] = value
         if m.evidence and m.evidence not in found.evidence:
             found.evidence.append(m.evidence)
         if m.source not in found.sources:
@@ -1115,6 +1122,13 @@ class Discoverer:
             "rank_score": rank_score(item, screening) if screening else None,
         }
         with self.uow(self.workspace_id) as uow:
+            if item.domain:  # what the sources said about it, fit or not, for every customer
+                share_mention(
+                    uow, item.domain, item.name,
+                    {**item.facts, "description": item.description[:2_000],
+                     "source_urls": item.source_urls[:10]},
+                    utcnow(),
+                )  # fmt: skip
             if item.candidate_id:  # found by an earlier run: its row gets the new verdict
                 uow.candidates.decide(
                     item.candidate_id, verdict, reason=reason, company_id=company_id,

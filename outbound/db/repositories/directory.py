@@ -8,6 +8,7 @@ reports and removals; it cannot read who contributed or reported anything.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -19,6 +20,8 @@ from outbound.db.models import (
     CompanyRow,
     ContactEmailRow,
     ContactRow,
+    DirectoryAnswerKeyRow,
+    DirectoryAnswerRow,
     DirectoryCompanyRow,
     DirectoryEmailRow,
     DirectoryFlagRow,
@@ -29,6 +32,7 @@ from outbound.db.models import (
 )
 from outbound.db.types import utcnow
 from outbound.domain.directory import (
+    COMPANY_FACTS,
     CONTRIBUTABLE,
     DIRECTORY,
     RETENTION,
@@ -37,11 +41,13 @@ from outbound.domain.directory import (
     DirectoryPerson,
     catch_all_fact,
     catch_all_known,
+    identifiers,
     month,
     newer_catch_all,
     person_key,
 )
 from outbound.domain.enums import (
+    WORKABLE_CONTACT_STATUSES,
     CallOutcome,
     DirectoryStatus,
     DirectoryTarget,
@@ -89,8 +95,9 @@ class DirectoryRepository:
 
     def people_at(self, domain: str, now: datetime) -> list[DirectoryPerson]:
         """The people the directory serves at a company: verified, not known to have left, with
-        a verified address within retention that is not disputed or removed. Newest first. Says
-        nothing about who contributed them or when."""
+        a verified address within retention that is not disputed or removed, then those known
+        only by a LinkedIn profile confirmed within retention. Newest first. Says nothing about
+        who contributed them or when."""
         stmt = (
             select(DirectoryPersonRow, DirectoryEmailRow)
             .join(DirectoryEmailRow, DirectoryPersonRow.id == DirectoryEmailRow.person_id)
@@ -107,13 +114,22 @@ class DirectoryRepository:
         for person, email in self._session.execute(stmt):
             if person.id in served or self._blocked(email.email):
                 continue
-            served[person.id] = DirectoryPerson(
-                person.full_name,
-                person.first_name,
-                person.last_name,
-                person.title,
-                person.linkedin_url,
+            served[person.id] = _person(person)
+        profiles = (
+            select(DirectoryPersonRow)
+            .where(
+                DirectoryPersonRow.company_domain == domain.lower(),
+                DirectoryPersonRow.status == DirectoryStatus.VERIFIED,
+                DirectoryPersonRow.employment_status != EmploymentStatus.LEFT,
+                DirectoryPersonRow.linkedin_url.is_not(None),
+                DirectoryPersonRow.last_confirmed_at >= now - RETENTION,
+                DirectoryPersonRow.id.not_in(select(DirectoryEmailRow.person_id)),
             )
+            .order_by(DirectoryPersonRow.last_confirmed_at.desc())
+        )
+        for person in self._session.scalars(profiles):
+            if not self._blocked(person.linkedin_url or ""):
+                served[person.id] = _person(person)
         return list(served.values())
 
     def company_facts(self, domain: str) -> DirectoryCompany | None:
@@ -224,10 +240,11 @@ class DirectoryRepository:
         source: str,
         observed_at: datetime,
         catch_all: bool | None = None,
+        facts: dict[str, Any] | None = None,
     ) -> None:
         """What a run found about the company itself. Nothing is recorded when nothing was.
         ``catch_all`` is whether a verifier said the domain accepts every address (False when it
-        proved a mailbox there exists or not)."""
+        proved a mailbox there exists or not); ``facts`` are any of ``COMPANY_FACTS``."""
         data: dict[str, Any] = {
             k: v
             for k, v in {
@@ -235,6 +252,7 @@ class DirectoryRepository:
                 "country_code": country_code,
                 "board": board,
                 "careers_url": careers_url,
+                **{k: v for k, v in (facts or {}).items() if k in COMPANY_FACTS},
             }.items()
             if v
         }
@@ -242,6 +260,60 @@ class DirectoryRepository:
             data["catch_all"] = catch_all
         if data:
             self._observe(DirectoryTarget.COMPANY, domain.lower(), data, source, observed_at)
+
+    def observe_person(
+        self,
+        *,
+        linkedin_url: str,
+        domain: str,
+        first_name: str,
+        last_name: str,
+        full_name: str,
+        title: str | None,
+        source: str,
+        observed_at: datetime,
+        employment: EmploymentStatus | None = None,
+    ) -> None:
+        """A person at a company known by a LinkedIn profile, with no proven address yet."""
+        self._observe(
+            DirectoryTarget.PERSON,
+            linkedin_url.lower(),
+            {
+                "domain": domain.lower(),
+                "first_name": first_name,
+                "last_name": last_name,
+                "full_name": full_name,
+                "title": title,
+                "linkedin_url": linkedin_url,
+                "employment": employment.value if employment else None,
+            },
+            source,
+            observed_at,
+        )
+
+    def archive(
+        self,
+        provider: str,
+        operation: str,
+        domain: str | None,
+        answers: list[Any],
+        observed_at: datetime,
+    ) -> None:
+        """Keep a vendor's whole answer (ADR 0056), with the hash of every address and profile
+        it names. Nothing says which workspace asked or what the request was."""
+        row = DirectoryAnswerRow(
+            provider=provider,
+            operation=operation,
+            domain=domain.lower() if domain else None,
+            answers={"answers": answers},
+            observed_at=observed_at,
+        )
+        self._session.add(row)
+        self._session.flush()
+        text = json.dumps(answers, default=str)
+        for value in sorted(identifiers(text)):
+            self._session.add(DirectoryAnswerKeyRow(answer_id=row.id, value_hash=hash_value(value)))
+        self._session.flush()
 
     def observe_pattern(
         self, domain: str, pattern: str, source: str, observed_at: datetime
@@ -283,10 +355,20 @@ class DirectoryRepository:
         )
         self._session.flush()
 
-    def backfill(self, since: datetime, *, dry_run: bool) -> int:
-        """Share this workspace's verified addresses found since ``since`` (the alpha's start):
-        the proven ones that are not the operator's own typing. Returns how many were (or
-        would be) shared; observations already folded just refresh the same fact."""
+    def backfill(
+        self,
+        since: datetime | None,
+        *,
+        dry_run: bool,
+        company_id: str | None = None,
+        include_operator_given: bool = False,
+    ) -> int:
+        """Share this workspace's verified addresses found since ``since`` (every one when
+        None), or only one lead's (``company_id``): the proven ones that are not the operator's
+        own typing, unless the workspace opted in to sharing those. Returns how many were (or
+        would be) shared; observations already folded just refresh the same fact, and folding
+        never moves a date back. Deleting a lead or a customer calls it first, so nothing a
+        vendor proved is lost with them."""
         stmt = (
             select(ContactEmailRow, ContactRow, CompanyRow)
             .join(ContactRow, ContactRow.id == ContactEmailRow.contact_id)
@@ -294,13 +376,17 @@ class DirectoryRepository:
             .where(
                 ContactEmailRow.workspace_id == self._workspace_id,
                 ContactEmailRow.status.in_(CONTRIBUTABLE),
-                ContactEmailRow.provenance != Provenance.OPERATOR_GIVEN,
                 ContactEmailRow.email.is_not(None),
-                ContactEmailRow.verified_at >= since,
                 ContactRow.first_name.is_not(None),
                 ContactRow.last_name.is_not(None),
             )
         )
+        if not include_operator_given:
+            stmt = stmt.where(ContactEmailRow.provenance != Provenance.OPERATOR_GIVEN)
+        if since is not None:
+            stmt = stmt.where(ContactEmailRow.verified_at >= since)
+        if company_id is not None:
+            stmt = stmt.where(CompanyRow.id == company_id)
         shared = 0
         for address, contact, company in self._session.execute(stmt):
             shared += 1
@@ -315,27 +401,66 @@ class DirectoryRepository:
                     provenance=address.provenance.value,
                     source=address.found_by or address.provenance.value,
                     verified_by=address.verified_by,
-                    observed_at=address.verified_at or since,
+                    observed_at=address.verified_at or address.updated_at,
+                    linkedin_url=contact.linkedin_url,
                 )
+        if not dry_run:
+            self._share_profiles(since, company_id)
         return shared
 
-    def remove_person(self, email: str) -> None:
-        """Forget: keep only a hash, so the person is never added again. Staff's next pass
-        deletes what is held."""
-        key = email.lower()
-        self._session.execute(
-            delete(DirectoryObservationRow).where(DirectoryObservationRow.target_key == key)
-        )
-        self._session.execute(delete(DirectoryFlagRow).where(DirectoryFlagRow.target_key == key))
-        digest = hash_value(email)
-        exists = self._session.scalars(
-            select(DirectorySuppressionRow.value_hash).where(
-                DirectorySuppressionRow.value_hash == digest
+    def _share_profiles(self, since: datetime | None, company_id: str | None) -> None:
+        """People placed at a company (not set aside) whose LinkedIn profile is known, whether
+        or not an address was proven: the profile alone is worth keeping."""
+        stmt = (
+            select(ContactRow, CompanyRow)
+            .join(CompanyRow, CompanyRow.id == ContactRow.company_id)
+            .where(
+                ContactRow.workspace_id == self._workspace_id,
+                ContactRow.linkedin_url.is_not(None),
+                ContactRow.first_name.is_not(None),
+                ContactRow.last_name.is_not(None),
+                ContactRow.status.in_(WORKABLE_CONTACT_STATUSES),
             )
-        ).first()
-        if exists is None:
-            self._session.add(DirectorySuppressionRow(value_hash=digest, created_at=utcnow()))
-            self._session.flush()
+        )
+        if since is not None:
+            stmt = stmt.where(ContactRow.updated_at >= since)
+        if company_id is not None:
+            stmt = stmt.where(CompanyRow.id == company_id)
+        for contact, company in self._session.execute(stmt):
+            self.observe_person(
+                linkedin_url=contact.linkedin_url or "",
+                domain=company.domain,
+                first_name=contact.first_name or "",
+                last_name=contact.last_name or "",
+                full_name=contact.full_name or "",
+                title=contact.title,
+                source=contact.source.value,
+                observed_at=contact.updated_at,
+            )
+
+    def remove_person(self, email: str | None, linkedin_url: str | None = None) -> None:
+        """Forget: keep only a hash of the address and the LinkedIn profile, so the person is
+        never added again. The platform's next pass deletes what is held, the vendors' answers
+        that name them included."""
+        for value in (email, linkedin_url):
+            if not value:
+                continue
+            key = value.lower()
+            self._session.execute(
+                delete(DirectoryObservationRow).where(DirectoryObservationRow.target_key == key)
+            )
+            self._session.execute(
+                delete(DirectoryFlagRow).where(DirectoryFlagRow.target_key == key)
+            )
+            digest = hash_value(value)
+            exists = self._session.scalars(
+                select(DirectorySuppressionRow.value_hash).where(
+                    DirectorySuppressionRow.value_hash == digest
+                )
+            ).first()
+            if exists is None:
+                self._session.add(DirectorySuppressionRow(value_hash=digest, created_at=utcnow()))
+                self._session.flush()
 
 
 @dataclass(frozen=True)
@@ -403,7 +528,7 @@ class DirectoryAdminRepository:
         """Apply every new observation to the served facts. Removed people are skipped; a fact
         confirmed wrong is not learned again."""
         removed = set(self._session.scalars(select(DirectorySuppressionRow.value_hash)))
-        counts = {"emails": 0, "patterns": 0, "companies": 0, "skipped": 0}
+        counts = {"emails": 0, "patterns": 0, "companies": 0, "people": 0, "skipped": 0}
         stmt = (
             select(DirectoryObservationRow)
             .where(DirectoryObservationRow.folded_at.is_(None))
@@ -422,10 +547,42 @@ class DirectoryAdminRepository:
             elif obs.target_type is DirectoryTarget.COMPANY:
                 self._fold_company(obs)
                 counts["companies"] += 1
+            elif obs.target_type is DirectoryTarget.PERSON:
+                if hash_value(obs.target_key) in removed:
+                    counts["skipped"] += 1
+                else:
+                    self._person_for(obs)
+                    counts["people"] += 1
             self._session.flush()
         return counts
 
     def _fold_email(self, obs: DirectoryObservationRow) -> bool:
+        person = self._person_for(obs)
+        known = self._session.scalars(
+            select(DirectoryEmailRow).where(DirectoryEmailRow.email == obs.target_key)
+        ).first()
+        data = obs.data
+        if known is None:
+            self._session.add(
+                DirectoryEmailRow(
+                    email=obs.target_key,
+                    person_id=person.id,
+                    provenance=str(data.get("provenance") or ""),
+                    source=obs.source,
+                    verified_by=data.get("verified_by"),
+                    verified_at=obs.observed_at,
+                )
+            )
+        elif known.status is DirectoryStatus.INVALID:
+            return False  # confirmed wrong; not learned again
+        else:
+            known.verified_at = max(known.verified_at, obs.observed_at)
+            known.verified_by = data.get("verified_by") or known.verified_by
+        return True
+
+    def _person_for(self, obs: DirectoryObservationRow) -> DirectoryPersonRow:
+        """The person an observation is about, made or brought up to date: title, LinkedIn and
+        employment from the newest observation only."""
         data = obs.data
         first, last = person_key(str(data["first_name"]), str(data["last_name"]))
         domain = str(data["domain"])
@@ -452,32 +609,13 @@ class DirectoryAdminRepository:
         else:
             newest = obs.observed_at >= person.last_confirmed_at
             person.last_confirmed_at = max(person.last_confirmed_at, obs.observed_at)
-            if data.get("title"):
+            if newest and data.get("title"):
                 person.title = data["title"]
             if newest and data.get("linkedin_url"):
                 person.linkedin_url = data["linkedin_url"]
             if newest and data.get("employment") in ("current", "left"):
                 person.employment_status = EmploymentStatus(data["employment"])
-        known = self._session.scalars(
-            select(DirectoryEmailRow).where(DirectoryEmailRow.email == obs.target_key)
-        ).first()
-        if known is None:
-            self._session.add(
-                DirectoryEmailRow(
-                    email=obs.target_key,
-                    person_id=person.id,
-                    provenance=str(data.get("provenance") or ""),
-                    source=obs.source,
-                    verified_by=data.get("verified_by"),
-                    verified_at=obs.observed_at,
-                )
-            )
-        elif known.status is DirectoryStatus.INVALID:
-            return False  # confirmed wrong; not learned again
-        else:
-            known.verified_at = max(known.verified_at, obs.observed_at)
-            known.verified_by = data.get("verified_by") or known.verified_by
-        return True
+        return person
 
     def _fold_company(self, obs: DirectoryObservationRow) -> None:
         """Company facts: the newest observation of each fact wins; a missing one changes
@@ -500,6 +638,10 @@ class DirectoryAdminRepository:
             details["board"] = data["board"]
         if data.get("careers_url"):
             details["careers_url"] = data["careers_url"]
+        if obs.observed_at >= company.last_confirmed_at or company.details is None:
+            details.update({k: data[k] for k in COMPANY_FACTS if data.get(k)})
+        else:  # an older observation only fills what is missing
+            details.update({k: data[k] for k in COMPANY_FACTS if data.get(k) and k not in details})
         if "catch_all" in data and newer_catch_all(details.get("catch_all"), obs.observed_at):
             details["catch_all"] = catch_all_fact(bool(data["catch_all"]), obs.observed_at)
         if details:
@@ -562,10 +704,47 @@ class DirectoryAdminRepository:
         if not removed:
             return 0
         gone = 0
+        leaving: set[str] = set()  # people one of whose addresses asked to go: all of them goes
         for row in list(self._session.scalars(select(DirectoryEmailRow))):
             if hash_value(row.email) in removed:
-                self._session.delete(row)
-                gone += 1
+                leaving.add(row.person_id)
+        for person in list(
+            self._session.scalars(
+                select(DirectoryPersonRow).where(DirectoryPersonRow.id.in_(leaving))
+            )
+        ):
+            if person.linkedin_url and (digest := hash_value(person.linkedin_url)) not in removed:
+                self._session.add(DirectorySuppressionRow(value_hash=digest, created_at=utcnow()))
+                removed.add(digest)  # their profile is never learned again either
+            person.linkedin_url = None
+        for row in list(
+            self._session.scalars(
+                select(DirectoryEmailRow).where(DirectoryEmailRow.person_id.in_(leaving))
+            )
+        ):
+            self._session.delete(row)
+            gone += 1
+        for person in list(
+            self._session.scalars(
+                select(DirectoryPersonRow).where(DirectoryPersonRow.linkedin_url.is_not(None))
+            )
+        ):
+            if hash_value(person.linkedin_url or "") in removed:
+                person.linkedin_url = None  # with no address left, the person goes below
+        named = list(  # every vendor answer that names them
+            self._session.scalars(
+                select(DirectoryAnswerKeyRow.answer_id).where(
+                    DirectoryAnswerKeyRow.value_hash.in_(removed)
+                )
+            )
+        )
+        if named:
+            self._session.execute(
+                delete(DirectoryAnswerKeyRow).where(DirectoryAnswerKeyRow.answer_id.in_(named))
+            )
+            self._session.execute(
+                delete(DirectoryAnswerRow).where(DirectoryAnswerRow.id.in_(named))
+            )
         self._session.flush()
         self._drop_orphans()
         return gone
@@ -575,14 +754,26 @@ class DirectoryAdminRepository:
         result = self._session.execute(
             delete(DirectoryEmailRow).where(DirectoryEmailRow.verified_at < now - RETENTION)
         )
+        old = select(DirectoryAnswerRow.id).where(DirectoryAnswerRow.observed_at < now - RETENTION)
+        self._session.execute(
+            delete(DirectoryAnswerKeyRow).where(DirectoryAnswerKeyRow.answer_id.in_(old))
+        )
+        self._session.execute(
+            delete(DirectoryAnswerRow).where(DirectoryAnswerRow.observed_at < now - RETENTION)
+        )
         self._session.flush()
-        self._drop_orphans()
+        self._drop_orphans(now)
         return int(result.rowcount or 0)  # type: ignore[attr-defined]
 
-    def _drop_orphans(self) -> None:
+    def _drop_orphans(self, now: datetime | None = None) -> None:
+        """A person with no address left goes, unless a LinkedIn profile still names them
+        within retention."""
         with_email = select(DirectoryEmailRow.person_id)
+        gone: Any = DirectoryPersonRow.linkedin_url.is_(None)
+        if now is not None:
+            gone = gone | (DirectoryPersonRow.last_confirmed_at < now - RETENTION)
         self._session.execute(
-            delete(DirectoryPersonRow).where(DirectoryPersonRow.id.not_in(with_email))
+            delete(DirectoryPersonRow).where(DirectoryPersonRow.id.not_in(with_email), gone)
         )
         self._session.flush()
 
@@ -866,3 +1057,9 @@ def _company(c: DirectoryCompanyRow) -> CompanyView:
         c.id, c.domain, c.name, c.country_code, c.email_pattern, c.pattern_confidence,
         c.status.value,
     )  # fmt: skip
+
+
+def _person(row: DirectoryPersonRow) -> DirectoryPerson:
+    return DirectoryPerson(
+        row.full_name, row.first_name, row.last_name, row.title, row.linkedin_url
+    )

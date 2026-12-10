@@ -97,6 +97,8 @@ def forget_email(uow: UnitOfWork, email: str, *, actor: str = OPERATOR) -> Forge
         return ForgetResult(found=False, messages_cancelled=0, drafts=())
 
     contact = uow.contacts.get(known.contact_id)
+    if contact.linkedin_url:  # their profile goes from the directory too
+        uow.directory.remove_person(None, contact.linkedin_url)
     cancelled, draft_ids = stop_contact(uow, contact.id, actor)
     uow.contacts.transition(contact.id, ContactStatus.FORGOTTEN, actor=actor, reason="forget")
     uow.erasure.scrub_contact(contact.id, address)

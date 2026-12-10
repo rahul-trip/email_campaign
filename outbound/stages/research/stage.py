@@ -25,7 +25,7 @@ from outbound.domain.private_terms import scrubbed
 from outbound.domain.profile_lists import terms_of
 from outbound.logging import get_logger
 from outbound.stages.base import StageContext, StageResult
-from outbound.stages.contribute import share_company
+from outbound.stages.contribute import share_company, share_profiles
 from outbound.stages.research.graph import (
     Person,
     ResearchDeps,
@@ -141,6 +141,7 @@ class ResearchStage:
 
         def write(uow: UnitOfWork) -> None:
             save_people(uow, company.id, output.people)
+            share_profiles(uow, company, ctx.now)  # people with a LinkedIn profile, address or not
             if not output.ruled_out_by_site:
                 share_company(
                     uow,
@@ -149,6 +150,7 @@ class ResearchStage:
                     country_code=output.country_code,
                     research=research,
                     now=ctx.now,
+                    legal_entity_type=output.legal_entity_type.value,
                 )
 
         reason = "researched"
