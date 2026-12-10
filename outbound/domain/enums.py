@@ -194,6 +194,7 @@ class PolicyRule(StrEnum):
 class SuppressionKind(StrEnum):
     EMAIL = "email"
     DOMAIN = "domain"
+    LINKEDIN = "linkedin"  # a person's LinkedIn profile: an opt-out with no address (0061)
 
 
 class SuppressionReason(StrEnum):

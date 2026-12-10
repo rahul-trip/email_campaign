@@ -99,7 +99,11 @@ class PrivacyService:
             for address in uow.emails.for_contact(contact_id):
                 if address.email:  # an opt-out is never served to anyone again
                     uow.directory.remove_person(address.email)
-            if contact.linkedin_url:  # nor is their LinkedIn profile
+            if contact.linkedin_url:  # nor is their LinkedIn profile, here or by anyone
+                uow.suppressions.add(
+                    SuppressionKind.LINKEDIN, contact.linkedin_url, SuppressionReason.OPT_OUT,
+                    actor=actor,
+                )  # fmt: skip
                 uow.directory.remove_person(None, contact.linkedin_url)
             if CONTACT.allows(contact.status, ContactStatus.OPTED_OUT):
                 uow.contacts.transition(

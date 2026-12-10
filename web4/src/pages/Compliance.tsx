@@ -207,7 +207,7 @@ function DoNotContact() {
               <tbody>
                 {shown.map((e) => (
                   <tr key={e.fingerprint + e.kind} className="border-t border-line">
-                    <td className="px-4 py-2 text-ink">{e.kind === "email" ? "Address" : "Domain"}</td>
+                    <td className="px-4 py-2 text-ink">{e.kind === "email" ? "Address" : e.kind === "linkedin" ? "LinkedIn profile" : "Domain"}</td>
                     <td className="px-4 py-2 font-mono text-small text-ink-2" title="Kept as a one-way fingerprint, not as text">
                       {e.fingerprint}…
                     </td>

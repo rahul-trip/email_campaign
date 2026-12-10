@@ -196,7 +196,7 @@ CREATE TABLE country_policies (
 );
 
 CREATE TABLE suppressions (
-  kind        TEXT NOT NULL CHECK (kind IN ('email','domain')),
+  kind        TEXT NOT NULL CHECK (kind IN ('email','domain','linkedin')),  -- linkedin: 0061, a canonical profile URL (domain/candidate.py::linkedin_key)
   value_hash  TEXT NOT NULL,   -- sha256(lower(trim(value))); the value itself is never stored
   reason      TEXT NOT NULL CHECK (reason IN ('opt_out','manual','hard_bounce','complaint','forget')),
   UNIQUE (workspace_id, kind, value_hash)

@@ -83,6 +83,13 @@ class ContactRepository(ScopedRepository):
         )
         return {row.id: snapshot(row, Contact) for row in self._session.scalars(stmt)}
 
+    def with_status(self, status: ContactStatus) -> list[Contact]:
+        """This workspace's contacts in one status, at every lead."""
+        stmt = select(ContactRow).where(
+            ContactRow.workspace_id == self._workspace_id, ContactRow.status == status
+        )
+        return [snapshot(row, Contact) for row in self._session.scalars(stmt)]
+
     def linkedin_taken(self, linkedin_url: str) -> bool:
         """Whether some contact in this workspace already holds that profile (it is unique)."""
         stmt = select(ContactRow.id).where(

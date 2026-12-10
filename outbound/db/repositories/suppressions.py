@@ -7,6 +7,7 @@ from sqlalchemy import ColumnElement, select, update
 from outbound.db.models import SuppressionRow
 from outbound.db.repositories.base import ScopedRepository, snapshot
 from outbound.domain.actors import SYSTEM
+from outbound.domain.candidate import linkedin_key
 from outbound.domain.domains import registrable_domain
 from outbound.domain.entities import Suppression
 from outbound.domain.enums import EntityType, SuppressionKind, SuppressionReason
@@ -25,6 +26,8 @@ class SuppressionRepository(ScopedRepository):
         """Add an entry. Returns False if the value was already suppressed. An entry made by
         hand takes the new reason when that is a stronger one (an opt-out, an erasure), so
         ``remove_manual`` can no longer take it off."""
+        if kind is SuppressionKind.LINKEDIN:  # one profile, however its address was written
+            value = linkedin_key(value)
         digest = hash_value(value)
         if self._exists(kind, digest):
             if reason is not SuppressionReason.MANUAL:
@@ -90,6 +93,11 @@ class SuppressionRepository(ScopedRepository):
 
     def is_email_suppressed(self, email: str) -> bool:
         return self._exists(SuppressionKind.EMAIL, hash_value(email))
+
+    def is_linkedin_suppressed(self, linkedin_url: str) -> bool:
+        """A person who opted out with no address, by their profile (``suppression_key``)."""
+        key = linkedin_key(linkedin_url)
+        return bool(key) and self._exists(SuppressionKind.LINKEDIN, hash_value(key))
 
     def is_domain_suppressed(self, domain: str) -> bool:
         root = registrable_domain(domain) or domain

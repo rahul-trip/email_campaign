@@ -556,6 +556,8 @@ class LeadService:
         with self._uow(self._workspace_id) as uow:
             if uow.contacts.linkedin_taken(link):
                 return None  # another person on this workspace already has that profile
+            if uow.suppressions.is_linkedin_suppressed(link):
+                return None  # that profile opted out
             uow.contacts.update_fields(contact_id, {"linkedin_url": link}, actor=actor)
             _share_details(uow, contact_id, utcnow())
             uow.commit()
