@@ -67,7 +67,7 @@ from outbound.logging import get_logger
 from outbound.services.autodiscovery import LIMIT_SETTING, review_limit
 from outbound.services.intake import IntakeService
 from outbound.services.resume import Released, ResumeService
-from outbound.services.setup import SetupService
+from outbound.services.setup import REOPENED_KEY, SetupService
 
 log = get_logger(__name__)
 
@@ -501,6 +501,24 @@ class AdminService:
             )  # fmt: skip
             p.commit()
         log.info("review_limit_changed", by="platform", limit=limit)
+
+    def reopen_setup(self, workspace_id: str, *, by: str, note: str = "") -> None:
+        """Open a workspace's guided setup again from step 1. Deletes nothing: only the one
+        setting changes, exactly as when the customer presses "Set up again"."""
+        with self._platform() as p:
+            before = p.workspaces.get(workspace_id)
+            if before is None:
+                raise NotFound(f"workspace {workspace_id}")
+            if before.status is WorkspaceStatus.DELETED:
+                raise InvalidInput("this customer has been deleted")
+            p.workspaces.set_settings(workspace_id, {**before.settings, REOPENED_KEY: True})
+            p.audit.record(
+                "setup_reopened", actor_user_id=by, workspace_id=workspace_id,
+                target_type="workspace", target_id=workspace_id, note=note or None,
+                data={"was_reopened": bool(before.settings.get(REOPENED_KEY))},
+            )  # fmt: skip
+            p.commit()
+        log.info("setup_reopened", by="platform")
 
     def set_status(
         self, workspace_id: str, status: WorkspaceStatus, *, by: str, note: str = ""
