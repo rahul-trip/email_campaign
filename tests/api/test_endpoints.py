@@ -35,7 +35,13 @@ from tests.api.conftest import ADMIN, HEADERS, WEBHOOK_SECRET, Api, add_user, si
 
 C = CompanyStatus
 FOOTER = 'Quantra Inc, 1 Main St. Reply "unsubscribe" and we will stop.'
-BODY = f"Hi Jane,\n\nI saw the Leeds office. Would a call help?\n\nSam Lee\n\n--\n{FOOTER}"
+BODY = (  # inside the seller's 50 to 90 words and naming Acme, so review's own checks pass it
+    "Hi Jane,\n\nI saw the Leeds office. It opened last month, and the team now forecasts solar"
+    " output for a whole region. That is a big step, and the data work behind it is hard to keep"
+    " fast.\n\nWe help energy teams like Acme tidy their forecasting data so the models stay on"
+    " time. One client cut its weekly rerun from six hours to two. Would a call help?\n\n"
+    f"Sam Lee\n\n--\n{FOOTER}"
+)
 
 
 def company_id(api: Api, domain: str) -> str:
@@ -279,7 +285,7 @@ def seed_review(factory: UnitOfWorkFactory, ws: str, domain: str = "acme.com") -
             step=0,
             subject="leeds forecasts",
             generated_body=BODY,
-            lint_report={"flagged": True, "issues": [{"rule": "length", "message": "short"}]},
+            lint_report={"flagged": True, "issues": [{"rule": "opener", "message": "short"}]},
         )
         uow.commit()
         return company.id, message.id
@@ -306,7 +312,7 @@ def test_approving_with_an_edit_stores_both_texts(
     api: Api, factory: UnitOfWorkFactory, ws: str
 ) -> None:
     cid, mid = seed_review(factory, ws)
-    edited = BODY.replace("Would a call help?", "Free for a call?")
+    edited = BODY.replace("Would a call help?", "Open for a call?")
     response = api.post(f"/api/review/{mid}/approve", json={"edited_body": edited})
     assert response.status_code == 200
     body = response.json()
@@ -1259,7 +1265,7 @@ def test_a_flagged_email_needs_the_flag_acknowledged_unless_the_person_edits_it(
     refused = api.post(f"/api/review/{flagged}/approve", json={})
     assert refused.status_code == 409 and "flagged this email" in refused.text
     assert "short" in refused.text  # what the checker said is in the refusal
-    own_words = BODY.replace("Would a call help?", "Free for a call?")
+    own_words = BODY.replace("Would a call help?", "Open for a call?")
     edited = api.post(f"/api/review/{flagged}/approve", json={"edited_body": own_words})
     assert edited.status_code == 200, edited.text  # editing it is reading it
     cid, second = seed_review(factory, ws, "second.com")
@@ -1286,3 +1292,13 @@ def test_a_brief_keeps_chosen_size_classes_and_a_brief_without_them_has_no_key(a
         "startup",
         "large",
     ]
+
+
+def test_a_seller_can_re_check_an_edit_through_the_check_route(
+    api: Api, factory: UnitOfWorkFactory, ws: str
+) -> None:
+    _, mid = seed_review(factory, ws)
+    short = api.post(f"/api/review/{mid}/check", json={"body": "Hi Jane,\n\nShort note?"})
+    assert short.status_code == 200
+    assert short.json()["passes"] is False
+    assert any("words" in r for r in short.json()["reasons"])

@@ -136,7 +136,7 @@ class LeadPlan:
 
 @dataclass(frozen=True)
 class LeadOutcomeRecord:
-    """What came of a company, as its job seeker recorded it (``lead_outcomes``)."""
+    """What came of a company, as the person recorded it (``lead_outcomes``)."""
 
     company_id: str
     outcome: LeadOutcome

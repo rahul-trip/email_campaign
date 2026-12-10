@@ -35,7 +35,14 @@ from tests.stages.fakes import REVISED_EMAIL, FakeLlm
 
 C = CompanyStatus
 FOOTER = 'Quantra Inc, 1 Main St. Reply "unsubscribe" and we will stop.'
-BODY = f"Hi Jane,\n\nI saw the Leeds office. Would a call help?\n\nSam Lee\n\n--\n{FOOTER}"
+BODY = (  # inside the seller's 50 to 90 words, so review's own checks pass it
+    "Hi Jane,\n\nI saw the Leeds office. It opened last month, and the team now forecasts solar"
+    " output for a whole region. That is a big step, and the data work behind it is hard to keep"
+    " fast.\n\nWe help energy teams like Acme tidy their forecasting data so the models stay on"
+    " time. One"
+    " client cut its weekly rerun from six hours to two. Would a call help?\n\nSam Lee\n\n--\n"
+    + FOOTER
+)
 
 
 class FakeMailbox:
@@ -76,6 +83,7 @@ def copy_ready(
     country: str = "US",
     provenance: Provenance = Provenance.API_DATABASE,
     lint_report: dict[str, Any] | None = None,
+    body: str = BODY,
 ) -> tuple[str, str]:
     """A company at ``copy_ready`` with a generated message. Returns (company id, message id)."""
     with factory(ws) as uow:
@@ -110,7 +118,7 @@ def copy_ready(
             contact_email_id=address.id,
             step=0,
             subject="leeds solar forecasts",
-            generated_body=BODY,
+            generated_body=body,
             lint_report=lint_report or {"flagged": False},
         )
         uow.commit()
@@ -295,7 +303,7 @@ def test_an_approved_email_becomes_a_mailbox_draft_and_the_lead_goes_in_sequence
 
 def test_the_edited_text_is_what_gets_drafted(factory: UnitOfWorkFactory, ws: str) -> None:
     _cid, mid = copy_ready(factory, ws)
-    edited = BODY.replace("Would a call help?", "Free for a quick call?")
+    edited = BODY.replace("Would a call help?", "Open for a quick call?")
     review(factory, ws).approve(mid, edited_body=edited)
     box = FakeMailbox()
     deliver(factory, ws, box)
@@ -467,6 +475,10 @@ def test_the_revision_is_approved_like_an_edit(factory: UnitOfWorkFactory, ws: s
     _, mid = copy_ready(factory, ws)
     service, _ = writer_review(factory, ws)
     revised = service.revise(mid, "Shorter.").body
+    revised = revised.replace(  # 50 to 90 words, with a blank line before the footer
+        "Would a call next week work?",
+        BODY.split("\n\n")[2].replace("Would a call help?", "Would a call next week work?"),
+    )
     approved = service.approve(mid, edited_body=revised)
     assert approved.final_body == revised
     assert approved.edit_distance is not None and approved.edit_distance > 0
@@ -484,3 +496,22 @@ def test_a_revision_needs_instructions_a_writer_and_a_waiting_email(
     service.approve(mid)
     with pytest.raises(ReviewError):
         service.revise(mid, "Shorter.")
+
+
+# --- review-time checks for a seller (no prompt change: what a person sees and may approve)
+
+
+def test_a_sellers_edit_is_checked_for_length_placeholders_banned_phrases_and_footer(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    _, mid = copy_ready(factory, ws)
+    svc = review(factory, ws)
+    assert svc.check_text(mid, BODY) == []  # the written email passes
+    short = f"Hi Jane,\n\nI saw the Leeds office. Would a call help?\n\n--\n{FOOTER}"
+    assert any("50 to 90 words" in p for p in svc.check_text(mid, short))
+    assert svc.check_text(mid, BODY.replace("Leeds office", "[Company] office"))
+    assert any("footer" in p for p in svc.check_text(mid, BODY.split("\n\n--\n")[0]))
+    assert svc.check_text(mid, BODY.replace("Would a call help?", "Is this a game changer?"))
+    with pytest.raises(ReviewError, match="still fails a check"):
+        svc.approve(mid, edited_body=short)
+    assert message(factory, ws, mid).state is MessageState.GENERATED

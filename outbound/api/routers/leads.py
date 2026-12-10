@@ -69,7 +69,7 @@ from outbound.domain.enums import (
 from outbound.domain.outcomes import Bucket
 from outbound.domain.permissions import Permission as P
 from outbound.domain.vendor_words import plain_report
-from outbound.services.leads import LeadDetail, LeadError
+from outbound.services.leads import LeadDetail, LeadError, OutcomeNotForWorkspace
 from outbound.services.people import Reach
 from outbound.services.runs import RunRequest
 
@@ -125,12 +125,14 @@ def _lead(detail: LeadDetail, *, has_linkedin: bool = False) -> LeadOut:
 def set_outcome(
     company_id: str, body: OutcomeIn, svc: Annotated[Services, Depends(services)]
 ) -> OutcomeAnswer:
-    """Record what came of a company (replied, interview, not hiring in my country, a no), or
-    clear it with ``outcome`` null. Only for a job-seeker workspace. The engine does not read
-    it and nothing is sent."""
-    if not svc.seeker.job_seeker():
-        raise ApiError(409, "not_job_seeker", "This is only for a job-seeker workspace.")
-    record = svc.leads.set_outcome(company_id, body.outcome)
+    """Record what came of a company, or clear it with ``outcome`` null. A job seeker records
+    replied, interview, not_here or no; a seller replied, meeting, not_now or no (another
+    kind's value is 409 ``outcome_not_for_workspace``). The engine does not read it and
+    nothing is sent."""
+    try:
+        record = svc.leads.set_outcome(company_id, body.outcome)
+    except OutcomeNotForWorkspace as error:
+        raise ApiError(409, "outcome_not_for_workspace", str(error)) from error
     record_activity(svc, act.LEAD_OUTCOME_SET, ActivityCategory.OUTREACH, outcome=body.outcome)
     return OutcomeAnswer(outcome=OutcomeOut.model_validate(record) if record else None)
 
@@ -152,7 +154,8 @@ def companies(
     | None = None,
     plan_due: bool | None = None,
     matching_roles: bool | None = None,
-    outcome: Literal["any", "none", "replied", "interview", "not_here", "no"] | None = None,
+    outcome: Literal["any", "none", "replied", "interview", "not_here", "no", "meeting", "not_now"]
+    | None = None,
     archived: bool = False,
     added_days: Annotated[int | None, Query(ge=1, le=366)] = None,
     sort: Literal[
@@ -224,7 +227,8 @@ def company_counts(
     | None = None,
     plan_due: bool | None = None,
     matching_roles: bool | None = None,
-    outcome: Literal["any", "none", "replied", "interview", "not_here", "no"] | None = None,
+    outcome: Literal["any", "none", "replied", "interview", "not_here", "no", "meeting", "not_now"]
+    | None = None,
     archived: bool = False,
     added_days: Annotated[int | None, Query(ge=1, le=366)] = None,
 ) -> FilterCountsOut:

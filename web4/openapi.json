@@ -6270,12 +6270,14 @@
         "type": "object"
       },
       "LeadOutcome": {
-        "description": "What came of a company, for a job seeker (``lead_outcomes``). A note the person keeps;\nnothing reads it but the reports.",
+        "description": "What came of a company (``lead_outcomes``). A note the person keeps; nothing reads it but\nthe reports. A job seeker records ``SEEKER_OUTCOMES``, a seller ``SELLER_OUTCOMES``.",
         "enum": [
           "replied",
           "interview",
           "not_here",
-          "no"
+          "no",
+          "meeting",
+          "not_now"
         ],
         "title": "LeadOutcome",
         "type": "string"
@@ -8189,16 +8191,52 @@
             "type": "integer"
           },
           "interview": {
-            "title": "Interview",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview"
+          },
+          "meeting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting"
           },
           "no": {
             "title": "No",
             "type": "integer"
           },
           "not_here": {
-            "title": "Not Here",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Here"
+          },
+          "not_now": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Now"
           },
           "replied": {
             "title": "Replied",
@@ -8213,8 +8251,6 @@
           "contacted",
           "waiting",
           "replied",
-          "interview",
-          "not_here",
           "no"
         ],
         "title": "OutcomeCountsOut",
@@ -19810,7 +19846,9 @@
                     "replied",
                     "interview",
                     "not_here",
-                    "no"
+                    "no",
+                    "meeting",
+                    "not_now"
                   ],
                   "type": "string"
                 },
@@ -20239,7 +20277,9 @@
                     "replied",
                     "interview",
                     "not_here",
-                    "no"
+                    "no",
+                    "meeting",
+                    "not_now"
                   ],
                   "type": "string"
                 },
@@ -21136,7 +21176,7 @@
     },
     "/api/companies/{company_id}/outcome": {
       "put": {
-        "description": "Record what came of a company (replied, interview, not hiring in my country, a no), or\nclear it with ``outcome`` null. Only for a job-seeker workspace. The engine does not read\nit and nothing is sent.",
+        "description": "Record what came of a company, or clear it with ``outcome`` null. A job seeker records\nreplied, interview, not_here or no; a seller replied, meeting, not_now or no (another\nkind's value is 409 ``outcome_not_for_workspace``). The engine does not read it and\nnothing is sent.",
         "operationId": "set_outcome_api_companies__company_id__outcome_put",
         "parameters": [
           {

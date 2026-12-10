@@ -9,16 +9,33 @@ from sqlalchemy import create_engine, inspect
 
 from outbound.db import migrate
 from outbound.db.errors import NotFound
+from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import (
+    SEEKER_OUTCOMES,
+    SELLER_OUTCOMES,
     CompanySource,
     ContactSource,
     LeadOutcome,
     LinkedInState,
     MessageState,
     Provenance,
+    WorkspaceKind,
 )
-from outbound.services.leads import LeadService
+from outbound.services.leads import LeadService, OutcomeNotForWorkspace
+from outbound.services.workspaces import create_workspace
+from tests.db.conftest import make_workspace
+
+
+@pytest.fixture
+def ws(factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory) -> str:
+    """A job seeker's workspace: most of these tests record the job seeker's four outcomes."""
+    return create_workspace(factory, platform, "Jo Jobs", kind=WorkspaceKind.JOB_SEEKER).id
+
+
+@pytest.fixture
+def seller_ws(platform: PlatformUnitOfWorkFactory) -> str:
+    return make_workspace(platform, "sellers")
 
 
 def lead(factory: UnitOfWorkFactory, ws: str, domain: str = "acme.com") -> str:
@@ -96,8 +113,8 @@ def test_the_same_value_again_writes_nothing(factory: UnitOfWorkFactory, ws: str
     assert len(events(leads, company_id)) == 1
 
 
-@pytest.mark.parametrize("outcome", list(LeadOutcome), ids=lambda o: o.value)
-def test_each_of_the_four_values_is_kept(
+@pytest.mark.parametrize("outcome", SEEKER_OUTCOMES, ids=lambda o: o.value)
+def test_each_of_the_job_seekers_four_values_is_kept(
     factory: UnitOfWorkFactory, ws: str, outcome: LeadOutcome
 ) -> None:
     company_id = lead(factory, ws)
@@ -106,6 +123,33 @@ def test_each_of_the_four_values_is_kept(
     assert leads.outcomes([company_id])[company_id].outcome is outcome
     with factory(ws) as uow:
         assert uow.lead_outcomes.counts()[outcome.value] == 1
+
+
+@pytest.mark.parametrize("outcome", SELLER_OUTCOMES, ids=lambda o: o.value)
+def test_each_of_the_sellers_four_values_is_kept(
+    factory: UnitOfWorkFactory, seller_ws: str, outcome: LeadOutcome
+) -> None:
+    company_id = lead(factory, seller_ws)
+    leads = LeadService(factory, seller_ws)
+    leads.set_outcome(company_id, outcome)
+    assert leads.outcomes([company_id])[company_id].outcome is outcome
+    with factory(seller_ws) as uow:
+        assert uow.lead_outcomes.counts(SELLER_OUTCOMES)[outcome.value] == 1
+
+
+def test_each_kind_refuses_the_others_values_and_writes_nothing(
+    factory: UnitOfWorkFactory, ws: str, seller_ws: str
+) -> None:
+    assert set(SEEKER_OUTCOMES) | set(SELLER_OUTCOMES) == set(LeadOutcome)  # six in all
+    seeker_lead, seller_lead = lead(factory, ws), lead(factory, seller_ws)
+    for outcome in (LeadOutcome.MEETING, LeadOutcome.NOT_NOW):
+        with pytest.raises(OutcomeNotForWorkspace):
+            LeadService(factory, ws).set_outcome(seeker_lead, outcome)
+    for outcome in (LeadOutcome.INTERVIEW, LeadOutcome.NOT_HERE):
+        with pytest.raises(OutcomeNotForWorkspace):
+            LeadService(factory, seller_ws).set_outcome(seller_lead, outcome)
+    assert LeadService(factory, ws).outcomes() == {}
+    assert LeadService(factory, seller_ws).outcomes() == {}
 
 
 def test_an_unknown_company_is_not_found(factory: UnitOfWorkFactory, ws: str) -> None:
@@ -201,15 +245,15 @@ def test_an_outcome_alone_makes_a_company_contacted_and_the_figures_add_up(
     leads.set_outcome(ids["d"], LeadOutcome.NO)
     reach(factory, ws, ids["e"], linkedin=LinkedInState.SENT)  # waiting
     with factory(ws) as uow:
-        counts = uow.lead_outcomes.counts()
+        counts = uow.lead_outcomes.counts(SEEKER_OUTCOMES)
     assert counts == {
         "contacted": 5, "waiting": 1, "replied": 1, "interview": 1, "not_here": 1, "no": 1,
     }  # fmt: skip
-    assert counts["contacted"] == counts["waiting"] + sum(counts[o.value] for o in LeadOutcome)
+    assert counts["contacted"] == counts["waiting"] + sum(counts[o.value] for o in SEEKER_OUTCOMES)
 
 
 def test_the_list_filter_for_each_value_any_and_none(factory: UnitOfWorkFactory, ws: str) -> None:
-    ids = {o: lead(factory, ws, f"{o.value}.com") for o in LeadOutcome}
+    ids = {o: lead(factory, ws, f"{o.value}.com") for o in SEEKER_OUTCOMES}
     waiting, never = lead(factory, ws, "waiting.com"), lead(factory, ws, "never.com")
     reach(factory, ws, waiting, email=MessageState.SENT)
     leads = LeadService(factory, ws)
@@ -250,3 +294,21 @@ def test_migration_0049_goes_up_and_down(fresh_url: str) -> None:
     assert "lead_outcomes" not in tables()
     migrate.upgrade(fresh_url)
     assert "lead_outcomes" in tables()
+
+
+def test_migration_0058_widens_the_outcome_check_to_six_values_and_back(fresh_url: str) -> None:
+    def allowed() -> str:
+        engine = create_engine(fresh_url)
+        try:
+            checks = inspect(engine).get_check_constraints("lead_outcomes")
+            return " ".join(str(c["sqltext"]) for c in checks)
+        finally:
+            engine.dispose()
+
+    migrate.upgrade(fresh_url)
+    assert all(f"'{o.value}'" in allowed() for o in LeadOutcome)
+    migrate.downgrade(fresh_url, "0057")
+    assert "'meeting'" not in allowed() and "'not_now'" not in allowed()
+    assert "'interview'" in allowed()
+    migrate.upgrade(fresh_url)
+    assert "'not_now'" in allowed()
