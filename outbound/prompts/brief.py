@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from outbound.domain.entities import Campaign
@@ -49,11 +49,30 @@ PROFILE_FIELDS = (
     ("Proof points", "case_studies"),
     ("Technologies", "technologies"),
     ("Sells to", "target_verticals"),
+    ("Company sizes they sell to", "size_served"),
     ("About them", "narrative"),
 )
 
 
-def user_prompt(campaign: Campaign, profile: Mapping[str, Any]) -> str:
+OWN_LABELS = (
+    ("example_customers", "Example customers or past wins"),
+    ("never_sell_to", "Who they never sell to"),
+    ("buying_trigger", "What makes a buyer act now"),
+)
+
+
+def own_answers_text(own: Mapping[str, Sequence[str]] | None) -> str:
+    """The person's own answers about their ideal customer, as the prompt lists them."""
+    return "\n".join(
+        f"{label}: {'; '.join(own[key])}" for key, label in OWN_LABELS if own and own.get(key)
+    )
+
+
+def user_prompt(
+    campaign: Campaign,
+    profile: Mapping[str, Any],
+    own: Mapping[str, Sequence[str]] | None = None,
+) -> str:
     def field(value: object) -> str:
         if isinstance(value, list | tuple):
             return "; ".join(str(v) for v in value[:10])
@@ -73,8 +92,16 @@ def user_prompt(campaign: Campaign, profile: Mapping[str, Any]) -> str:
         )
         if not line.endswith(": ")
     )
+    answers = own_answers_text(own)
+    asked = (
+        f"The seller's own answers about their ideal customer:\n{untrusted_text(answers)}\n"
+        "Write must-haves, keywords and segments that fit these answers. The code adds the "
+        "answers to the brief itself, so do not repeat them word for word.\n\n"
+        if answers
+        else ""
+    )
     return (
         f"The seller:\n{untrusted_text(seller)}\n\n"
         f"The campaign:\n{untrusted_text(wanted)}\n\n"
-        "Write the brief."
+        f"{asked}Write the brief."
     )

@@ -474,6 +474,41 @@ def test_a_campaigns_brief_is_drafted_by_the_model_and_editable(api: Api) -> Non
     assert api.post("/api/settings/campaigns/nope/brief/regenerate").status_code == 404
 
 
+def test_size_served_is_saved_with_the_profile_and_own_answers_ride_the_brief_draft(
+    api: Api,
+) -> None:
+    saved = api.put("/api/settings/sender-profile", json={"size_served": ["50-500 staff"]})
+    assert saved.json()["size_served"] == ["50-500 staff"]
+    assert (
+        api.put("/api/settings/sender-profile", json={"size_served": ["x" * 90]}).status_code == 422
+    )
+    cid = api.post(
+        "/api/settings/campaigns", json={"name": "expo", "target_titles": ["CTO"]}
+    ).json()["id"]
+    own = {"example_customers": ["acme.example"], "never_sell_to": ["Retail"]}
+    brief = api.post(f"/api/settings/campaigns/{cid}/brief/regenerate", json=own).json()[
+        "icp_brief"
+    ]
+    assert brief["seed_companies"] == ["acme.example"]
+    assert brief["disqualifiers"][0] == "Retail"
+    assert brief["size_classes"] == ["startup", "scaleup"]
+    too_long = {"never_sell_to": ["x" * 130]}
+    assert (
+        api.post(f"/api/settings/campaigns/{cid}/brief/regenerate", json=too_long).status_code
+        == 422
+    )
+
+
+def test_setup_lists_a_thin_brief_as_a_warning_that_never_blocks(api: Api) -> None:
+    api.post(
+        "/api/settings/campaigns",
+        json={"name": "expo", "target_titles": ["CTO"], "icp_description": "Grid operators"},
+    )
+    items = {i["key"]: i for i in api.get("/api/setup").json()["items"]}
+    assert items["brief"]["status"] == "warning"  # no brief yet: nothing to search on
+    assert items["campaign"]["status"] == "ok"
+
+
 def test_a_country_policy_is_versioned_when_it_changes(api: Api) -> None:
     first = api.put("/api/settings/policies/gb", json={"rule": "allow_with_footer"}).json()
     assert (first["country_code"], first["version"]) == ("GB", 1)

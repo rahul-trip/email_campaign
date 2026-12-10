@@ -5166,6 +5166,19 @@ export interface components {
             preview?: boolean;
         };
         /**
+         * BriefOwnAnswersIn
+         * @description A seller's own answers about their ideal customer, sent with a brief draft. Each is kept
+         *     in the brief word for word.
+         */
+        BriefOwnAnswersIn: {
+            /** Buying Trigger */
+            buying_trigger?: string[];
+            /** Example Customers */
+            example_customers?: string[];
+            /** Never Sell To */
+            never_sell_to?: string[];
+        };
+        /**
          * Bucket
          * @enum {string}
          */
@@ -9089,6 +9102,8 @@ export interface components {
             signature_name?: string | null;
             /** Signature Title */
             signature_title?: string | null;
+            /** Size Served */
+            size_served?: string[] | null;
             /** Style Examples */
             style_examples?: string[] | null;
             /** Target Verticals */
@@ -17203,7 +17218,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BriefOwnAnswersIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
@@ -72,7 +72,7 @@ SENDER_FIELDS = frozenset(
         "target_verticals", "case_studies", "geographic_focus", "signature_name",
         "signature_title", "legal_name", "postal_address", "registration_details",
         "contact_info", "narrative", "greeting", "outreach_goal", "style_examples",
-        "privacy_url",
+        "privacy_url", "size_served",
     }
 )  # fmt: skip
 # Only a job seeker's profile has these (phase 6j); a seller sending one is refused as unknown.
@@ -99,6 +99,7 @@ TEMPLATE_FIELDS: dict[str, Any] = {
     "registration_details": "", "contact_info": "", "signature_name": "", "signature_title": "",
     "greeting": "Hi", "industry": "", "mission": "", "narrative": "", "geographic_focus": "",
     "value_propositions": [], "technologies": [], "target_verticals": [], "case_studies": [],
+    "size_served": [],
     "outreach_goal": "", "style_examples": [],
 }  # fmt: skip
 
@@ -529,7 +530,9 @@ class SettingsService:
             uow.commit()
             return paused
 
-    def regenerate_brief(self, campaign_id: str) -> Campaign:
+    def regenerate_brief(
+        self, campaign_id: str, own: Mapping[str, Sequence[str]] | None = None
+    ) -> Campaign:
         """Draft the campaign's brief again from its description and the sender profile. The
         model is asked outside any transaction; the brief replaces the one stored."""
         with self._uow(self._workspace_id) as uow:
@@ -537,11 +540,15 @@ class SettingsService:
             workspace = self._workspace(uow)
             profile = dict(workspace.sender_profile)
             kind = workspace.kind
-        drafted = draft(self._llm, campaign=campaign, profile=profile, kind=kind)
+        drafted = draft(self._llm, campaign=campaign, profile=profile, kind=kind, own=own)
         with self._uow(self._workspace_id) as uow:
             # the size classes a person chose are theirs: a redraft keeps them
             old = Brief.from_json(uow.campaigns.get(campaign_id).icp_brief)
-            brief = replace(drafted.brief, size_classes=old.size_classes, remote=old.remote)
+            brief = replace(
+                drafted.brief,
+                size_classes=old.size_classes or drafted.brief.size_classes,
+                remote=old.remote,
+            )
             updated = uow.campaigns.update(campaign_id, {"icp_brief": brief.to_json()})
             uow.candidates.discard_stale(campaign_id)
             self._record_change(

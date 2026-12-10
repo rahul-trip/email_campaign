@@ -8,11 +8,12 @@ discovery still has something to search with. The operator can edit either.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from outbound.domain.brief import Brief, for_seeker
+from outbound.domain.brief import Brief, for_seeker, with_own_answers
+from outbound.domain.company_size import classes_from_text
 from outbound.domain.discovery import regions
 from outbound.domain.entities import Campaign
 from outbound.domain.enums import WorkspaceKind
@@ -41,7 +42,11 @@ def draft(
     campaign: Campaign,
     profile: Mapping[str, Any],
     kind: WorkspaceKind = WorkspaceKind.SELLER,
+    own: Mapping[str, Sequence[str]] | None = None,
 ) -> Drafted:
+    """``own`` is a seller's answers about their ideal customer (``example_customers``,
+    ``never_sell_to``, ``buying_trigger``): the model is told them, and they are in the brief
+    word for word whatever it wrote."""
     private = terms_of(profile)
     profile = for_prompt(profile)
     if private:
@@ -53,13 +58,15 @@ def draft(
             reply = ask_object(
                 llm,
                 seeker_prompts.SEEKER_BRIEF_SYSTEM_PROMPT if seeker else SYSTEM_PROMPT,
-                (seeker_prompts.seeker_brief_user_prompt if seeker else user_prompt)(
-                    campaign, profile
-                ),
+                seeker_prompts.seeker_brief_user_prompt(campaign, profile)
+                if seeker
+                else user_prompt(campaign, profile, own),
                 temperature=0.2,
             )
             brief = replace(
-                Brief.from_json(reply), size_classes=(), remote=False
+                Brief.from_json(reply),
+                size_classes=() if seeker else _served(profile),
+                remote=False,
             )  # a person's choices
             if seeker:  # no must-have nobody can judge
                 brief = for_seeker(
@@ -70,10 +77,29 @@ def draft(
             if private:  # its words are searched for
                 brief = Brief.from_json(scrubbed(brief.to_json(), private))
             if not brief.is_empty:
-                return Drafted(brief, fell_back=False)
+                return Drafted(_with_own(brief, own, seeker), fell_back=False)
         except ProviderError as error:
             log.warning("brief_drafting_failed", reason=str(error)[:200])
-    return Drafted(fallback_brief(campaign, profile, kind), fell_back=True)
+    seeker = kind is WorkspaceKind.JOB_SEEKER
+    return Drafted(_with_own(fallback_brief(campaign, profile, kind), own, seeker), fell_back=True)
+
+
+def _served(profile: Mapping[str, Any]) -> tuple[str, ...]:
+    """The size classes the seller said they serve (onboarding's company size), as a person's
+    own choice."""
+    served = profile.get("size_served")
+    return classes_from_text(served if isinstance(served, list) else ())
+
+
+def _with_own(brief: Brief, own: Mapping[str, Sequence[str]] | None, seeker: bool) -> Brief:
+    if not own or seeker:
+        return brief
+    return with_own_answers(
+        brief,
+        seeds=own.get("example_customers", ()),
+        rule_outs=own.get("never_sell_to", ()),
+        signals=own.get("buying_trigger", ()),
+    )
 
 
 def draft_brief(
@@ -106,10 +132,11 @@ def fallback_brief(
                 "disqualifiers": ["staffing or recruitment agency"],
             }
         )
-    return Brief.from_json(
+    brief = Brief.from_json(
         {
             "summary": campaign.icp_description or str(profile.get("narrative") or ""),
             "regions": regions(profile),
             "segments": list(profile.get("target_verticals") or []),
         }
     )
+    return replace(brief, size_classes=_served(profile))

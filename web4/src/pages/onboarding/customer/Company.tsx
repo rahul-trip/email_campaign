@@ -36,7 +36,7 @@ type D = {
   target_verticals: string[];
   case_studies: string[];
   technologies: string[];
-  /** Sizes the company serves, used on the next step (the profile has no field for it). */
+  /** Sizes the company serves, saved with the profile; the brief draft and its size range start from it. */
   size_served: string;
   /** What the last reading filled, and the pages it used. */
   read: { keys: string[]; pages: string[] } | null;
@@ -53,7 +53,7 @@ const initial = (p: Profile): D => ({
   target_verticals: strs(p.target_verticals),
   case_studies: strs(p.case_studies),
   technologies: strs(p.technologies),
-  size_served: "",
+  size_served: strs(p.size_served).join(", "),
   read: null,
 });
 
@@ -124,6 +124,7 @@ function Form({ profile, go }: { profile: Profile; go: (n: number) => void }) {
         target_verticals: d.target_verticals,
         case_studies: d.case_studies,
         technologies: d.technologies,
+        size_served: d.size_served ? d.size_served.split(", ").filter(Boolean) : [],
       },
       { onSuccess: () => go(2), onError: (e) => setFail(e instanceof ApiProblem ? e.message : "We could not save this just now. What you typed is still here; try again.") },
     );

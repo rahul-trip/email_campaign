@@ -14,6 +14,7 @@ from datetime import date
 from typing import Any, Literal
 
 from outbound.db.uow import UnitOfWorkFactory
+from outbound.domain.brief import Brief, onboarding_gaps
 from outbound.domain.candidate import enough_sources
 from outbound.domain.enums import (
     CampaignStatus,
@@ -77,6 +78,17 @@ def _item(
     """``ok``, else ``missing`` when it blocks drafting and ``warning`` when it does not."""
     status: Status = "ok" if ok else ("missing" if required else "warning")
     return SetupItem(key, title, status, good if ok else bad, where)
+
+
+def _brief_item(icp_brief: object) -> SetupItem:
+    """Whether the ideal-customer brief says enough to search well on: a ``warning`` listing
+    what is missing, never ``missing``."""
+    thin = onboarding_gaps(Brief.from_json(icp_brief))
+    return SetupItem(
+        "brief", "An ideal-customer brief that is specific", "warning" if thin else "ok",
+        " ".join(thin) if thin else "A summary, two or more must-haves and a rule-out.",
+        "campaigns",
+    )  # fmt: skip
 
 
 class SetupService:
@@ -223,6 +235,8 @@ class SetupService:
             _item("campaign", "A campaign with job titles and an ideal customer", ready is not None,
                   f'"{ready.name}" is ready.' if ready else "",
                   "Without them people cannot be ranked and fit cannot be scored.", "campaigns"),
+            # Advice, never a block: ``ready`` and ``done`` do not look at it.
+            *([_brief_item(ready.icp_brief)] if ready is not None else []),
             mailbox_state,
             _item("dns", "Mailbox domain authentication checked", dns_ok,
                   "SPF, DKIM and DMARC look right.",

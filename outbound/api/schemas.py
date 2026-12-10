@@ -1081,6 +1081,10 @@ class SenderProfileIn(In):
     technologies: list[str] | None = Field(default=None, max_length=30)
     target_verticals: list[str] | None = Field(default=None, max_length=30)
     case_studies: list[str] | None = Field(default=None, max_length=30)
+    # A seller's answer to "company size served" (e.g. "50-500 staff"); feeds the brief draft.
+    size_served: list[Annotated[str, StringConstraints(max_length=80)]] | None = Field(
+        default=None, max_length=10
+    )
     greeting: Literal["Hi", "Hello", "Dear"] | None = None
     outreach_goal: str | None = Field(default=None, max_length=500)
     # Emails the operator has sent: reference for voice and substance, not a template.
@@ -1639,6 +1643,21 @@ class ProfileVersionOut(Out):
     campaign_id: str | None = None
     replaced_at: datetime
     data: dict[str, Any]  # the sender profile as shown, or the campaign's who-we-look-for part
+
+
+class BriefOwnAnswersIn(In):
+    """A seller's own answers about their ideal customer, sent with a brief draft. Each is kept
+    in the brief word for word."""
+
+    example_customers: list[Annotated[str, StringConstraints(max_length=120)]] = Field(
+        default_factory=list, max_length=5
+    )
+    never_sell_to: list[Annotated[str, StringConstraints(max_length=120)]] = Field(
+        default_factory=list, max_length=5
+    )
+    buying_trigger: list[Annotated[str, StringConstraints(max_length=120)]] = Field(
+        default_factory=list, max_length=5
+    )
 
 
 class ProfileDraftIn(In):
