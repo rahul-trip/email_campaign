@@ -24,8 +24,8 @@ VENDORS: tuple[Vendor, ...] = (
         "Mojeek",
         "mojeek_api_key",
         "search",
-        "Backup web search for open roles. Use a Business plan key or higher: results are "
-        "stored, and the Startup plan does not allow that.",
+        "Backup web search, asked when Tavily fails or finds little. Use a Business plan key or "
+        "higher: results are stored, and the Startup plan does not allow that.",
     ),
     Vendor("hunter", "Hunter", "hunter_api_key", "finder"),
     Vendor("zerobounce", "ZeroBounce", "zerobounce_api_key", "finder"),

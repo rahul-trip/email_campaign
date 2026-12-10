@@ -12,6 +12,7 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.enums import CallOutcome, CompanySource
 from outbound.metering.budget import BudgetPolicy
 from outbound.metering.metered import (
+    BackedUpSearch,
     Meter,
     MeteredFinder,
     MeteredLeadSource,
@@ -619,3 +620,52 @@ def test_an_unreadable_cache_entry_is_logged_and_replaced(
     assert any(e["event"] == "cache_entry_unreadable" for e in logs)
     llm.complete("s", "u")
     assert inner.calls == 2
+
+
+class DownSearch(FakeSearch):
+    def __init__(self, error: Exception) -> None:
+        super().__init__([])
+        self._error = error
+
+    def search(
+        self, query: str, *, max_results: int = 5, topic: str = "general", days: int | None = None
+    ) -> list[SearchHit]:
+        self.searches += 1
+        raise self._error
+
+
+def test_the_spare_search_answers_when_the_first_fails_or_finds_nothing(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    from outbound.providers.errors import VendorLimitReached
+
+    spare = FakeSearch([SearchHit(url="https://spare.com")])
+    for first in (
+        DownSearch(VendorLimitReached("fake", "limit")),
+        DownSearch(ProviderError("fake", "boom")),
+        FakeSearch([]),
+    ):
+        search = BackedUpSearch(first, spare)
+        assert [h.url for h in search.search("acme")] == ["https://spare.com"]
+    good = BackedUpSearch(FakeSearch(), spare)
+    before = spare.searches
+    assert good.search("acme")[0].url == "https://acme.com"
+    assert spare.searches == before  # the spare is only asked when needed
+
+
+def test_the_spare_search_never_hides_a_budget_stop_or_serves_news(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    spare = FakeSearch([SearchHit(url="https://spare.com")])
+    with pytest.raises(BudgetExceeded):
+        BackedUpSearch(DownSearch(BudgetExceeded("fake", "cap")), spare).search("acme")
+    assert spare.searches == 0
+    news = BackedUpSearch(FakeSearch([]), spare).search("acme", topic="news")
+    assert news == [] and spare.searches == 0
+    # the spare failing too: the first's failure stands; an empty first stays empty
+    both = BackedUpSearch(
+        DownSearch(ProviderError("fake", "a")), DownSearch(ProviderError("x", "b"))
+    )
+    with pytest.raises(ProviderError):
+        both.search("acme")
+    assert BackedUpSearch(FakeSearch([]), DownSearch(ProviderError("x", "b"))).search("a") == []

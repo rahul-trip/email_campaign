@@ -588,6 +588,60 @@ class MeteredSearch:
         )
 
 
+class BackedUpSearch:
+    """Web search with a spare engine behind it: the spare answers when the first search fails,
+    runs out of quota, or finds nothing. Both are metered, so each call is on the ledger under
+    its own vendor. News and page reads stay with the first engine (the spare has neither). The
+    workspace's own budget stop is never turned into a fallback."""
+
+    def __init__(self, first: SearchProvider, spare: SearchProvider) -> None:
+        self._first = first
+        self._spare = spare
+        self.name = first.name
+
+    def search(
+        self,
+        query: str,
+        *,
+        max_results: int = 5,
+        topic: str = "general",
+        days: int | None = None,
+    ) -> list[SearchHit]:
+        def ask(engine: SearchProvider) -> list[SearchHit]:
+            return engine.search(query, max_results=max_results, topic=topic, days=days)
+
+        if topic != "general":
+            return ask(self._first)
+        try:
+            hits = ask(self._first)
+        except VendorLimitReached:
+            return self._spare_or_raise(ask, raising=True)
+        except BudgetExceeded:
+            raise
+        except ProviderError:
+            return self._spare_or_raise(ask, raising=True)
+        return hits or self._spare_or_raise(ask, raising=False)
+
+    def _spare_or_raise(
+        self, ask: Callable[[SearchProvider], list[SearchHit]], *, raising: bool
+    ) -> list[SearchHit]:
+        """The spare's answer. When the first engine failed (``raising``) and the spare fails
+        too, that failure is the answer; when the first found nothing, the spare's failure is
+        ignored: nothing is what the caller had."""
+        try:
+            return ask(self._spare)
+        except BudgetExceeded:
+            raise
+        except ProviderError as error:
+            if raising:
+                raise
+            log.warning("spare_search_failed", reason=str(error)[:200])
+            return []
+
+    def extract(self, urls: list[str], *, links: bool = False) -> list[PageText]:
+        return self._first.extract(urls, links=links)
+
+
 class MeteredGroups:
     """A legal group register. The employer's name is not written on the ledger row."""
 
