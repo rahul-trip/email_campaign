@@ -247,7 +247,7 @@ const useWaiting = () => useQuery({ queryKey: ["waiting"], queryFn: () => ok(cli
 function ConfirmRow({ row }: { row: Schemas["WaitingRowOut"] }) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [domain, setDomain] = useState("");
+  const [domain, setDomain] = useState(row.resolved_domain ?? "");
   const confirm = useMutation({
     mutationFn: () => ok(client.POST("/api/targets/{row_id}/confirm", { params: { path: { row_id: row.id } }, body: { domain: domain.trim() || row.resolved_domain || "" } })),
     onSuccess: () => {
@@ -255,21 +255,24 @@ function ConfirmRow({ row }: { row: Schemas["WaitingRowOut"] }) {
       invalidate(queryClient);
     },
   });
-  const typed = Object.entries(row.raw).filter(([, v]) => v).map(([k, v]) => `${plain(k)}: ${String(v)}`).join(" · ");
+  const raw = row.raw as Record<string, unknown>;
+  const given = ["company", "company_name", "name", "organization"].map((k) => raw[k]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
+  const typed = given ?? Object.entries(row.raw).filter(([, v]) => v).map(([k, v]) => `${plain(k)}: ${String(v)}`).join(" · ");
+  const changed = domain.trim() !== "" && domain.trim() !== row.resolved_domain;
   return (
     <li className="flex flex-col gap-3 py-3.5 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
         <div className="text-body font-semibold text-ink">{typed || "A row without details"}</div>
         <div className="mt-0.5 text-small text-muted">
-          {row.resolved_domain ? `Best guess ${row.resolved_domain}${row.resolution_confidence != null ? `, ${Math.round(row.resolution_confidence * 100)}% sure` : ""}` : "No website found"}
+          {row.resolved_domain ? `We found ${row.resolved_domain} but could not confirm it${row.resolution_confidence != null ? ` (${Math.round(row.resolution_confidence * 100)}% sure)` : ""}` : "No website found"}
           {row.reason ? ` · ${row.reason}` : ""}
         </div>
         {confirm.isError && <p role="alert" className="mt-1 text-small text-error">{problemText(confirm.error)}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Input aria-label="Website for this row" placeholder={row.resolved_domain ? "Or type the right website" : "Company website"} value={domain} onChange={(e) => setDomain(e.target.value)} className="w-60" />
+        <Input aria-label="Website for this row" placeholder="Company website" value={domain} onChange={(e) => setDomain(e.target.value)} className="w-60" />
         <Button variant="secondary" size="sm" busy={confirm.isPending} disabled={!(domain.trim() || row.resolved_domain)} onClick={() => confirm.mutate()}>
-          {domain.trim() ? "Use this website" : row.resolved_domain ? `Yes, ${row.resolved_domain}` : "Confirm"}
+          {changed ? "Use this website" : row.resolved_domain ? `Yes, ${row.resolved_domain}` : "Confirm"}
         </Button>
       </div>
     </li>

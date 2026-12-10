@@ -212,9 +212,22 @@ export function StartSearch({ campaign, busy, engineStopped }: { campaign?: Camp
             )}
             <StartNow quietWhileBusy />
           </div>
-          <Button variant={engineStopped ? "secondary" : "primary"} busy={start.isPending} disabled={busy || readOnly} title={readOnly ? "Read-only access" : undefined} onClick={() => start.mutate()}>
-            <Play className="size-4" aria-hidden /> Find new accounts
-          </Button>
+          <div className="flex max-w-64 flex-col items-start gap-2">
+            <Button variant={engineStopped ? "secondary" : "primary"} busy={start.isPending} disabled={busy || readOnly} disabledReason={readOnly ? "Read-only access" : busy ? "A search is already working" : undefined} onClick={() => start.mutate()}>
+              <Play className="size-4" aria-hidden /> Find new accounts
+            </Button>
+            {/* The reason a button is off sits beside it, with the way on. */}
+            {(busy || readOnly) && (
+              <p data-testid="start-disabled-reason" className="text-small text-ink-2">
+                {readOnly ? "You have read-only access." : "A search is already working."}{" "}
+                {busy && !readOnly && (
+                  <Link to="/runs" className="font-semibold text-primary hover:underline">
+                    Follow the running search
+                  </Link>
+                )}
+              </p>
+            )}
+          </div>
         </div>
       )}
     </Card>

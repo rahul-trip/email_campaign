@@ -154,7 +154,7 @@ export function RecordsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-page font-semibold text-ink">{words.leads}</h1>
           {/* A view replaces the filters; the order stays. */}
-          <ViewMenu search={search} onPick={(v) => void navigate({ to: ".", search: { sort: search.sort, ...v.search } as never, replace: true })} />
+          {!inArchive && <ViewMenu search={search} onPick={(v) => void navigate({ to: ".", search: { sort: search.sort, ...v.search } as never, replace: true })} />}
         </div>
         {/* Do not offer Run search / Add action links to a read-only viewer. */}
         {!readOnly && (
