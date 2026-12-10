@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import tempfile
 import threading
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import cast
 
@@ -26,6 +28,7 @@ import uvicorn
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import SecretStr
+from sqlalchemy import update
 
 from outbound import pipeline as pipelines
 from outbound.api.app import WEB_DIST, create_app
@@ -34,10 +37,11 @@ from outbound.bootstrap import container_for
 from outbound.config import Settings
 from outbound.db import migrate
 from outbound.db.crypto import new_key
+from outbound.db.models import ProviderCallRow
 from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.session import make_engine, make_session_factory
 from outbound.db.uow import UnitOfWorkFactory
-from outbound.domain.enums import CountryRulesOverride, PlatformRole
+from outbound.domain.enums import CallOutcome, CountryRulesOverride, PlatformRole
 from outbound.pipeline import assemble
 from outbound.providers.adapters.transactional_email import LogEmail
 from outbound.providers.ports import CodeHost, JobBoard
@@ -114,6 +118,7 @@ def build() -> tuple[FastAPI, Worker]:
     )
     _serve_outbox(app, outbox)
     _serve_mailbox(app, factory, platform)
+    _serve_calls(app, factory, platform)
     app.state.vendors.llm_client = _stand_in_model_provider()
     with factory(workspace.id) as uow:  # a mailbox to look after in the browser (no real server)
         uow.mailboxes.create("sam@quantra-e2e.example", "quantra-e2e.example")
@@ -183,6 +188,52 @@ def _serve_mailbox(
             uow.mailboxes.create("sam@quantra-e2e.example", "quantra-e2e.example")
             uow.commit()
         return JSONResponse({"ok": True})
+
+
+def _serve_calls(
+    app: FastAPI, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    """``POST /e2e/calls``: a fortnight of vendor calls (two vendors, key slot 1 for Hunter, a few
+    refusals) for the default workspace, so the staff Analytics pages have something to draw."""
+
+    @app.middleware("http")
+    async def calls_route(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.url.path != "/e2e/calls":
+            return await call_next(request)
+        rng = random.Random(7)
+        with platform() as directory:
+            found = directory.workspaces.by_name("default")
+        assert found is not None
+        made = 0
+        with factory(found.id) as uow:
+            for days_ago in range(14):
+                for provider, operation, slot, cost in (
+                    ("hunter", "find", 1, 24_000),
+                    ("anymail", "find", None, 18_000),
+                ):
+                    for n in range(rng.randint(3, 9)):
+                        outcome = (
+                            CallOutcome.ERROR
+                            if n == 0 and days_ago in (2, 3) and provider == "hunter"
+                            else rng.choice([CallOutcome.HIT, CallOutcome.MISS, CallOutcome.HIT])
+                        )
+                        row = uow.calls.record(
+                            provider=provider, operation=operation, request_hash=f"h{days_ago}{n}",
+                            outcome=outcome, cost_micro_usd=cost,
+                            latency_ms=rng.randint(200, 1800), key_slot=slot, detail=None,
+                        )  # fmt: skip
+                        uow.session.execute(
+                            update(ProviderCallRow)
+                            .where(ProviderCallRow.id == row)
+                            .values(
+                                created_at=datetime.now(UTC) - timedelta(days=days_ago, hours=n)
+                            )
+                        )
+                        made += 1
+            uow.commit()
+        return JSONResponse({"calls": made})
 
 
 def main() -> None:

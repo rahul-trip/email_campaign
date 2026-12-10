@@ -2840,3 +2840,145 @@ class CheckIn(In):
 class CheckOut(Out):
     passes: bool
     reasons: list[str]
+
+
+# ------------------------------------------------------------------ staff analytics (ADR 0057)
+
+
+class AnalyticsPeriodOut(Out):
+    days: int
+    since: datetime
+    workspace_id: str | None = None
+    kind: str | None = None
+
+
+class CallFiguresOut(Out):
+    calls: int  # really made: not cache hits, not blocked
+    hits: int
+    misses: int
+    cache_hits: int
+    errors: int
+    blocked: int  # refused by a spending cap
+    cost_micro_usd: int
+    credits_milli: int
+    p50_ms: int | None = None
+    p95_ms: int | None = None
+
+
+class VendorDayOut(CallFiguresOut):
+    day: str
+    provider: str
+    operation: str
+
+
+class VendorTotalOut(CallFiguresOut):
+    provider: str
+    operation: str
+
+
+class AnalyticsVendorsOut(AnalyticsPeriodOut):
+    series: list[VendorDayOut]
+    totals: list[VendorTotalOut]
+
+
+class WaterfallDayOut(Out):
+    day: str
+    found_by: dict[str, int]  # addresses found, by finder (the directory is one)
+    directory_hit_share: float | None = None
+    verifier_outcomes: dict[str, int]
+    catch_all_share: float | None = None
+    verified: int
+    cost_micro_usd: int
+    cost_per_verified_micro_usd: int | None = None
+
+
+class AnalyticsWaterfallOut(AnalyticsPeriodOut):
+    series: list[WaterfallDayOut]
+    found_by: dict[str, int]
+    verifier_outcomes: dict[str, int]
+    verified: int
+    cost_micro_usd: int
+    cost_per_verified_micro_usd: int | None = None
+
+
+class SourceFiguresOut(Out):
+    named: int
+    leads: int
+    passed_gate: int
+    rate: float
+
+
+class SourceDayOut(SourceFiguresOut):
+    day: str
+    source: str
+
+
+class SourceTotalOut(SourceFiguresOut):
+    source: str
+
+
+class FunnelStepOut(Out):
+    step: str
+    count: int
+
+
+class AnalyticsSourcesOut(AnalyticsPeriodOut):
+    series: list[SourceDayOut]
+    totals: list[SourceTotalOut]
+    funnel: list[FunnelStepOut]
+    verdicts: dict[str, int]
+
+
+class ModelFiguresOut(Out):
+    calls: int
+    errors: int
+    blocked: int
+    cache_hits: int
+    tokens_in: int
+    tokens_out: int
+    cost_micro_usd: int
+    p50_ms: int | None = None
+    p95_ms: int | None = None
+
+
+class ModelDayOut(ModelFiguresOut):
+    day: str
+    model: str
+
+
+class ModelTotalOut(ModelFiguresOut):
+    model: str
+
+
+class AnalyticsModelsOut(AnalyticsPeriodOut):
+    series: list[ModelDayOut]
+    totals: list[ModelTotalOut]
+
+
+class KeyDayOut(CallFiguresOut):
+    day: str
+
+
+class KeyStatusDayOut(Out):
+    day: str
+    status: Literal["working", "refusing", "idle"]
+
+
+class KeyAnalyticsOut(Out):
+    vendor: str
+    vendor_name: str
+    slot: int
+    key: str  # masked, never the key
+    state: Literal["ok", "empty", "refused", "unknown"] = "unknown"
+    balance: str = ""
+    paused: bool
+    last_used: datetime | None = None
+    series: list[KeyDayOut]
+    total: CallFiguresOut
+    daily_status: list[KeyStatusDayOut]  # working, refusing or idle, per day
+    refusing_since: str | None = None  # the day the current refusal streak began
+    working_since: str | None = None  # the day it last started working after refusing
+
+
+class AnalyticsKeysOut(AnalyticsPeriodOut):
+    keys: list[KeyAnalyticsOut]

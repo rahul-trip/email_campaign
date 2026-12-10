@@ -358,8 +358,8 @@ BROWSER_TAGS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = tuple(
         # Server files the browser sees, mapped to the specs of the screens they feed (no crawl). A
         # server file not listed here (app wiring, auth, schemas, shared services) runs everything.
         (r"^outbound/api/mcp/", ("@mcp",)),
-        (r"^outbound/api/routers/admin\.py$", ("@admin",)),
-        (r"^outbound/services/(admin|staff_alerts)\.py$", ("@admin",)),
+        (r"^outbound/api/routers/(admin|analytics)\.py$", ("@admin",)),
+        (r"^outbound/services/(admin|analytics|staff_alerts)\.py$", ("@admin",)),
         (r"^outbound/api/(proof_html\.py|routers/proof\.py)$", ("@proof",)),
         (r"^outbound/api/routers/team\.py$", ("@roles",)),
         (r"^outbound/api/routers/usage\.py$", ("@credits",)),

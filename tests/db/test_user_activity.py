@@ -79,11 +79,17 @@ def test_migration_0055_schema_checks_and_downgrade(fresh_url: str) -> None:
                 "directory_answer_keys",
                 "profile_versions",
             }
+            # Columns added by later migrations (0062: the key and model of each call).
+            later_columns = {
+                ("provider_calls", c)
+                for c in ("key_slot", "key_skipped", "model", "tokens_in", "tokens_out")
+            }
             assert [
                 d
                 for d in compare_metadata(ctx, Base.metadata)
                 if not (d[0] == "add_table" and d[1].name in later)
                 and not (d[0] == "add_index" and d[1].table.name in later)
+                and not (d[0] == "add_column" and (d[2], d[3].name) in later_columns)
             ] == []
     finally:
         eng.dispose()

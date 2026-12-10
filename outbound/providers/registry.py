@@ -153,9 +153,11 @@ def _pooled[T](
     setting = BY_CODE[code].setting
     members = [build_one(settings.model_copy(update={setting: key})) for key in keys]
     labels = [key_label(key.get_secret_value()) for key in keys]
+    slots = settings.vendor_key_slots.get(code, [])
+    slots = slots if len(slots) == len(keys) else []
     if resolver:
-        return cast(T, ResolverKeyPool(members, labels=labels))
-    return cast(T, KeyPool(members, labels=labels))
+        return cast(T, ResolverKeyPool(members, labels=labels, slots=slots))
+    return cast(T, KeyPool(members, labels=labels, slots=slots))
 
 
 def _from_table[T](

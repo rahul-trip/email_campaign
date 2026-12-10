@@ -147,6 +147,7 @@ ignore_imports = [
     "outbound.services.workspaces -> outbound.db.platform",
     "outbound.services.admin -> outbound.db.platform",
     "outbound.services.vendors -> outbound.db.platform",
+    "outbound.services.analytics -> outbound.db.platform",
     "outbound.services.directory -> outbound.db.platform",
     "outbound.services.identity -> outbound.db.platform",
     # Finding a workspace by the slug in a public proof page's address, nothing else.

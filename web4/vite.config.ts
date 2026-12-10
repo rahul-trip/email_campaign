@@ -18,6 +18,8 @@ export default defineConfig({
           groups: [
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: "tanstack", test: /node_modules[\\/]@tanstack[\\/]/ },
+            // The staff charts library and what only it needs: loaded with Analytics, never with the app.
+            { name: "recharts", test: /node_modules[\\/](recharts|recharts-scale|victory-vendor|d3-[a-z-]+|internmap|decimal\.js-light|react-smooth|react-transition-group|fast-equals|lodash|eventemitter3|tiny-invariant|clsx)[\\/]/ },
             { name: "vendor", test: /node_modules[\\/]/ },
           ],
         },

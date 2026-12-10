@@ -82,6 +82,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/analytics/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Keys */
+        get: operations["keys_api_admin_analytics_keys_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Models */
+        get: operations["models_api_admin_analytics_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sources */
+        get: operations["sources_api_admin_analytics_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/vendors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vendors */
+        get: operations["vendors_api_admin_analytics_vendors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/waterfall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Waterfall */
+        get: operations["waterfall_api_admin_analytics_waterfall_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/audit": {
         parameters: {
             query?: never;
@@ -4796,6 +4881,112 @@ export interface components {
             /** Workspaces */
             workspaces: string[];
         };
+        /** AnalyticsKeysOut */
+        AnalyticsKeysOut: {
+            /** Days */
+            days: number;
+            /** Keys */
+            keys: components["schemas"]["KeyAnalyticsOut"][];
+            /** Kind */
+            kind?: string | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Workspace Id */
+            workspace_id?: string | null;
+        };
+        /** AnalyticsModelsOut */
+        AnalyticsModelsOut: {
+            /** Days */
+            days: number;
+            /** Kind */
+            kind?: string | null;
+            /** Series */
+            series: components["schemas"]["ModelDayOut"][];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Totals */
+            totals: components["schemas"]["ModelTotalOut"][];
+            /** Workspace Id */
+            workspace_id?: string | null;
+        };
+        /** AnalyticsSourcesOut */
+        AnalyticsSourcesOut: {
+            /** Days */
+            days: number;
+            /** Funnel */
+            funnel: components["schemas"]["FunnelStepOut"][];
+            /** Kind */
+            kind?: string | null;
+            /** Series */
+            series: components["schemas"]["SourceDayOut"][];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Totals */
+            totals: components["schemas"]["SourceTotalOut"][];
+            /** Verdicts */
+            verdicts: {
+                [key: string]: number;
+            };
+            /** Workspace Id */
+            workspace_id?: string | null;
+        };
+        /** AnalyticsVendorsOut */
+        AnalyticsVendorsOut: {
+            /** Days */
+            days: number;
+            /** Kind */
+            kind?: string | null;
+            /** Series */
+            series: components["schemas"]["VendorDayOut"][];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Totals */
+            totals: components["schemas"]["VendorTotalOut"][];
+            /** Workspace Id */
+            workspace_id?: string | null;
+        };
+        /** AnalyticsWaterfallOut */
+        AnalyticsWaterfallOut: {
+            /** Cost Micro Usd */
+            cost_micro_usd: number;
+            /** Cost Per Verified Micro Usd */
+            cost_per_verified_micro_usd?: number | null;
+            /** Days */
+            days: number;
+            /** Found By */
+            found_by: {
+                [key: string]: number;
+            };
+            /** Kind */
+            kind?: string | null;
+            /** Series */
+            series: components["schemas"]["WaterfallDayOut"][];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Verified */
+            verified: number;
+            /** Verifier Outcomes */
+            verifier_outcomes: {
+                [key: string]: number;
+            };
+            /** Workspace Id */
+            workspace_id?: string | null;
+        };
         /** ApproveIn */
         ApproveIn: {
             /**
@@ -4979,6 +5170,29 @@ export interface components {
          * @enum {string}
          */
         Bucket: "ready" | "working" | "decision" | "screened_out" | "done";
+        /** CallFiguresOut */
+        CallFiguresOut: {
+            /** Blocked */
+            blocked: number;
+            /** Cache Hits */
+            cache_hits: number;
+            /** Calls */
+            calls: number;
+            /** Cost Micro Usd */
+            cost_micro_usd: number;
+            /** Credits Milli */
+            credits_milli: number;
+            /** Errors */
+            errors: number;
+            /** Hits */
+            hits: number;
+            /** Misses */
+            misses: number;
+            /** P50 Ms */
+            p50_ms?: number | null;
+            /** P95 Ms */
+            p95_ms?: number | null;
+        };
         /** CallOut */
         CallOut: {
             /**
@@ -6457,6 +6671,13 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** FunnelStepOut */
+        FunnelStepOut: {
+            /** Count */
+            count: number;
+            /** Step */
+            step: string;
+        };
         /** GrantIn */
         GrantIn: {
             /** Amount */
@@ -6639,12 +6860,82 @@ export interface components {
             /** Total Credits Milli */
             total_credits_milli: number;
         };
+        /** KeyAnalyticsOut */
+        KeyAnalyticsOut: {
+            /**
+             * Balance
+             * @default
+             */
+            balance?: string;
+            /** Daily Status */
+            daily_status: components["schemas"]["KeyStatusDayOut"][];
+            /** Key */
+            key: string;
+            /** Last Used */
+            last_used?: string | null;
+            /** Paused */
+            paused: boolean;
+            /** Refusing Since */
+            refusing_since?: string | null;
+            /** Series */
+            series: components["schemas"]["KeyDayOut"][];
+            /** Slot */
+            slot: number;
+            /**
+             * State
+             * @default unknown
+             * @enum {string}
+             */
+            state?: "ok" | "empty" | "refused" | "unknown";
+            total: components["schemas"]["CallFiguresOut"];
+            /** Vendor */
+            vendor: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Working Since */
+            working_since?: string | null;
+        };
         /** KeyCheckOut */
         KeyCheckOut: {
             /** Message */
             message: string;
             /** Ok */
             ok: boolean | null;
+        };
+        /** KeyDayOut */
+        KeyDayOut: {
+            /** Blocked */
+            blocked: number;
+            /** Cache Hits */
+            cache_hits: number;
+            /** Calls */
+            calls: number;
+            /** Cost Micro Usd */
+            cost_micro_usd: number;
+            /** Credits Milli */
+            credits_milli: number;
+            /** Day */
+            day: string;
+            /** Errors */
+            errors: number;
+            /** Hits */
+            hits: number;
+            /** Misses */
+            misses: number;
+            /** P50 Ms */
+            p50_ms?: number | null;
+            /** P95 Ms */
+            p95_ms?: number | null;
+        };
+        /** KeyStatusDayOut */
+        KeyStatusDayOut: {
+            /** Day */
+            day: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "working" | "refusing" | "idle";
         };
         /** KeysAddedOut */
         KeysAddedOut: {
@@ -7121,6 +7412,54 @@ export interface components {
             subject: string;
             /** Updated At */
             updated_at?: string | null;
+        };
+        /** ModelDayOut */
+        ModelDayOut: {
+            /** Blocked */
+            blocked: number;
+            /** Cache Hits */
+            cache_hits: number;
+            /** Calls */
+            calls: number;
+            /** Cost Micro Usd */
+            cost_micro_usd: number;
+            /** Day */
+            day: string;
+            /** Errors */
+            errors: number;
+            /** Model */
+            model: string;
+            /** P50 Ms */
+            p50_ms?: number | null;
+            /** P95 Ms */
+            p95_ms?: number | null;
+            /** Tokens In */
+            tokens_in: number;
+            /** Tokens Out */
+            tokens_out: number;
+        };
+        /** ModelTotalOut */
+        ModelTotalOut: {
+            /** Blocked */
+            blocked: number;
+            /** Cache Hits */
+            cache_hits: number;
+            /** Calls */
+            calls: number;
+            /** Cost Micro Usd */
+            cost_micro_usd: number;
+            /** Errors */
+            errors: number;
+            /** Model */
+            model: string;
+            /** P50 Ms */
+            p50_ms?: number | null;
+            /** P95 Ms */
+            p95_ms?: number | null;
+            /** Tokens In */
+            tokens_in: number;
+            /** Tokens Out */
+            tokens_out: number;
         };
         /** MyJoinRequestOut */
         MyJoinRequestOut: {
@@ -8910,6 +9249,34 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** SourceDayOut */
+        SourceDayOut: {
+            /** Day */
+            day: string;
+            /** Leads */
+            leads: number;
+            /** Named */
+            named: number;
+            /** Passed Gate */
+            passed_gate: number;
+            /** Rate */
+            rate: number;
+            /** Source */
+            source: string;
+        };
+        /** SourceTotalOut */
+        SourceTotalOut: {
+            /** Leads */
+            leads: number;
+            /** Named */
+            named: number;
+            /** Passed Gate */
+            passed_gate: number;
+            /** Rate */
+            rate: number;
+            /** Source */
+            source: string;
+        };
         /** SourceYieldOut */
         SourceYieldOut: {
             /** Days */
@@ -9338,6 +9705,35 @@ export interface components {
             /** Cap Credits */
             cap_credits?: number | null;
         };
+        /** VendorDayOut */
+        VendorDayOut: {
+            /** Blocked */
+            blocked: number;
+            /** Cache Hits */
+            cache_hits: number;
+            /** Calls */
+            calls: number;
+            /** Cost Micro Usd */
+            cost_micro_usd: number;
+            /** Credits Milli */
+            credits_milli: number;
+            /** Day */
+            day: string;
+            /** Errors */
+            errors: number;
+            /** Hits */
+            hits: number;
+            /** Misses */
+            misses: number;
+            /** Operation */
+            operation: string;
+            /** P50 Ms */
+            p50_ms?: number | null;
+            /** P95 Ms */
+            p95_ms?: number | null;
+            /** Provider */
+            provider: string;
+        };
         /** VendorErrorsOut */
         VendorErrorsOut: {
             /** Calls */
@@ -9449,6 +9845,33 @@ export interface components {
             /** Paused */
             paused: boolean;
         };
+        /** VendorTotalOut */
+        VendorTotalOut: {
+            /** Blocked */
+            blocked: number;
+            /** Cache Hits */
+            cache_hits: number;
+            /** Calls */
+            calls: number;
+            /** Cost Micro Usd */
+            cost_micro_usd: number;
+            /** Credits Milli */
+            credits_milli: number;
+            /** Errors */
+            errors: number;
+            /** Hits */
+            hits: number;
+            /** Misses */
+            misses: number;
+            /** Operation */
+            operation: string;
+            /** P50 Ms */
+            p50_ms?: number | null;
+            /** P95 Ms */
+            p95_ms?: number | null;
+            /** Provider */
+            provider: string;
+        };
         /** VendorsOut */
         VendorsOut: {
             /** Brief Model */
@@ -9499,6 +9922,29 @@ export interface components {
             resolved_domain: string | null;
             /** Row Number */
             row_number: number | null;
+        };
+        /** WaterfallDayOut */
+        WaterfallDayOut: {
+            /** Catch All Share */
+            catch_all_share?: number | null;
+            /** Cost Micro Usd */
+            cost_micro_usd: number;
+            /** Cost Per Verified Micro Usd */
+            cost_per_verified_micro_usd?: number | null;
+            /** Day */
+            day: string;
+            /** Directory Hit Share */
+            directory_hit_share?: number | null;
+            /** Found By */
+            found_by: {
+                [key: string]: number;
+            };
+            /** Verified */
+            verified: number;
+            /** Verifier Outcomes */
+            verifier_outcomes: {
+                [key: string]: number;
+            };
         };
         /** WaterfallOut */
         WaterfallOut: {
@@ -9808,6 +10254,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivitySummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keys_api_admin_analytics_keys_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                workspace_id?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsKeysOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    models_api_admin_analytics_models_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                workspace_id?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsModelsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sources_api_admin_analytics_sources_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                workspace_id?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSourcesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vendors_api_admin_analytics_vendors_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                workspace_id?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsVendorsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    waterfall_api_admin_analytics_waterfall_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                workspace_id?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsWaterfallOut"];
                 };
             };
             /** @description Validation Error */

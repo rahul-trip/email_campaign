@@ -28,7 +28,9 @@ from __future__ import annotations
 
 import hashlib
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -80,6 +82,38 @@ def key_label(key: str) -> str:
     return "h" + hashlib.sha256(key.encode()).hexdigest()[:12]
 
 
+@dataclass
+class KeyUse:
+    """The console slots a call touched: every key tried (the last answered or failed it) and
+    the ones the vendor refused, rate limited or found out of credit."""
+
+    tried: list[int] = field(default_factory=list)
+    skipped: list[int] = field(default_factory=list)
+
+    @property
+    def used(self) -> int | None:
+        return self.tried[-1] if self.tried else None
+
+    @property
+    def skipped_text(self) -> str | None:
+        return ",".join(str(n) for n in sorted(set(self.skipped))) or None
+
+
+_used: ContextVar[KeyUse | None] = ContextVar("vendor_key_use", default=None)
+
+
+@contextmanager
+def capture_key() -> Iterator[KeyUse]:
+    """Collect which keys a pool tries inside the block, so the meter can say which key a call
+    used and which it skipped. A vendor with one key has no pool: the meter knows it."""
+    slots = KeyUse()
+    token = _used.set(slots)
+    try:
+        yield slots
+    finally:
+        _used.reset(token)
+
+
 class KeyPool:
     """One adapter per key of the same vendor, used as one."""
 
@@ -88,12 +122,14 @@ class KeyPool:
         members: Sequence[Any],
         *,
         labels: Sequence[str] = (),
+        slots: Sequence[int] = (),
         now: Callable[[], datetime] = _now,
     ) -> None:
         if not members:
             raise ValueError("a key pool needs at least one key")
         self._members = list(members)
         self._labels = list(labels) or [f"k{n}" for n in range(1, len(self._members) + 1)]
+        self._slots = list(slots)
         self._now = now
         self.name: str = self._members[0].name
 
@@ -135,10 +171,15 @@ class KeyPool:
     def _try(self, call: Callable[[Any], Any], order: list[int] | None = None) -> tuple[int, Any]:
         failures: list[ProviderError] = []
         for index in order if order is not None else self._order():
+            use = _used.get()
+            if use is not None and index < len(self._slots):
+                use.tried.append(self._slots[index])
             try:
                 found = call(self._members[index])
             except _KEY_FAILURES as error:
                 failures.append(error)
+                if use is not None and index < len(self._slots):
+                    use.skipped.append(self._slots[index])
                 self._spend(index, error)
                 continue
             with _lock:
