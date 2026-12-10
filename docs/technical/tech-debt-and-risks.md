@@ -474,7 +474,7 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Risk:** a PWA is queued but nothing registers a service worker (`web4/` has none); phones get the plain site.
 - **Next:** build it with a cache that never holds `/api` answers.
 
-### R-103 · P2 · Privacy: an opt-out with no email address could be contacted again — closed 2026-12-10
+### R-105 · P2 · Privacy: an opt-out with no email address could be contacted again — closed 2026-12-10
 
 - **Risk:** a person who opted out with no address was kept from contact only by their contact row (status `opted_out`). Deleting the lead, or staff's Empty all leads, removed the row; a later search could find them again and write a LinkedIn message.
 - **Fix:** `suppressions.kind` gains `linkedin` (migration 0061); an opt-out suppresses the profile, research and Find LinkedIn never add a suppressed profile, and Empty all leads suppresses every opted-out person first (`services/admin.py::keep_opt_outs`, [ADR 0060](adr/0060-staff-empty-a-workspaces-leads-and-every-opt-out-survives.md)).
