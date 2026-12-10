@@ -920,14 +920,6 @@ def remove_vendor_key(vendor: str, staff: KeyHolder, service: Vendors, slot: Slo
     return _vendors(service)
 
 
-@router.post("/vendors/{vendor}/rollback", response_model=VendorsOut)
-def roll_back_vendor_key(
-    vendor: str, staff: KeyHolder, service: Vendors, slot: Slot = 1
-) -> VendorsOut:
-    service.roll_back(vendor, by=staff.user.id, slot=slot)
-    return _vendors(service)
-
-
 @router.post("/vendors/{vendor}/reveal", response_model=RevealedKeyOut)
 def reveal_vendor_key(
     vendor: str, staff: KeyHolder, service: Vendors, slot: Slot = 1

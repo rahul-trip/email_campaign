@@ -14339,10 +14339,6 @@
             "title": "Balance",
             "type": "string"
           },
-          "can_roll_back": {
-            "title": "Can Roll Back",
-            "type": "boolean"
-          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -14388,8 +14384,7 @@
           "key",
           "version",
           "set_at",
-          "set_by",
-          "can_roll_back"
+          "set_by"
         ],
         "title": "VendorKeyOut",
         "type": "object"
@@ -14437,10 +14432,6 @@
             "default": "",
             "title": "Balance Unit",
             "type": "string"
-          },
-          "can_roll_back": {
-            "title": "Can Roll Back",
-            "type": "boolean"
           },
           "can_test": {
             "title": "Can Test",
@@ -14548,7 +14539,6 @@
           "set_at",
           "set_by",
           "paused",
-          "can_roll_back",
           "credits_milli",
           "cost_micro_usd",
           "cap_credits",
@@ -19232,59 +19222,6 @@
           }
         },
         "summary": "Reveal Vendor Key",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/vendors/{vendor}/rollback": {
-      "post": {
-        "operationId": "roll_back_vendor_key_api_admin_vendors__vendor__rollback_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "vendor",
-            "required": true,
-            "schema": {
-              "title": "Vendor",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "slot",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Slot",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VendorsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Roll Back Vendor Key",
         "tags": [
           "admin"
         ]

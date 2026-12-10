@@ -497,6 +497,6 @@ Known technical defects and gaps (not product risks) are tracked in [technical/t
 | Supabase's Data API exposes the tables (found 2026-10-23) | **Closed:** migration 0009 revokes the `anon`/`authenticated` grants, and `outbound/db/isolation.py` refuses to start in production if they ever come back |
 | Row-level security silently bypassed | The app never connects as the owner; a startup self-check; the suite runs as `outbound_app` |
 | No MFA in the alpha, and the superadmin can read every workspace | Few platform accounts, long passwords, shorter staff sessions, audit of every view; MFA and the removal of superadmin come first after the alpha (6f) |
-| Vendor keys stored in the database | Encrypted, with the key in Doppler; platform-only access; reveals audited; versions kept for rollback |
+| Vendor keys stored in the database | Encrypted, with the key in Doppler; platform-only access; reveals audited; keys are only added and removed, each in its own slot, never replaced or rolled back from the console (2026-12-11) |
 | Google restricted scopes need verification and CASA | The alpha fits the 100-user cap of an unverified app; IMAP fallback; apply during 6c |
 | The lead directory's legal footprint and vendor terms (Hunter) | Accepted for the alpha; source kept per fact; a switch stops sharing; counsel before the public launch (6f) |

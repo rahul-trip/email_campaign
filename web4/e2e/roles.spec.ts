@@ -286,7 +286,7 @@ test("staff reveal a vendor key only when asked, and once", { tag: ["@roles", "@
     const response = await route.fetch();
     const body = (await response.json()) as Schemas["VendorsOut"];
     const first = body.vendors[0]!;
-    first.keys = [{ slot: 1, key: "sk-…abcd", set_at: new Date().toISOString(), set_by: null, state: "ok", version: 1, can_roll_back: false }];
+    first.keys = [{ slot: 1, key: "sk-…abcd", set_at: new Date().toISOString(), set_by: null, state: "ok", version: 1 }];
     first.source = "database" as Schemas["VendorOut"]["source"];
     vendorGroup = first.role;
     return route.fulfill({ response, json: body });

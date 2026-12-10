@@ -2285,7 +2285,6 @@ class VendorKeyOut(Out):
     version: int
     set_at: datetime
     set_by: str | None
-    can_roll_back: bool
     state: Literal["ok", "empty", "refused", "unknown"] = "unknown"  # what the vendor says of it
     balance: str = ""  # that key's own balance, or "refused by the vendor" / "out of credit"
 
@@ -2300,7 +2299,6 @@ class VendorOut(Out):
     set_at: datetime | None
     set_by: str | None
     paused: bool
-    can_roll_back: bool
     credits_milli: int  # AI credits used this month, in thousandths
     cost_micro_usd: int  # what those calls cost the platform this month
     cap_credits: int | None
