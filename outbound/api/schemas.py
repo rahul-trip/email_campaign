@@ -126,6 +126,10 @@ class SignInLinkUseIn(In):
     attribution: AttributionIn | None = None
 
 
+class ResetCheckOut(Out):
+    valid: bool  # only whether the link can still be used; never who it is for
+
+
 class ResetIn(In):
     token: str = Field(max_length=200)
     password: str = Field(max_length=256)
@@ -416,6 +420,7 @@ class TriageRowOut(Out):
     n: int
     id: str
     name: str | None = None
+    domain: str | None = None  # the company's website, for its logo
     fit_score: int | None = None
     kind: Literal[
         "approve", "fix_flagged", "linkedin", "add_person", "retry", "wait", "skip", "done"

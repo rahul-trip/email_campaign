@@ -10967,6 +10967,19 @@
         "title": "RequestCreditsIn",
         "type": "object"
       },
+      "ResetCheckOut": {
+        "properties": {
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid"
+        ],
+        "title": "ResetCheckOut",
+        "type": "object"
+      },
       "ResetIn": {
         "additionalProperties": false,
         "properties": {
@@ -13577,6 +13590,17 @@
               }
             ],
             "title": "Do It At"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
           },
           "email": {
             "anyOf": [
@@ -19333,6 +19357,49 @@
         ]
       }
     },
+    "/api/auth/password/reset/{token}": {
+      "get": {
+        "description": "Public. Whether a reset link can still be used, without using it up, so the page can show\na dead link before a person types a password. The answer is only ``valid`` true or false and\nnames no account. Rate-limited per token and per client.",
+        "operationId": "reset_check_api_auth_password_reset__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Check",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/remove-my-data": {
       "post": {
         "description": "Public. Sends a confirmation link to the address; never says whether we held it.",
@@ -23962,7 +24029,26 @@
     },
     "/api/me/notifications": {
       "get": {
+        "description": "The person's notices. With ``workspace_id``, only that workspace's (it only ever filters\ntheir own notices), and ``unread`` counts the same set.",
         "operationId": "notifications_api_me_notifications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -23973,6 +24059,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Notifications",
@@ -27252,8 +27348,20 @@
     },
     "/api/triage/hot-leads": {
       "get": {
-        "description": "Every hot lead, best fit first, with one next action (approve the email, fix a flagged\none, send the LinkedIn message, add a person, retry, wait, skip by the person's plan, done),\nwhy, who to contact, what is ready, and the page where the action is done; and how many\nhave each action. The same rows the chat tool ``outbound_triage_hot_leads`` gives.",
+        "description": "Every hot lead, best fit first, with one next action (approve the email, fix a flagged\none, send the LinkedIn message, add a person, retry, wait, skip by the person's plan, done),\nwhy, who to contact, what is ready, and the page where the action is done; and how many\nhave each action. ``with_domain`` adds each company's website. The same rows the chat tool\n``outbound_triage_hot_leads`` gives.",
         "operationId": "hot_leads_api_triage_hot_leads_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "with_domain",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "With Domain",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -27264,6 +27372,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Hot Leads",

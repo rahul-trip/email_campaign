@@ -902,20 +902,38 @@ class NotificationRepository:
         )
         return int(result.rowcount or 0)  # type: ignore[attr-defined]
 
-    def for_user(self, user_id: str, *, limit: int = 50) -> list[Notification]:
+    @staticmethod
+    def _in_workspace(workspace_id: str | None) -> list[Any]:
+        """The filter that keeps one workspace's notices, plus the person's own (no workspace)."""
+        if workspace_id is None:
+            return []
+        return [
+            or_(
+                NotificationRow.workspace_id == workspace_id,
+                NotificationRow.workspace_id.is_(None),
+            )
+        ]
+
+    def for_user(
+        self, user_id: str, *, limit: int = 50, workspace_id: str | None = None
+    ) -> list[Notification]:
         stmt = (
             select(NotificationRow)
-            .where(NotificationRow.user_id == user_id)
+            .where(NotificationRow.user_id == user_id, *self._in_workspace(workspace_id))
             .order_by(NotificationRow.created_at.desc(), NotificationRow.id.desc())
             .limit(limit)
         )
         return [snapshot(r, Notification) for r in self._session.scalars(stmt)]
 
-    def unread_count(self, user_id: str) -> int:
+    def unread_count(self, user_id: str, *, workspace_id: str | None = None) -> int:
         stmt = (
             select(func.count())
             .select_from(NotificationRow)
-            .where(NotificationRow.user_id == user_id, NotificationRow.read_at.is_(None))
+            .where(
+                NotificationRow.user_id == user_id,
+                NotificationRow.read_at.is_(None),
+                *self._in_workspace(workspace_id),
+            )
         )
         return int(self._session.scalar(stmt) or 0)
 

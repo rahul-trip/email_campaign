@@ -39,6 +39,7 @@ OPEN = {
     "/api/auth/sign-in-link",  # public: asks for an emailed link; the same answer for anyone
     "/api/auth/sign-in-link/use",  # public: the link's single-use token is the proof
     "/api/auth/password/reset",
+    "/api/auth/password/reset/{token}",  # public: is this link still usable (yes or no only)
     "/api/auth/password/change",
     "/api/auth/account/delete",  # a person deleting themselves, with their password
     # Public on purpose: a person who is not a user asks to leave the directory, by email link.

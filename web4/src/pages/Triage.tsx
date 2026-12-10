@@ -82,16 +82,7 @@ export function TriagePage() {
   const search = useSearch({ strict: false }) as { action?: string };
   const only = search.action ?? null;
   const [skipped, setSkipped] = useState<string[]>(readSkipped);
-  const triage = useQuery({ queryKey: ["triage", "hot-leads"], queryFn: () => ok(client.GET("/api/triage/hot-leads")), refetchInterval: 30_000 });
-
-  // A triage row names its company but not its website, which the logo needs. One page (200, the
-  // API's most) of the same hot records, best fit first; any beyond it shows its initial.
-  const sites = useQuery({
-    queryKey: ["companies", "hot-domains"],
-    queryFn: () => ok(client.GET("/api/companies", { params: { query: { hot: true, sort: "fit", limit: 200 } } })),
-    staleTime: 60_000,
-  });
-  const domains = useMemo(() => new Map((sites.data?.items ?? []).map((c) => [c.id, c.domain])), [sites.data]);
+  const triage = useQuery({ queryKey: ["triage", "hot-leads"], queryFn: () => ok(client.GET("/api/triage/hot-leads", { params: { query: { with_domain: true } } })), refetchInterval: 30_000 });
 
   const keep = (next: string[]) => {
     setSkipped(next);
@@ -159,7 +150,7 @@ export function TriagePage() {
                     <span className="sr-only">Rank {row.n}. </span>
                     Fit {row.fit_score ?? "—"}
                   </span>
-                  <LeadIcon domain={domains.get(row.id)} name={row.name} />
+                  <LeadIcon domain={row.domain} name={row.name} />
                   <div className="min-w-0">
                     <h2 className="text-heading font-semibold text-ink">
                       <Link to="/leads/$companyId" params={{ companyId: row.id }} className="hover:underline">
