@@ -120,6 +120,8 @@ People are de-duplicated by name, and at most 5 are kept.
 | `legal_entity_type` | Only when not unknown |
 | Contacts (`write`) | `_save_people`: skips a person whose LinkedIn URL is already taken or who is the `same_person` as someone known; adds the rest after the existing ranks as `candidate` (confirmed) or `unconfirmed`, with source `site` or `search` |
 
+**Evidence links (2026-12-11).** Each criterion's `source` is rewritten by `stages/research/graph.py::build_research_graph` (`linked`) with `domain/evidence.py::evidence_source` before `qualification.qualify`: the model's URL is kept only if research read that page (pages, news, triggers, open-role posting URLs; never board pages, discovery sources or the directory) and it is not the company's homepage; otherwise the page whose text holds the quoted words (`find_page`); otherwise empty. When the evidence came from the homepage, `from_site` is stored (`qualification.Assessed.from_site`) and the app says "their website". Prompts are unchanged, so the findings lines still carry no URLs.
+
 The ideal-customer text is the campaign's `icp_description`, else the sender profile's `narrative`.
 
 ### Job seekers (phase 6j)

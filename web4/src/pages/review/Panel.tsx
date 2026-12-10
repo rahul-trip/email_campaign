@@ -700,7 +700,7 @@ export function DraftPanel({
         !job && <p className="mb-3 text-small text-muted">Opens with a fact from their own site: research found no dated news about them.</p>
       )}
       {company.fit_reason && !criteria.length && <p className="mb-3 text-body text-ink-2">{company.fit_reason}</p>}
-      <CriteriaList criteria={criteria} />
+      <CriteriaList criteria={criteria} domain={company.domain} />
       {(detail.data?.notes ?? []).map((n) => (
         <Notice key={n} tone="info" title={job ? "Also known" : "Your note"} className="mt-3">
           {n}

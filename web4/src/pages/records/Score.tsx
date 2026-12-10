@@ -1,3 +1,4 @@
+import { evidenceLink, fromTheirSite } from "../../lib/evidence";
 import { useState } from "react";
 import { a } from "../../mode/dictionary";
 import { client, ok } from "../../api/client";
@@ -92,17 +93,6 @@ export const blockedByRule = (company: Company): boolean =>
 
 const KIND: Record<string, string> = { must_have: "Must-have", signal: "Good sign", disqualifier: "Rule-out" };
 
-/** "acme.io" from a URL; the company's own site is "their site". Text that is no URL is left out. */
-function sourceName(source: string | undefined, domain: string): string | null {
-  if (!source) return null;
-  try {
-    const host = new URL(source).host.replace(/^www\./, "");
-    return host === domain || host.endsWith(`.${domain}`) ? "their site" : host;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Each criterion: its Pass / Fail / Unknown, the evidence research quoted, where it came from and
  * how old the check is. Every criterion is judged in the same research pass, so the age is that
@@ -114,7 +104,8 @@ function Evidence({ criteria, domain, judgedAt, weights }: { criteria: Criterion
     <ul className="divide-y divide-line">
       {criteria.map((c, i) => {
         const weight = c.kind === "must_have" ? weights[i] : undefined;
-        const from = sourceName(c.source, domain);
+        const link = evidenceLink(c.source, domain);
+        const site = !link && !!c.evidence && fromTheirSite(c.source, domain, c.fromSite);
         return (
           <li key={c.id || c.text} className="flex items-start justify-between gap-3 py-3">
             <div className="min-w-0 flex-1">
@@ -124,16 +115,17 @@ function Evidence({ criteria, domain, judgedAt, weights }: { criteria: Criterion
               </div>
               <p className="mt-0.5 text-small break-words text-ink-2">
                 {c.evidence ? <>&lsquo;{c.evidence}&rsquo;</> : <span className="text-muted">No evidence found</span>}
-                {from && c.source && (
+                {link && (
                   <>
                     {" · "}
-                    <a href={c.source} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline">
-                      {from}
+                    <a href={link.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline">
+                      {link.label}
                       <ExternalLink className="size-3" aria-hidden />
                       <span className="sr-only"> (opens in a new tab)</span>
                     </a>
                   </>
                 )}
+                {site && <span className="text-muted"> · their website</span>}
                 {age && <span className="text-muted"> · {age}</span>}
               </p>
             </div>

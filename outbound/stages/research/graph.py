@@ -36,6 +36,7 @@ from outbound.domain.brief import Brief
 from outbound.domain.directory import DirectoryPerson
 from outbound.domain.domains import registrable_domain
 from outbound.domain.enums import LegalEntityType, Track, WorkspaceKind
+from outbound.domain.evidence import evidence_source, from_their_site
 from outbound.domain.job_boards import BoardRef, find_board
 from outbound.domain.job_roles import (
     MAX_CAREERS_PAGES,
@@ -783,6 +784,27 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         ]
         return {"people_found": found, "people_search_skipped": skipped}
 
+    def linked(state: ResearchState, answers: dict[str, Any]) -> dict[str, Any]:
+        """Each answer's source made a real page that holds the evidence, or nothing."""
+        pages = state["page_text"]
+        domain = state["inp"].domain
+        known = [*pages, *(n.get("url", "") for n in state.get("news_items") or [])]
+        known += [t.get("url", "") for t in state.get("triggers") or []]
+        known += [r.get("url", "") for r in state.get("open_roles") or []]
+        out: dict[str, Any] = {}
+        for cid, a in answers.items():
+            if not isinstance(a, dict):
+                out[cid] = a
+                continue
+            ev, src = str(a.get("evidence") or ""), str(a.get("source") or "")
+            url = evidence_source(src, ev, pages, known, domain)
+            out[cid] = {
+                **a,
+                "source": url,
+                "from_site": from_their_site(src, ev, pages, domain, url),
+            }
+        return out
+
     def qualify_node(state: ResearchState, criteria: list[Check]) -> ResearchState:
         inp = state["inp"]
         brief = inp.brief or Brief()
@@ -790,7 +812,11 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         early = site_rulings(inp, site)
         if early and not inp.operator_chosen:
             # The pages already rule it out: no model call is worth making.
-            result, why_now, risks = qualify(brief, early, inp.kind), "", []
+            result, why_now, risks = (
+                qualify(brief, linked(state, early), inp.kind),
+                "",
+                [],
+            )
         else:
             signals = state.get("signal_facts") or SignalFacts()
             build_qualify = (
@@ -826,7 +852,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                 answers = self_checked(state, criteria, answers, early)
             # A disqualifier the site saw stands even if this reply forgot it.
             answers.update({k: v for k, v in early.items() if k not in answers})
-            result = qualify(brief, answers, inp.kind)
+            result = qualify(brief, linked(state, answers), inp.kind)
             why_now = " ".join(reply.why_now.split())
             risks = [" ".join(r.split()) for r in reply.risks if r.strip()]
         return {

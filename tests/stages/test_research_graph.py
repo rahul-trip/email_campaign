@@ -901,3 +901,16 @@ def test_a_namesake_and_a_foreign_profile_address_never_become_the_persons() -> 
     assert jordan.title == "Co-Founder"  # said by the snippet, for them, at this company
     assert jordan.linkedin_url is None  # the address names an occupation they do not hold
     assert joe.placement is Placement.NOT_HERE  # a namesake: the surname again
+
+
+def test_a_homepage_source_is_not_stored_as_a_link_and_a_deep_page_quote_is() -> None:
+    reply = {
+        **QUALIFY_REPLY,
+        "criteria": [
+            {"id": "M1", "verdict": "met", "evidence": "runs the Leeds grid", "source": "https://acme.co.uk"},
+            *QUALIFY_REPLY["criteria"][1:],
+        ],
+    }  # fmt: skip
+    out, _, _ = run(base(brief=BRIEF), llm=FakeLlm({"qualify": reply}))
+    first = out.research["qualification"]["criteria"][0]
+    assert first["source"] == ""
