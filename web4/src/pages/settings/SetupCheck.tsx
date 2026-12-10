@@ -131,7 +131,7 @@ export function SetupCheck() {
           ))}
         </ul>
       </Card>
-      {workspace.kind === "job_seeker" && admin && !viewing && <SetUpAgain />}
+      {admin && !viewing && <SetUpAgain />}
     </>
   );
 }
