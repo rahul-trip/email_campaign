@@ -874,8 +874,8 @@ export function DraftPanel({
               Not a fit
             </Button>
           </div>
-          {primary("w-full", "Approve & save draft", false)}
-          {sender && <p className="truncate text-center text-small text-muted">Saves to {sender}</p>}
+          {address?.email && <p className="text-small text-muted [overflow-wrap:anywhere]">To {address.email}</p>}
+          {primary("w-full", "Approve & save draft to")}
         </div>
       )}
       {whyText && (
