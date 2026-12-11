@@ -147,7 +147,7 @@ def test_staff_take_one_page_down_by_link_path_or_token_and_it_is_audited(
     assert TOKEN not in got.text
     assert web(app).get(f"/p/{seeker.slug}/{TOKEN}").status_code == 404
     rows = audited(services, "proof_page_taken_down", seeker.id)
-    assert len(rows) == 1 and rows[0]["data"] == {"company_id": live_page}
+    assert len(rows) == 1 and rows[0]["data"].get("company_id") == live_page
     assert TOKEN not in str(rows[0])
     with services.container.uow(seeker.id) as uow:
         events = list(uow.session.scalars(select(EventRow)))

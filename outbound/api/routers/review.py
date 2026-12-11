@@ -136,7 +136,9 @@ def rewrite(message_id: str, svc: Annotated[Services, Depends(services)]) -> Com
     The email is cancelled and the lead goes straight back to the copy step (same person and
     address, nothing searched again), which writes it again under the current profile rules.
     """
-    return company_out(svc, svc.review.rewrite(message_id))
+    rewritten = svc.review.rewrite(message_id)
+    record_activity(svc, act.DRAFT_REWRITE_REQUESTED, ActivityCategory.OUTREACH)
+    return company_out(svc, rewritten)
 
 
 @router.post(

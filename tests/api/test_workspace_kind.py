@@ -39,7 +39,7 @@ def audit_data(staff: Api, workspace_id: str, action: str) -> list[dict[str, Any
     rows = staff.get(
         "/api/admin/audit", params={"workspace_id": workspace_id, "action": action}
     ).json()
-    return [row["data"] for row in rows]
+    return [{k: v for k, v in row["data"].items() if k != "request_id"} for row in rows]
 
 
 # ------------------------------------------------------------------ making a workspace

@@ -16,6 +16,7 @@ from outbound.api.deps import (
     Tenant,
     current_user,
     record_activity,
+    record_audit,
     require,
     services,
 )
@@ -120,6 +121,10 @@ def oauth_finish(
     except MailboxError as error:
         raise _refuse(error) from None
     record_activity(svc, act.MAILBOX_CONNECTED, ActivityCategory.INTEGRATIONS, gateway=view.gateway)
+    record_audit(
+        svc, "mailbox_connected", target_type="mailbox", target_id=view.id,
+        gateway=str(view.gateway),
+    )  # fmt: skip
     with svc.container.uow(workspace_id) as uow:
         workspace = uow.workspace()
     return OAuthFinishOut(slug=workspace.slug if workspace else "", mailbox=_out(view))
@@ -138,6 +143,10 @@ def connect_imap(
     except MailboxError as error:
         raise _refuse(error) from None
     record_activity(svc, act.MAILBOX_CONNECTED, ActivityCategory.INTEGRATIONS, gateway=view.gateway)
+    record_audit(
+        svc, "mailbox_connected", target_type="mailbox", target_id=view.id,
+        gateway=str(view.gateway),
+    )  # fmt: skip
     return _out(view)
 
 
@@ -146,7 +155,9 @@ def test_mailbox(
     mailbox_id: str, ctx: Annotated[Tenant, Depends(require(P.MAILBOXES_OWN))], svc: Svc
 ) -> MailboxCheckOut:
     _own(ctx, svc, mailbox_id)
-    return MailboxCheckOut.model_validate(svc.mailboxes.test(mailbox_id))
+    checked = MailboxCheckOut.model_validate(svc.mailboxes.test(mailbox_id))
+    record_activity(svc, act.MAILBOX_TESTED, ActivityCategory.INTEGRATIONS)
+    return checked
 
 
 @router.post("/{mailbox_id}/pause", response_model=MailboxOut)
@@ -154,7 +165,10 @@ def pause(
     mailbox_id: str, ctx: Annotated[Tenant, Depends(require(P.MAILBOXES_OWN))], svc: Svc
 ) -> MailboxOut:
     _own(ctx, svc, mailbox_id)
-    return _out(svc.mailboxes.pause(mailbox_id))
+    view = svc.mailboxes.pause(mailbox_id)
+    record_activity(svc, act.MAILBOX_PAUSED, ActivityCategory.INTEGRATIONS)
+    record_audit(svc, "mailbox_paused", target_type="mailbox", target_id=mailbox_id)
+    return _out(view)
 
 
 @router.post("/{mailbox_id}/resume", response_model=MailboxOut)
@@ -162,7 +176,10 @@ def resume(
     mailbox_id: str, ctx: Annotated[Tenant, Depends(require(P.MAILBOXES_OWN))], svc: Svc
 ) -> MailboxOut:
     _own(ctx, svc, mailbox_id)
-    return _out(svc.mailboxes.resume(mailbox_id))
+    view = svc.mailboxes.resume(mailbox_id)
+    record_activity(svc, act.MAILBOX_RESUMED, ActivityCategory.INTEGRATIONS)
+    record_audit(svc, "mailbox_resumed", target_type="mailbox", target_id=mailbox_id)
+    return _out(view)
 
 
 @router.post(
@@ -171,7 +188,10 @@ def resume(
     dependencies=[Depends(require(P.MAILBOXES_MANAGE))],
 )
 def make_default(mailbox_id: str, svc: Svc) -> MailboxOut:
-    return _out(svc.mailboxes.make_default(mailbox_id))
+    view = svc.mailboxes.make_default(mailbox_id)
+    record_activity(svc, act.MAILBOX_DEFAULT_SET, ActivityCategory.INTEGRATIONS)
+    record_audit(svc, "mailbox_default_set", target_type="mailbox", target_id=mailbox_id)
+    return _out(view)
 
 
 @router.put("/{mailbox_id}/sender", response_model=MailboxOut)
@@ -182,7 +202,10 @@ def set_sender(
     svc: Svc,
 ) -> MailboxOut:
     _own(ctx, svc, mailbox_id)
-    return _out(svc.mailboxes.set_sender(mailbox_id, body.model_dump()))
+    view = svc.mailboxes.set_sender(mailbox_id, body.model_dump())
+    record_activity(svc, act.MAILBOX_SENDER_CHANGED, ActivityCategory.INTEGRATIONS)
+    record_audit(svc, "mailbox_sender_changed", target_type="mailbox", target_id=mailbox_id)
+    return _out(view)
 
 
 @router.delete("/{mailbox_id}", status_code=204)
@@ -192,3 +215,4 @@ def disconnect(
     _own(ctx, svc, mailbox_id)
     svc.mailboxes.disconnect(mailbox_id)
     record_activity(svc, act.MAILBOX_DISCONNECTED, ActivityCategory.INTEGRATIONS)
+    record_audit(svc, "mailbox_disconnected", target_type="mailbox", target_id=mailbox_id)

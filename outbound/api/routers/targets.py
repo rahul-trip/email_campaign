@@ -114,7 +114,9 @@ def waiting(svc: Annotated[Services, Depends(services)]) -> list[WaitingRowOut]:
     dependencies=[Depends(require(P.LEADS_WRITE))],
 )
 def confirm(row_id: str, body: ConfirmIn, svc: Annotated[Services, Depends(services)]) -> RowOut:
-    return RowOut.model_validate(svc.intake.confirm(row_id, body.domain))
+    confirmed = RowOut.model_validate(svc.intake.confirm(row_id, body.domain))
+    record_activity(svc, act.TARGET_CONFIRMED, ActivityCategory.DISCOVERY)
+    return confirmed
 
 
 @router.patch(
@@ -127,4 +129,5 @@ def edit_company(
 ) -> CompanyOut:
     changes = body.model_dump(exclude={"row_version"}, exclude_none=True)
     updated = svc.leads.update(company_id, changes, expected_version=body.row_version)
+    record_activity(svc, act.LEAD_EDITED, ActivityCategory.DISCOVERY, fields=sorted(changes))
     return company_out(svc, updated)

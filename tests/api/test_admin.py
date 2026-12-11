@@ -222,7 +222,10 @@ def test_changing_the_plan_is_audited_and_unknown_plans_are_refused(
         staff.patch(f"{base}/plan", json={"plan": "unlimited", "note": "friend"}).status_code == 200
     )
     [entry] = audited(free, "plan_changed", free.workspace_id)
-    assert entry["data"] == {"from": "free", "to": "unlimited"} and entry["note"] == "friend"
+    assert {k: v for k, v in entry["data"].items() if k != "request_id"} == {
+        "from": "free",
+        "to": "unlimited",
+    } and entry["note"] == "friend"
 
 
 def test_extending_access_reopens_a_read_only_workspace_at_once(
@@ -478,7 +481,10 @@ def test_a_superadmin_sets_what_an_ai_credit_stands_for(
     assert changed.status_code == 200 and changed.json()["credit_value_micro_usd"] == 5_000
     assert superadmin.put("/api/admin/plans/credit-value", json=body).status_code == 409  # stale
     [entry] = audited(free, "credit_value_set")
-    assert entry["data"] == {"from": 10_000, "to": 5_000}
+    assert {k: v for k, v in entry["data"].items() if k != "request_id"} == {
+        "from": 10_000,
+        "to": 5_000,
+    }
 
 
 def test_platform_admins_set_what_each_model_call_uses(staff: Api, free: Services) -> None:

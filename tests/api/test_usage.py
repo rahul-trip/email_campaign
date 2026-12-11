@@ -155,7 +155,9 @@ def test_a_member_can_see_usage_and_ask_for_more_credits(
         [entry] = [
             e for e in ids.audit.recent(workspace_id=ws) if e["action"] == "credits_requested"
         ]
-    assert entry["data"] == {"amount": 500} and entry["note"] == "pilot week"
+    assert {k: v for k, v in entry["data"].items() if k != "request_id"} == {
+        "amount": 500
+    } and entry["note"] == "pilot week"
     empty = member.post("/api/usage/request-credits", json={})
     assert empty.status_code == 422  # say what you need
 

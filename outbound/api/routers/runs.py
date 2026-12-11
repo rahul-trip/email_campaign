@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from outbound.api.deps import Services, Tenant, record_activity, require, services
+from outbound.api.deps import Services, Tenant, record_activity, record_audit, require, services
 from outbound.api.disclosure import (
     candidate_out,
     cost_visible,
@@ -106,6 +106,7 @@ def stop_engine(
     person starts still run, and the mailbox upkeep goes on."""
     state = svc.engine.stop(ctx.user.user.id)
     record_activity(svc, act.ENGINE_TOGGLED, ActivityCategory.DISCOVERY, running=False)
+    record_audit(svc, "engine_stopped")
     return _engine(state)
 
 
@@ -120,6 +121,7 @@ def start_engine(
     except EngineError as error:
         raise ApiError(error.status, error.code, error.detail) from None
     record_activity(svc, act.ENGINE_TOGGLED, ActivityCategory.DISCOVERY, running=True)
+    record_audit(svc, "engine_started")
     return _engine(state)
 
 

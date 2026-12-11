@@ -8,7 +8,9 @@ from starlette.concurrency import run_in_threadpool
 
 from outbound.api.deps import ServicesSource
 from outbound.api.errors import ApiError
+from outbound.domain import activity as act
 from outbound.domain.actors import INTEGRATION_WEBHOOK
+from outbound.domain.enums import ActivityCategory, ActivityChannel
 from outbound.services.webhook import WebhookError, secret_of, verify
 
 router = APIRouter(prefix="/api/intake", tags=["intake"])
@@ -52,12 +54,17 @@ async def webhook(workspace_id: str, request: Request) -> dict[str, Any]:
             raise WebhookError(422, "bad_json", "The body must be a JSON object.")
         # Intake searches and writes, so it must not run on the event loop.
         source: ServicesSource = request.app.state.services_source
-        receiver = source.for_tenant(workspace_id, actor=INTEGRATION_WEBHOOK).webhook
-        result = await run_in_threadpool(receiver.receive, payload)
+        svc = source.for_tenant(workspace_id, actor=INTEGRATION_WEBHOOK)
+        result = await run_in_threadpool(svc.webhook.receive, payload)
     except WebhookError as error:
         raise ApiError(error.status, error.code, error.detail) from None
     if result.duplicate or result.report is None:
         return {"duplicate": True}
+    svc.activity.record(
+        act.TARGETS_RECEIVED, ActivityCategory.DISCOVERY, channel=ActivityChannel.WEBHOOK,
+        user_id=None, workspace_id=workspace_id, workspace_kind=svc.workspace_kind,
+        actor_role=None, properties={"count": len(result.report.rows)},
+    )  # fmt: skip
     return {
         "duplicate": False,
         "batch_id": result.report.batch_id,
