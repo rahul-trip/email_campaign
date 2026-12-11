@@ -288,6 +288,36 @@ class PlatformInviteIn(In):
     email: str = Field(max_length=320)
 
 
+class InviteRequestIn(In):
+    """Public. ``company_hp`` is a hidden field only a bot fills in."""
+
+    email: str = Field(max_length=320)
+    name: str = Field(max_length=500)
+    kind: str = Field(max_length=40)
+    website: str | None = Field(default=None, max_length=1000)
+    note: str | None = Field(default=None, max_length=2000)
+    company_hp: str | None = Field(default=None, max_length=2000)
+
+
+class InviteRequestOut(Out):
+    id: str
+    email: str
+    name: str
+    kind: str
+    website: str | None
+    note: str | None
+    status: str
+    dismiss_reason: str | None
+    created_at: datetime
+    decided_at: datetime | None
+    already_user: bool
+    already_invited: bool
+
+
+class InviteRequestDismissIn(In):
+    reason: str | None = Field(default=None, max_length=300)
+
+
 class PlatformInvitationOut(Out):
     id: str
     email: str

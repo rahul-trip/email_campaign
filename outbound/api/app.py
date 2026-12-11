@@ -36,6 +36,7 @@ from outbound.api.routers import (
     auth,
     candidate,
     integrations,
+    invite_requests,
     leads,
     linkedin,
     mailboxes,
@@ -174,6 +175,7 @@ def create_app(
     app.include_router(public.router)  # a secret address, so no sign-in; before the page route
     for router in (
         auth,
+        invite_requests,
         me,
         oauth,
         team,

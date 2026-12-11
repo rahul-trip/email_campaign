@@ -7555,6 +7555,187 @@
         "title": "InviteIn",
         "type": "object"
       },
+      "InviteRequestDismissIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "InviteRequestDismissIn",
+        "type": "object"
+      },
+      "InviteRequestIn": {
+        "additionalProperties": false,
+        "description": "Public. ``company_hp`` is a hidden field only a bot fills in.",
+        "properties": {
+          "company_hp": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Hp"
+          },
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          },
+          "kind": {
+            "maxLength": 40,
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 500,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "kind"
+        ],
+        "title": "InviteRequestIn",
+        "type": "object"
+      },
+      "InviteRequestOut": {
+        "properties": {
+          "already_invited": {
+            "title": "Already Invited",
+            "type": "boolean"
+          },
+          "already_user": {
+            "title": "Already User",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "dismiss_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismiss Reason"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "kind",
+          "website",
+          "note",
+          "status",
+          "dismiss_reason",
+          "created_at",
+          "decided_at",
+          "already_user",
+          "already_invited"
+        ],
+        "title": "InviteRequestOut",
+        "type": "object"
+      },
       "JoinCodeOut": {
         "properties": {
           "join_code": {
@@ -21209,6 +21390,142 @@
         ]
       }
     },
+    "/api/admin/invite-requests": {
+      "get": {
+        "operationId": "invite_requests_api_admin_invite_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "open",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InviteRequestOut"
+                  },
+                  "title": "Response Invite Requests Api Admin Invite Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite Requests",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/invite-requests/{request_id}/approve": {
+      "post": {
+        "description": "Only sends the normal platform invitation; it makes no workspace.",
+        "operationId": "approve_invite_request_api_admin_invite_requests__request_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Invite Request",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/invite-requests/{request_id}/dismiss": {
+      "post": {
+        "description": "Closes the request. Nothing is sent.",
+        "operationId": "dismiss_invite_request_api_admin_invite_requests__request_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteRequestDismissIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Invite Request",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/models/default": {
       "put": {
         "description": "The model every call uses, the one that writes emails and the one that reads sites.",
@@ -26596,6 +26913,46 @@
         "summary": "Rotate Webhook Secret",
         "tags": [
           "integrations"
+        ]
+      }
+    },
+    "/api/invite-requests": {
+      "post": {
+        "description": "Public. The answer is 202 with no body whatever happened to the request (stored, already\nasked, or the address already has an account), so it never says who is known. A filled\n``company_hp`` is a bot: answered the same, stored never.",
+        "operationId": "request_invite_api_invite_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Invite",
+        "tags": [
+          "invite-requests"
         ]
       }
     },

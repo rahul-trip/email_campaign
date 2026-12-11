@@ -49,6 +49,7 @@ Real accounts and revocable sessions ([ADR 0026](../adr/0026-revocable-sessions-
 | `POST /api/auth/password/change` | login + CSRF | `{current_password, new_password}` | 204 | 401 wrong current password | `IdentityService` |
 | `GET /api/auth/invitations/{token}` | open | — | 200 (workspace name, role, inviter) | 410 expired/used/revoked | `IdentityService` |
 | `POST /api/auth/invitations/{token}/accept` | CSRF | `{name?, password}` | 200 `Me` | 410 expired/used/revoked | `IdentityService` |
+| `POST /api/invite-requests` | open + CSRF | `{email, name, kind, website?, note?, company_hp?}` | 202, empty body, whatever happened (stored, repeat, known address, or `company_hp` filled) | 422 `invalid_field` with `field`; 429 (5 per client, 3 per address an hour, in memory; the client address is never stored) | `IdentityService.request_invite` |
 | `POST /api/auth/remove-my-data` | login + CSRF | — | 204; emails a confirmation link | — | `IdentityService` |
 | `POST /api/auth/remove-my-data/confirm` | CSRF | `{token}` | 204 | 410 expired/used | `IdentityService` |
 
@@ -158,6 +159,9 @@ Behind `require_platform`, never a workspace permission — see [identity and ac
 
 | Method and path | Permission | Purpose |
 |---|---|---|
+| `GET /api/admin/invite-requests?status=open` | `ADMIN_READ` | Requests for an invitation, newest first: `{id, email, name, kind, website, note, status, dismiss_reason, created_at, decided_at, already_user, already_invited}`; `status` open, approved, dismissed, or empty for all |
+| `POST /api/admin/invite-requests/{id}/approve` | `ADMIN_WRITE` | 204; sends the normal platform invitation (no workspace) and marks the request approved; 409 `already_member` when the address has an account, 409 `already_decided`; audited as `invite_request_approved` |
+| `POST /api/admin/invite-requests/{id}/dismiss` | `ADMIN_WRITE` | `{reason?}` (300); 204; sends nothing; the reason is kept on the row and in the audit note (`invite_request_dismissed`) |
 | `GET /api/admin/notice-board` | `ADMIN_READ` | Open internal issues, newest first: `NoticeOut {id, kind, title, advice, model, step, count, first_at, last_at}` (`title` and `advice` in plain words; never prompt or reply text) |
 | `POST /api/admin/notice-board/{id}/dismiss` | `ADMIN_WRITE` | 204; audited as `platform_issue_dismissed`. A new event of the same kind, model and step shows it again with a fresh count |
 | `GET /api/admin/overview`, `/customers` | `ADMIN_READ` | Platform-wide figures (with `worker`: `alive`, `last_beat_at`, `threads`, `busy`, `overdue_ticks` as the worker last reported, and `queued` and `oldest_queued_seconds` read live); the customer list |

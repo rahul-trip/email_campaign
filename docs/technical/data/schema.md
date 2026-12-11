@@ -412,6 +412,21 @@ CREATE TABLE platform_issues (         -- the admin notice board (0056); platfor
   dismissed_by  TEXT                  -- no FK
 );                                     -- names and numbers only: never a prompt, reply, address or name
 CREATE UNIQUE INDEX uq_platform_issues_key ON platform_issues (issue_key);
+
+CREATE TABLE invite_requests (         -- asks for an invitation (0064); platform table, no RLS
+  id              TEXT PRIMARY KEY,
+  email           TEXT NOT NULL,       -- lower-cased; deleted by remove-my-data and 90 days after a decision
+  name            TEXT NOT NULL,       -- 1-120 characters
+  kind            TEXT NOT NULL CHECK (kind IN ('seller','job_seeker')),
+  website         TEXT,                -- sellers only
+  note            TEXT,                -- up to 500 characters
+  status          TEXT NOT NULL CHECK (status IN ('open','approved','dismissed')),
+  dismiss_reason  TEXT,                -- up to 300 characters
+  created_at      TIMESTAMP NOT NULL,
+  decided_at      TIMESTAMP,
+  decided_by      TEXT                 -- a user id, no FK
+);                                     -- the client address is never stored
+CREATE UNIQUE INDEX uq_invite_requests_open ON invite_requests (email) WHERE status = 'open';
 ```
 
 ```sql

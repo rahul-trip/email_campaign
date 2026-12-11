@@ -71,6 +71,8 @@ CATALOGUE: Final[Mapping[str, AuditKind]] = {
     "role_changed": _k(_A, "Changed a member's role"),
     "platform_role_set": _k(_A, "Changed a staff role"),
     "platform_invited": _k(_A, "Invited a staff member"),
+    "invite_request_approved": _k(_A, "Approved an invitation request"),
+    "invite_request_dismissed": _k(_A, "Dismissed an invitation request"),
     "platform_invitation_accepted": _k(_A, "Accepted a staff invitation"),
     "invitation_revoked": _k(_A, "Revoked an invitation"),
     "invitation_resent_by_staff": _k(_A, "Resent an invitation"),
