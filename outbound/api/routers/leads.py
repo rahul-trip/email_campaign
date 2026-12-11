@@ -14,6 +14,11 @@ from outbound.api.schemas import (
     CompanyOut,
     CompanyPage,
     CompanyRowOut,
+    ConnectionEmailOut,
+    ConnectionLinkedInOut,
+    ConnectionRoleOut,
+    ConnectionSignalOut,
+    ConnectionsOut,
     ConsentIn,
     ConsentOut,
     ContactOut,
@@ -40,6 +45,7 @@ from outbound.api.schemas import (
     OutcomeOut,
     PeopleCheckOut,
     PeopleFoundOut,
+    PersonConnectionOut,
     PersonIn,
     PersonPatch,
     PlanIn,
@@ -66,11 +72,17 @@ from outbound.domain.enums import (
     CompanyStatus,
     HoldReason,
     Track,
+    WorkspaceKind,
 )
 from outbound.domain.outcomes import Bucket
 from outbound.domain.permissions import Permission as P
 from outbound.domain.vendor_words import neutral_event_data, plain_report
-from outbound.services.leads import LeadDetail, LeadError, OutcomeNotForWorkspace
+from outbound.services.leads import (
+    LeadDetail,
+    LeadError,
+    OutcomeNotForWorkspace,
+    PersonConnection,
+)
 from outbound.services.people import Reach
 from outbound.services.runs import RunRequest
 
@@ -343,6 +355,59 @@ def company(company_id: str, svc: Annotated[Services, Depends(services)]) -> Lea
     )
     _mark_linkedin_first(svc, [lead.company])
     return lead
+
+
+CONNECTED = 3  # roles or signals shown with a lead's people: a taste, with the total
+
+
+def _connected(p: PersonConnection) -> PersonConnectionOut:
+    email, note = p.email, p.linkedin
+    return PersonConnectionOut(
+        contact_id=p.contact.id,
+        name=p.contact.full_name or "",
+        title=p.contact.title or "",
+        status=p.contact.status,
+        email=ConnectionEmailOut(
+            message_id=email.id, state=email.state, step=email.step, sent_at=email.sent_at
+        )
+        if email
+        else None,
+        linkedin=ConnectionLinkedInOut(draft_id=note.id, state=note.state, sent_at=note.sent_at)
+        if note
+        else None,
+    )
+
+
+@router.get(
+    "/companies/{company_id}/connections",
+    response_model=ConnectionsOut,
+    dependencies=[Depends(require(P.LEADS_READ))],
+)
+def connections(company_id: str, svc: Annotated[Services, Depends(services)]) -> ConnectionsOut:
+    """One lead's people, each with the email and the LinkedIn message written for them, and
+    the lead's closest open roles (a job seeker's) or newest buying signals (a seller's), so a
+    screen can link from one to the other. Read only."""
+    found = svc.leads.connections(company_id)
+    out = ConnectionsOut(
+        company_id=found.company.id,
+        company_name=found.company.name or found.company.domain,
+        domain=found.company.domain,
+        people=[_connected(p) for p in found.people],
+    )
+    if found.kind is WorkspaceKind.JOB_SEEKER:
+        roles = svc.roles.list(company_id=company_id, limit=CONNECTED)
+        out.roles = [
+            ConnectionRoleOut(title=r.title, url=r.url, closeness=r.closeness) for r in roles.items
+        ]
+        out.roles_total = roles.total
+    else:
+        signals = svc.signals.list(company_id=company_id, limit=CONNECTED)
+        out.signals = [
+            ConnectionSignalOut(kind=s.kind, headline=s.headline, date=s.date)
+            for s in signals.items
+        ]
+        out.signals_total = signals.total
+    return out
 
 
 @router.get(

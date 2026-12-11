@@ -44,7 +44,7 @@ const countOf = (state: State, f: ReturnType<typeof filtersOf>) => ok(client.GET
 /**
  * LinkedIn messages. On the left everyone written to, grouped by company; on the right the chosen
  * person's message. Nothing is sent from here: a person pastes it into LinkedIn. The state, filters
- * and the chosen message are all in the link (`?company=` from a record opens its first person).
+ * and the chosen message are all in the link (`?company=` from a record opens its first person, `?person=` that person).
  */
 export function LinkedInPage() {
   const { mode, words } = useMode();
@@ -95,7 +95,8 @@ export function LinkedInPage() {
   const ordered = groups.flatMap((g) => g.rows);
   const picked = str(search.draft);
   const company = str(search.company);
-  const at = ordered.findIndex((r) => (picked ? r.item.id === picked : r.item.company_id === company));
+  const person = str(search.person); // from another page: that person's message
+  const at = ordered.findIndex((r) => (picked ? r.item.id === picked : person ? r.item.contact_id === person : r.item.company_id === company));
   // A row that left the list (skipped, sent) hands its place to the one that moved up into it.
   const last = useRef(0);
   const index = at >= 0 ? at : picked ? Math.min(last.current, Math.max(0, ordered.length - 1)) : 0;
@@ -107,7 +108,7 @@ export function LinkedInPage() {
   const readOnly = isViewing(workspace);
 
   const detail = useRef<HTMLDivElement>(null);
-  const pick = useCallback((id: string) => set({ draft: id, company: undefined }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = useCallback((id: string) => set({ draft: id, company: undefined, person: undefined }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (id: string) => {
     pick(id);
     // Stacked on a narrow screen: bring the message into view.
@@ -130,7 +131,7 @@ export function LinkedInPage() {
   }, [step]);
 
   const refresh = () => {
-    for (const key of ["linkedin", "companies", "status", "lead", "review", "triage"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    for (const key of ["linkedin", "companies", "status", "lead", "review", "triage", "connections"]) void queryClient.invalidateQueries({ queryKey: [key] });
   };
 
   type Pill = { key: FilterKey; label: string; on: boolean; patch: Bag; off: Bag; count: number | undefined; reason: string };
@@ -142,7 +143,7 @@ export function LinkedInPage() {
   ];
   const countryPill = (code: string, count: number): Pill => ({ key: "country", label: countryLabel(code), on: f.country === code, patch: { country: code }, off: { country: undefined }, count, reason: "None there right now" });
   const pillButton = (p: Pill) => (
-    <FilterPill key={p.label} label={p.label} selected={p.on} count={p.on ? total : (p.count ?? 0)} onToggle={() => set({ ...(p.on ? p.off : p.patch), draft: undefined, company: undefined })} disabledReason={p.reason} />
+    <FilterPill key={p.label} label={p.label} selected={p.on} count={p.on ? total : (p.count ?? 0)} onToggle={() => set({ ...(p.on ? p.off : p.patch), draft: undefined, company: undefined, person: undefined })} disabledReason={p.reason} />
   );
   const [moreOpen, setMoreOpen] = useState(false);
   const moreUsed = Boolean(f.q || f.min_fit || f.no_email !== undefined || str(search.sort) || str(search.dir));
@@ -156,7 +157,7 @@ export function LinkedInPage() {
   // Skipped has no place on the screen until there is something in it.
   const states = STATES.map((s, i) => ({ value: s, count: tabCounts[i]?.data })).filter((s) => s.value !== "skipped" || state === "skipped" || (s.count ?? 0) > 0);
 
-  const reset = { draft: undefined, company: undefined };
+  const reset = { draft: undefined, company: undefined, person: undefined };
   const phoneTop = (
     <div className="space-y-0.5" data-tour="linkedin-filter">
       <header className="mb-3">
@@ -214,7 +215,7 @@ export function LinkedInPage() {
         <Segmented
           label="State"
           value={state}
-          onChange={(v) => set({ state: v === "drafted" ? undefined : v, draft: undefined, company: undefined, sort: undefined, dir: undefined })}
+          onChange={(v) => set({ state: v === "drafted" ? undefined : v, draft: undefined, company: undefined, person: undefined, sort: undefined, dir: undefined })}
           options={states.map((s) => ({ value: s.value, label: s.count === undefined ? TAB_LABEL[s.value] : `${TAB_LABEL[s.value]} ${s.count}` }))}
         />
         {!(list.isSuccess && total === 0 && !filtered) && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters" data-tour="linkedin-filter">
@@ -230,7 +231,7 @@ export function LinkedInPage() {
         <div id="linkedin-more" className="mb-4 flex flex-wrap items-center gap-2">
           <SearchField label={`Search ${words.records.toLowerCase()} or people`} placeholder={`Search ${words.records.toLowerCase()} or people`} />
           <div className="w-48">
-            <Select aria-label="Sort by" value={sort} onChange={(e) => set({ sort: e.target.value, draft: undefined, company: undefined })}>
+            <Select aria-label="Sort by" value={sort} onChange={(e) => set({ sort: e.target.value, draft: undefined, company: undefined, person: undefined })}>
               {SORTS.map((o) => (
                 <option key={o.value} value={o.value}>
                   Sort: {o.label}
@@ -242,12 +243,12 @@ export function LinkedInPage() {
             variant="secondary"
             aria-label={`Order: ${direction === "asc" ? "ascending" : "descending"}. Change it`}
             title={direction === "asc" ? "Ascending" : "Descending"}
-            onClick={() => set({ dir: direction === usual ? (usual === "asc" ? "desc" : "asc") : undefined, draft: undefined, company: undefined })}
+            onClick={() => set({ dir: direction === usual ? (usual === "asc" ? "desc" : "asc") : undefined, draft: undefined, company: undefined, person: undefined })}
           >
             {direction === "asc" ? <ArrowUp className="size-4" aria-hidden /> : <ArrowDown className="size-4" aria-hidden />}
           </Button>
           <div className="w-40">
-            <Select aria-label="Lowest score" value={f.min_fit === undefined ? "" : String(f.min_fit)} onChange={(e) => set({ fit: e.target.value ? Number(e.target.value) : undefined, draft: undefined, company: undefined })}>
+            <Select aria-label="Lowest score" value={f.min_fit === undefined ? "" : String(f.min_fit)} onChange={(e) => set({ fit: e.target.value ? Number(e.target.value) : undefined, draft: undefined, company: undefined, person: undefined })}>
               <option value="">Score: Any</option>
               {FITS.map((n) => (
                 <option key={n} value={n}>
@@ -259,7 +260,7 @@ export function LinkedInPage() {
           {morePills.map(pillButton)}
           {otherCountries.length > 0 && (
             <div className="w-52">
-              <Select aria-label="Other countries" value="" onChange={(e) => set({ country: e.target.value, draft: undefined, company: undefined })}>
+              <Select aria-label="Other countries" value="" onChange={(e) => set({ country: e.target.value, draft: undefined, company: undefined, person: undefined })}>
                 <option value="">Other countries</option>
                 {otherCountries.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -282,7 +283,7 @@ export function LinkedInPage() {
             title={`No messages match ${active.length === 1 ? "this filter" : `all ${active.length} filters`}.`}
             hint="Take one away to see what is left."
             noun={["message", "messages"]}
-            ways={active.map((a, k) => ({ label: `Remove ${a.label}`, matches: blockerCounts[k]?.data ?? undefined, go: () => set({ ...a.off, draft: undefined, company: undefined }) }))}
+            ways={active.map((a, k) => ({ label: `Remove ${a.label}`, matches: blockerCounts[k]?.data ?? undefined, go: () => set({ ...a.off, draft: undefined, company: undefined, person: undefined }) }))}
           />
         ) : state === "drafted" ? (
           <Empty

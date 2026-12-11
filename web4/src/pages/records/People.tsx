@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { useLocation } from "@tanstack/react-router";
 import { useTrack } from "../../lib/track";
 import { A } from "../../mode/dictionary";
 import { ExternalLink, MoreHorizontal } from "lucide-react";
@@ -13,6 +14,7 @@ import { StatusBadge } from "../../ui/badges";
 import { Button, Empty } from "../../ui/core";
 import { ChipToggle, Field, Input, Segmented, Select, Textarea } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
+import { personHash, PersonLinks } from "../../ui/Connections";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
 import { privacyResult, problemText, useAct } from "./act";
 import type { Company } from "./data";
@@ -117,6 +119,12 @@ function Person({ contact: c, company, readOnly, act, ask, writtenTo, onSuppress
   const { words } = useMode();
   const kind = useKind();
   const [panel, setPanel] = useState<null | "edit" | "consent" | "skip">(null);
+  // Opened from a link to this person (`#person-{id}`): brought into view and marked.
+  const linkedTo = useLocation({ select: (l) => l.hash }) === personHash(c.id);
+  const row = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (linkedTo) row.current?.scrollIntoView({ block: "center" });
+  }, [linkedTo]);
   const name = c.full_name ?? words.contact;
   const email = primaryEmail(c);
   const cid = { params: { path: { contact_id: c.id } } };
@@ -212,7 +220,7 @@ function Person({ contact: c, company, readOnly, act, ask, writtenTo, onSuppress
     },
   ];
   return (
-    <li className="py-4 first:pt-0">
+    <li ref={row} id={personHash(c.id)} className={`scroll-mt-24 py-4 first:pt-0 ${linkedTo ? "-mx-2 rounded-lg bg-primary-soft px-2" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-body font-semibold text-ink">
@@ -255,6 +263,7 @@ function Person({ contact: c, company, readOnly, act, ask, writtenTo, onSuppress
             )}
           </div>
           {(unconfirmed || away) && c.placement_note && <p className="mt-1 text-small text-muted">{c.placement_note}</p>}
+          {!forgotten && <PersonLinks companyId={company.id} contactId={c.id} here="record" className="mt-1" />}
         </div>
         {!readOnly && !forgotten && <MoreMenu label={`More for ${name}`} items={items} busy={act.busy?.startsWith(c.id) ?? false} />}
       </div>

@@ -2,13 +2,14 @@ import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import type { components } from "../../api/schema";
 import { shortDay } from "../../lib/format";
+import { CompanyPeople } from "../../ui/Connections";
 import { LeadIcon } from "../../ui/LeadIcon";
 
 export type Signal = components["schemas"]["SignalOut"];
 
 export const KIND_LABEL: Record<Signal["kind"], string> = { news: "News", trigger: "Trigger", hiring: "Hiring", tech: "Tech", hook: "Hook" };
 
-/** One buying signal: the company, what kind it is, the headline (opens the account), one line of detail, the day and the source. */
+/** One buying signal: the company, what kind it is, the headline (opens the account), one line of detail, the day, the source and the people there with what was written to each. */
 export function SignalRow({ signal }: { signal: Signal }) {
   const day = signal.date ? shortDay(signal.date) : "";
   return (
@@ -33,6 +34,7 @@ export function SignalRow({ signal }: { signal: Signal }) {
               <span className="sr-only">(opens in a new tab)</span>
             </a>
           )}
+          <CompanyPeople companyId={signal.company_id} companyName={signal.company_name} />
         </div>
       </div>
     </li>

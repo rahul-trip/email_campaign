@@ -116,7 +116,7 @@ export function HeldCard({ company: c, readOnly, canSkip, stopped, resumeOpen, o
     actions = (
       <>
         {c.has_linkedin ? (
-          <Link to="/linkedin" className={buttonClass("secondary", "sm")}>
+          <Link to="/linkedin" search={{ company: c.id } as never} className={buttonClass("secondary", "sm")}>
             Use LinkedIn path
           </Link>
         ) : (

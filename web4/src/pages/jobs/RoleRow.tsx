@@ -5,6 +5,7 @@ import { shortDay } from "../../lib/format";
 import { StatusBadge } from "../../ui/badges";
 import { buttonClass } from "../../ui/core";
 import { LeadIcon } from "../../ui/LeadIcon";
+import { CompanyPeople } from "../../ui/Connections";
 import { RoleTitleLink } from "../../ui/RoleLink";
 
 export type Role = components["schemas"]["OpenRoleItemOut"];
@@ -45,6 +46,7 @@ export function RoleRow({ role, draft }: { role: Role; draft: string | undefined
           </div>
           {facts && <div className="mt-1 text-small text-ink-2">{facts}</div>}
           {role.why && <div className="mt-1 text-small text-muted">{role.why}</div>}
+          {role.company_id && role.contact !== "none" && <CompanyPeople companyId={role.company_id} companyName={role.company_name} className="mt-1" />}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">

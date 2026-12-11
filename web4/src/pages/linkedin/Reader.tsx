@@ -9,6 +9,7 @@ import { useTrack } from "../../lib/track";
 import { A } from "../../mode/dictionary";
 import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
+import { PersonLinks } from "../../ui/Connections";
 import { Block, Button, ErrorState } from "../../ui/core";
 import { Notice } from "../../ui/Notice";
 import { countryLabel, hasNoEmail, type Row } from "./data";
@@ -246,6 +247,7 @@ export function Reader({ row, people, readOnly, onChanged, onRestored, at, of, o
           </Button>
         </div>
       )}
+      <PersonLinks companyId={companyId} contactId={row.item.contact_id} here="linkedin" className="-mb-2" />
       <PersonDraft key={row.item.id} row={row} readOnly={readOnly} onChanged={onChanged} onRestored={onRestored}>
         {lead.isPending ? (
           <Block className="h-8" />

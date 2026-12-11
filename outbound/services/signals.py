@@ -66,9 +66,11 @@ class Signals:
         since_days: int | None = None,
         limit: int = 50,
         offset: int = 0,
+        company_id: str | None = None,
     ) -> SignalsPage:
+        """Every company's signals, or one company's with ``company_id``."""
         with self._uow(self._workspace_id) as uow:
-            rows = uow.companies.with_signals()
+            rows = uow.companies.with_signals(company_id)
         found: list[SignalItem] = []
         for company_id, name, domain, news, triggers, hooks, hiring, tech, updated in rows:
             seen = updated.isoformat() if isinstance(updated, datetime) else ""

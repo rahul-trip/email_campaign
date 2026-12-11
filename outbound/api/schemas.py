@@ -2890,6 +2890,60 @@ class KeyCheckOut(Out):
 # ------------------------------------------------------------------ LinkedIn messages
 
 
+class ConnectionEmailOut(Out):
+    """The email that stands for one person: the one waiting for approval, else the furthest
+    along. ``state`` is the message's state."""
+
+    message_id: str
+    state: str
+    step: int
+    sent_at: datetime | None = None
+
+
+class ConnectionLinkedInOut(Out):
+    """The LinkedIn message written for one person."""
+
+    draft_id: str
+    state: str
+    sent_at: datetime | None = None
+
+
+class PersonConnectionOut(Out):
+    contact_id: str
+    name: str
+    title: str
+    status: str
+    email: ConnectionEmailOut | None = None
+    linkedin: ConnectionLinkedInOut | None = None
+
+
+class ConnectionRoleOut(Out):
+    title: str
+    url: str
+    closeness: Literal["close", "related"]
+
+
+class ConnectionSignalOut(Out):
+    kind: Literal["news", "trigger", "hiring", "tech", "hook"]
+    headline: str
+    date: str = ""
+
+
+class ConnectionsOut(Out):
+    """One lead and how its parts connect: each person with their email and LinkedIn message,
+    and the lead's matching open roles (a job seeker's) or buying signals (a seller's), the
+    first few of each with the total."""
+
+    company_id: str
+    company_name: str
+    domain: str
+    people: list[PersonConnectionOut]
+    roles: list[ConnectionRoleOut] = []
+    roles_total: int = 0
+    signals: list[ConnectionSignalOut] = []
+    signals_total: int = 0
+
+
 class LinkedInDraftOut(Out):
     id: str
     company_id: str

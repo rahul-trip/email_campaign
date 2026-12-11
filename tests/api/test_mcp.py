@@ -522,6 +522,7 @@ ROUTE_TOOLS: dict[str, str] = {
     "/api/triage/hot-leads": "triage_hot_leads",
     "/api/companies/{company_id}": "get_lead",
     "/api/companies/{company_id}/linkedin": "get_lead",
+    "/api/companies/{company_id}/connections": "get_lead",
     "/api/companies/{company_id}/journey": "get_lead_activity",
     "/api/companies/{company_id}/proof-page": "get_draft",
     "/api/companies/{company_id}/timeline": "get_lead_activity",

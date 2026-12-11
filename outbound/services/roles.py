@@ -104,13 +104,15 @@ class RolesList:
         contact: Contact | None = None,
         limit: int = 50,
         offset: int = 0,
+        company_id: str | None = None,
     ) -> RolesPage:
+        """Open roles across every company, or one lead's with ``company_id``."""
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
             if workspace is None or workspace.kind is not WorkspaceKind.JOB_SEEKER:
                 raise NotFound("Roles")
             wish = Wish.from_profile(workspace.sender_profile, uow.candidate_sources.resume_text())
-            rows = uow.companies.with_open_roles()
+            rows = uow.companies.with_open_roles(company_id)
             found_by_discovery = uow.candidates.with_roles()
             buckets = uow.companies.buckets()
             nobody = uow.companies.without_a_person()
@@ -132,6 +134,8 @@ class RolesList:
         for candidate in found_by_discovery:  # a company that is a lead is listed as the lead
             if candidate.company_id in archived or (candidate.domain or "") in hidden:
                 continue  # archived: its roles are not listed either
+            if company_id is not None and candidate.company_id != company_id:
+                continue
             lead = candidate.company_id if candidate.company_id in buckets else None
             sources.append((lead, candidate.name, candidate.domain or "", list(candidate.roles)))
         for lead_id, shown, domain, roles in sources:
