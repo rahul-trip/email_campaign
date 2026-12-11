@@ -2067,6 +2067,122 @@ class ActivitySummaryOut(Out):
     sources: list[ActivitySourceOut]
 
 
+class ActivityPropertyOut(Out):
+    key: str
+    label: str
+    value: str
+
+
+class ActivityRowOut(ActivityOut):
+    label: str
+    group: str
+    properties_labelled: list[ActivityPropertyOut]
+
+
+class ActivityPageOut(Out):
+    items: list[ActivityRowOut]
+    total: int
+    offset: int
+    limit: int
+    counts: dict[str, int]  # per group key
+
+
+class ActivityPersonOut(Out):
+    id: str
+    name: str
+    email: str
+
+
+class ActivityCustomerOut(Out):
+    id: str
+    name: str
+
+
+class ActivityFacetsOut(Out):
+    people: list[ActivityPersonOut]
+    customers: list[ActivityCustomerOut]
+    groups: list[list[str]]  # [key, label] in chip order
+    channels: list[str]
+
+
+class InsightKpisOut(Out):
+    active_people: int
+    new_signups: int
+    stickiness_pct: int
+    median_seconds_to_first_approval: int | None
+    quiet_customers: int
+
+
+class InsightTrendOut(Out):
+    day: str
+    daily: int
+    weekly: int
+
+
+class InsightAdoptionOut(Out):
+    feature: str
+    label: str
+    pct: int
+    previous_pct: int
+
+
+class InsightCohortOut(Out):
+    week_start: str
+    users: int
+    weeks: list[int | None]
+
+
+class InsightStepOut(Out):
+    step: str
+    label: str
+    reached: int
+    pct: int
+    median_seconds: int | None
+
+
+class InsightTimeToValueOut(Out):
+    steps: list[InsightStepOut]
+    biggest_drop: str | None
+
+
+class InsightChannelOut(Out):
+    day: str
+    web: int
+    chat_apps: int
+
+
+class InsightEngagedOut(Out):
+    user_id: str
+    name: str
+    email: str
+    workspace_id: str | None
+    workspace_name: str | None
+    active_days: int
+    top_feature_label: str | None
+
+
+class InsightQuietOut(Out):
+    workspace_id: str
+    name: str
+    slug: str
+    last_active_at: datetime
+    days_quiet: int
+
+
+class ActivityInsightsOut(Out):
+    kpis: InsightKpisOut
+    previous: InsightKpisOut
+    trend: list[InsightTrendOut]
+    heatmap: list[list[int]]
+    adoption: list[InsightAdoptionOut]
+    retention: list[InsightCohortOut]
+    time_to_value: InsightTimeToValueOut
+    channels: list[InsightChannelOut]
+    engaged: list[InsightEngagedOut]
+    going_quiet: list[InsightQuietOut]
+    sources: list[ActivitySourceOut]
+
+
 class AuditChangeOut(Out):
     field: str
     label: str

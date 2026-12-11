@@ -61,6 +61,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/activity/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activity Facets */
+        get: operations["activity_facets_api_admin_activity_facets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/activity/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity Insights
+         * @description The Activity page's figures: KPIs against the previous window, trend, heatmap, adoption,
+         *     retention, time to first value, channels, engaged people and quiet customers. Staff are
+         *     left out; days and hours are in ``tz`` (an IANA zone name).
+         */
+        get: operations["activity_insights_api_admin_activity_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/activity/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity Page
+         * @description A page of the activity log, the total, and a count per group chip (the counts leave out
+         *     the group filter itself). Search runs in the database.
+         */
+        get: operations["activity_page_api_admin_activity_page_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/activity/summary": {
         parameters: {
             query?: never;
@@ -4781,6 +4841,13 @@ export interface components {
          * @enum {string}
          */
         ActivityChannel: "web" | "mcp" | "api" | "cli" | "webhook" | "system";
+        /** ActivityCustomerOut */
+        ActivityCustomerOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** ActivityDayOut */
         ActivityDayOut: {
             /** Day */
@@ -4788,6 +4855,17 @@ export interface components {
             kind: components["schemas"]["WorkspaceKind"] | null;
             /** People */
             people: number;
+        };
+        /** ActivityFacetsOut */
+        ActivityFacetsOut: {
+            /** Channels */
+            channels: string[];
+            /** Customers */
+            customers: components["schemas"]["ActivityCustomerOut"][];
+            /** Groups */
+            groups: string[][];
+            /** People */
+            people: components["schemas"]["ActivityPersonOut"][];
         };
         /** ActivityFunnelStepOut */
         ActivityFunnelStepOut: {
@@ -4797,6 +4875,28 @@ export interface components {
             step: string;
             /** Unit */
             unit: string;
+        };
+        /** ActivityInsightsOut */
+        ActivityInsightsOut: {
+            /** Adoption */
+            adoption: components["schemas"]["InsightAdoptionOut"][];
+            /** Channels */
+            channels: components["schemas"]["InsightChannelOut"][];
+            /** Engaged */
+            engaged: components["schemas"]["InsightEngagedOut"][];
+            /** Going Quiet */
+            going_quiet: components["schemas"]["InsightQuietOut"][];
+            /** Heatmap */
+            heatmap: number[][];
+            kpis: components["schemas"]["InsightKpisOut"];
+            previous: components["schemas"]["InsightKpisOut"];
+            /** Retention */
+            retention: components["schemas"]["InsightCohortOut"][];
+            /** Sources */
+            sources: components["schemas"]["ActivitySourceOut"][];
+            time_to_value: components["schemas"]["InsightTimeToValueOut"];
+            /** Trend */
+            trend: components["schemas"]["InsightTrendOut"][];
         };
         /** ActivityKpisOut */
         ActivityKpisOut: {
@@ -4838,6 +4938,84 @@ export interface components {
             properties: {
                 [key: string]: unknown;
             };
+            /** User Email */
+            user_email: string | null;
+            /** User Id */
+            user_id: string | null;
+            /** User Name */
+            user_name: string | null;
+            /** Workspace Id */
+            workspace_id: string | null;
+            workspace_kind: components["schemas"]["WorkspaceKind"] | null;
+            /** Workspace Name */
+            workspace_name: string | null;
+        };
+        /** ActivityPageOut */
+        ActivityPageOut: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Items */
+            items: components["schemas"]["ActivityRowOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** ActivityPersonOut */
+        ActivityPersonOut: {
+            /** Email */
+            email: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** ActivityPropertyOut */
+        ActivityPropertyOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ActivityRowOut */
+        ActivityRowOut: {
+            /** Actor Role */
+            actor_role: string | null;
+            /** Attribution */
+            attribution: {
+                [key: string]: string;
+            } | null;
+            /** Category */
+            category: string;
+            /** Channel */
+            channel: string;
+            /** Event */
+            event: string;
+            /** Group */
+            group: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Marketing Opt In */
+            marketing_opt_in: boolean;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Properties */
+            properties: {
+                [key: string]: unknown;
+            };
+            /** Properties Labelled */
+            properties_labelled: components["schemas"]["ActivityPropertyOut"][];
             /** User Email */
             user_email: string | null;
             /** User Id */
@@ -7030,6 +7208,110 @@ export interface components {
             at: string;
             /** Text */
             text: string;
+        };
+        /** InsightAdoptionOut */
+        InsightAdoptionOut: {
+            /** Feature */
+            feature: string;
+            /** Label */
+            label: string;
+            /** Pct */
+            pct: number;
+            /** Previous Pct */
+            previous_pct: number;
+        };
+        /** InsightChannelOut */
+        InsightChannelOut: {
+            /** Chat Apps */
+            chat_apps: number;
+            /** Day */
+            day: string;
+            /** Web */
+            web: number;
+        };
+        /** InsightCohortOut */
+        InsightCohortOut: {
+            /** Users */
+            users: number;
+            /** Week Start */
+            week_start: string;
+            /** Weeks */
+            weeks: (number | null)[];
+        };
+        /** InsightEngagedOut */
+        InsightEngagedOut: {
+            /** Active Days */
+            active_days: number;
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+            /** Top Feature Label */
+            top_feature_label: string | null;
+            /** User Id */
+            user_id: string;
+            /** Workspace Id */
+            workspace_id: string | null;
+            /** Workspace Name */
+            workspace_name: string | null;
+        };
+        /** InsightKpisOut */
+        InsightKpisOut: {
+            /** Active People */
+            active_people: number;
+            /** Median Seconds To First Approval */
+            median_seconds_to_first_approval: number | null;
+            /** New Signups */
+            new_signups: number;
+            /** Quiet Customers */
+            quiet_customers: number;
+            /** Stickiness Pct */
+            stickiness_pct: number;
+        };
+        /** InsightQuietOut */
+        InsightQuietOut: {
+            /** Days Quiet */
+            days_quiet: number;
+            /**
+             * Last Active At
+             * Format: date-time
+             */
+            last_active_at: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Workspace Id */
+            workspace_id: string;
+        };
+        /** InsightStepOut */
+        InsightStepOut: {
+            /** Label */
+            label: string;
+            /** Median Seconds */
+            median_seconds: number | null;
+            /** Pct */
+            pct: number;
+            /** Reached */
+            reached: number;
+            /** Step */
+            step: string;
+        };
+        /** InsightTimeToValueOut */
+        InsightTimeToValueOut: {
+            /** Biggest Drop */
+            biggest_drop: string | null;
+            /** Steps */
+            steps: components["schemas"]["InsightStepOut"][];
+        };
+        /** InsightTrendOut */
+        InsightTrendOut: {
+            /** Daily */
+            daily: number;
+            /** Day */
+            day: string;
+            /** Weekly */
+            weekly: number;
         };
         /** IntakeOut */
         IntakeOut: {
@@ -10485,6 +10767,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_facets_api_admin_activity_facets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityFacetsOut"];
+                };
+            };
+        };
+    };
+    activity_insights_api_admin_activity_insights_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+                tz?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityInsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_page_api_admin_activity_page_get: {
+        parameters: {
+            query?: {
+                group?: string | null;
+                offset?: number;
+                limit?: number;
+                workspace_id?: string | null;
+                user_id?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+                category?: components["schemas"]["ActivityCategory"] | null;
+                event?: string | null;
+                channel?: components["schemas"]["ActivityChannel"] | null;
+                q?: string | null;
+                since?: string | null;
+                until?: string | null;
+                include_staff?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPageOut"];
                 };
             };
             /** @description Validation Error */
