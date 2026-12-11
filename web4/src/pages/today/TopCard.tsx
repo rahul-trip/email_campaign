@@ -33,7 +33,9 @@ export function TopCard({
         <LeadIcon domain={company.domain} name={name} />
         <h3 className="min-w-0 flex-1 text-heading font-semibold break-words text-ink">
           {company.hot && <Flame className="mr-1 inline size-4 align-[-2px] text-attention-dot" aria-label={hotWord} />}
-          {name}
+          <Link to="/leads/$companyId" params={{ companyId: company.id }} className="hover:underline">
+            {name}
+          </Link>
           {role && <span className="mt-0.5 block text-body font-medium text-ink-2">{role}</span>}
         </h3>
         {score != null && (
