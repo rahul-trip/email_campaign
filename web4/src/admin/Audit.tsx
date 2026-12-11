@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ChevronDown, Download, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, Fragment } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { cx } from "../lib/cx";
 import { Button, buttonClass, Empty, PageHeader } from "../ui/core";
@@ -18,6 +18,13 @@ const PRESETS = [
 ] as const;
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** What an entry recorded, when it has no before/after table: each value in words, request ids left out. */
+const recorded = (data: unknown): [string, string][] =>
+  data && typeof data === "object"
+    ? Object.entries(data as Record<string, unknown>)
+        .filter(([k, v]) => k !== "request_id" && k !== "changes" && v !== null && v !== "")
+        .map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)])
+    : [];
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
 
 function dayTitle(key: string): string {
@@ -196,7 +203,7 @@ export function AuditPage() {
 }
 
 function EntryRow({ r, open, onToggle }: { r: Row; open: boolean; onToggle: () => void }) {
-  const name = r.actor_name || r.actor || "Deleted account";
+  const name = r.actor_name || r.actor || (r.actor_user_id ? "Deleted account" : "System");
   const at = new Date(r.at);
   const panel = `audit-${r.id}`;
   return (
@@ -218,7 +225,7 @@ function EntryRow({ r, open, onToggle }: { r: Row; open: boolean; onToggle: () =
             <span className="text-muted">Platform</span>
           )}
         </span>
-        <time dateTime={r.at} className="tnum w-14 shrink-0 text-right text-small text-muted">{at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</time>
+        <time dateTime={r.at} className="tnum shrink-0 text-right text-small whitespace-nowrap text-muted">{at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</time>
         <button type="button" aria-label={open ? "Hide details" : "Show details"} aria-expanded={open} aria-controls={panel} onClick={onToggle} className="grid size-6 shrink-0 place-items-center rounded-lg text-muted hover:text-ink">
           <ChevronDown className={cx("size-4 transition-transform duration-150", !open && "-rotate-90")} aria-hidden />
         </button>
@@ -244,10 +251,14 @@ function EntryRow({ r, open, onToggle }: { r: Row; open: boolean; onToggle: () =
             <h3 className="mb-1 text-small font-semibold text-ink">Details</h3>
             <dl className="grid grid-cols-[6rem_1fr] gap-y-0.5 text-small">
               {r.note && (<><dt className="text-muted">Note</dt><dd>{r.note}</dd></>)}
-              <dt className="text-muted">Who</dt><dd>{r.actor ? `${r.actor_name ? `${r.actor_name}, ` : ""}${r.actor}` : "Deleted account"}</dd>
+              <dt className="text-muted">Who</dt><dd>{r.actor ? `${r.actor_name ? `${r.actor_name}, ` : ""}${r.actor}` : r.actor_user_id ? "Deleted account" : "System"}</dd>
               {r.target_type && (<><dt className="text-muted">Target</dt><dd>{r.target_type} {r.target_id}</dd></>)}
               <dt className="text-muted">Time</dt><dd>{at.toISOString().replace("T", " ").slice(0, 19)} UTC</dd>
               <dt className="text-muted">Entry</dt><dd className="font-mono">{r.id.slice(-8)}</dd>
+              {(r.changes ?? []).length === 0 &&
+                recorded(r.data).map(([k, v]) => (
+                  <Fragment key={k}><dt className="text-muted">{k.replaceAll("_", " ")}</dt><dd className="break-words">{v}</dd></Fragment>
+                ))}
             </dl>
             {r.workspace_id && (
               <A to="/customers/$id" params={{ id: r.workspace_id }} className="mt-2 inline-flex min-h-8 items-center font-semibold text-primary hover:underline">Open {r.workspace}</A>

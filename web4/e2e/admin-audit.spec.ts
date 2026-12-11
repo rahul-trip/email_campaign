@@ -18,7 +18,8 @@ test("staff search the audit log, pick a chip and open an entry", { tag: ["@admi
   await expect(search).toHaveValue("");
 
   // A chip filters the list; Clear all brings everything back.
-  const chip = page.getByRole("group", { name: "Show only" }).getByRole("button").first();
+  await expect(page).not.toHaveURL(/[?&]q=/); // the cleared search has reached the address
+  const chip = page.getByRole("group", { name: "Show only" }).getByRole("button", { name: /^Access and roles/ });
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Clear all" }).click();
