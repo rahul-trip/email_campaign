@@ -8,8 +8,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../api/client";
-import { ago } from "../lib/format";
+import { ago, campaignName, shortDay } from "../lib/format";
+import { planLabel } from "../lib/plan";
 import { poll } from "../lib/poll";
+import { useKind } from "../lib/words";
 import { count } from "../mode/dictionary";
 import { useMode } from "../mode/ModeContext";
 import { cx } from "../lib/cx";
@@ -124,6 +126,39 @@ export function PersonLinks({ companyId, contactId, here, className }: { company
     here !== "record" && extrasLink(c, job, words),
   ];
   return <Row items={items} className={className} label={`Connected to ${p.name || words.contact.toLowerCase()}`} />;
+}
+
+/**
+ * The lead's own links: the search that found it, its campaign (the brief it was found for) and
+ * the person's plan for it. A lead added by hand has no search, so that link is simply absent; the
+ * company's own page leaves out the plan (its card is on that page).
+ */
+export function CompanyLinks({ companyId, here, className }: { companyId: string; here: Here; className?: string }) {
+  const { words } = useMode();
+  const kind = useKind();
+  const found = useConnections(companyId);
+  const c = found.data;
+  if (!c) return null;
+  const run = c.found_by;
+  const items: ReactNode[] = [
+    run && (
+      <Link key="run" to="/runs/$runId" params={{ runId: run.run_id }} className={LINK} title={`Open this search in ${words.searches}`}>
+        Found by a search{run.started_at ? ` · ${shortDay(run.started_at)}` : ""}
+      </Link>
+    ),
+    c.campaign && (
+      <Link key="campaign" to="/campaigns" search={{ c: c.campaign.id } as never} className={LINK}>
+        {words.criteriaShort}: {campaignName(c.campaign.name)}
+        {c.campaign.active ? "" : " (paused)"}
+      </Link>
+    ),
+    here !== "record" && c.plan && (
+      <Link key="plan" to="/leads/$companyId" params={{ companyId }} hash="plan" className={LINK}>
+        {words.next}: {planLabel(c.plan, kind)}
+      </Link>
+    ),
+  ];
+  return <Row items={items} className={className} label={`How ${c.company_name} was found and what is planned`} />;
 }
 
 /**

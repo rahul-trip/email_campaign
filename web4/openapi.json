@@ -3790,6 +3790,30 @@
         "title": "ConfirmIn",
         "type": "object"
       },
+      "ConnectionCampaignOut": {
+        "description": "The campaign a lead belongs to (its brief: an ideal customer or an ideal role).",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active"
+        ],
+        "title": "ConnectionCampaignOut",
+        "type": "object"
+      },
       "ConnectionEmailOut": {
         "description": "The email that stands for one person: the one waiting for approval, else the furthest\nalong. ``state`` is the message's state.",
         "properties": {
@@ -3857,6 +3881,31 @@
         "title": "ConnectionLinkedInOut",
         "type": "object"
       },
+      "ConnectionPlanOut": {
+        "description": "A person's own next step for a lead (see ``PlanOut``): the choice and its date.",
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/PlanChoice"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "ConnectionPlanOut",
+        "type": "object"
+      },
       "ConnectionRoleOut": {
         "properties": {
           "closeness": {
@@ -3882,6 +3931,37 @@
           "closeness"
         ],
         "title": "ConnectionRoleOut",
+        "type": "object"
+      },
+      "ConnectionRunOut": {
+        "description": "The search that found a lead: its page is ``/runs/{run_id}``.",
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "required": [
+          "run_id",
+          "kind"
+        ],
+        "title": "ConnectionRunOut",
         "type": "object"
       },
       "ConnectionSignalOut": {
@@ -3917,6 +3997,16 @@
       "ConnectionsOut": {
         "description": "One lead and how its parts connect: each person with their email and LinkedIn message,\nand the lead's matching open roles (a job seeker's) or buying signals (a seller's), the\nfirst few of each with the total.",
         "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionCampaignOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "company_id": {
             "title": "Company Id",
             "type": "string"
@@ -3929,12 +4019,32 @@
             "title": "Domain",
             "type": "string"
           },
+          "found_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionRunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "people": {
             "items": {
               "$ref": "#/components/schemas/PersonConnectionOut"
             },
             "title": "People",
             "type": "array"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionPlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "roles": {
             "default": [],
@@ -25045,7 +25155,7 @@
     },
     "/api/companies/{company_id}/connections": {
       "get": {
-        "description": "One lead's people, each with the email and the LinkedIn message written for them, and\nthe lead's closest open roles (a job seeker's) or newest buying signals (a seller's), so a\nscreen can link from one to the other. Read only.",
+        "description": "One lead's people, each with the email and the LinkedIn message written for them, the\nlead's closest open roles (a job seeker's) or newest buying signals (a seller's), the search\nthat found it, its campaign and the person's plan for it, so a screen can link from one to\nthe other. Read only.",
         "operationId": "connections_api_companies__company_id__connections_get",
         "parameters": [
           {

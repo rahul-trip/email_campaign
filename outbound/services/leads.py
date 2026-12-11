@@ -8,11 +8,13 @@ from datetime import UTC, datetime
 from typing import Any
 
 from outbound.db.errors import NotFound
+from outbound.db.repositories.audit import RunView
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
 from outbound.domain.actors import OPERATOR, SYSTEM
 from outbound.domain.directory import CONTRIBUTABLE
 from outbound.domain.entities import (
+    Campaign,
     Company,
     Consent,
     Contact,
@@ -219,6 +221,28 @@ class LeadConnections:
     company: Company
     kind: WorkspaceKind | None
     people: list[PersonConnection]
+    found_by: RunView | None = None  # the search that found it; None when added by hand
+    campaign: Campaign | None = None
+    plan: LeadPlan | None = None
+
+
+def _found_by(uow: UnitOfWork, company_id: str) -> RunView | None:
+    run_id = uow.candidates.found_by(company_id)
+    if run_id is None:
+        return None
+    try:
+        return uow.runs.get(run_id)
+    except NotFound:  # a run is never deleted, but a missing one only hides the link
+        return None
+
+
+def _campaign(uow: UnitOfWork, campaign_id: str | None) -> Campaign | None:
+    if campaign_id is None:
+        return None
+    try:
+        return uow.campaigns.get(campaign_id)
+    except NotFound:
+        return None
 
 
 def connect_people(
@@ -437,7 +461,14 @@ class LeadService:
                 uow.messages.for_company(company_id),
                 uow.linkedin.for_company(company_id),
             )
-            return LeadConnections(company=company, kind=kind_in(uow), people=people)
+            return LeadConnections(
+                company=company,
+                kind=kind_in(uow),
+                people=people,
+                found_by=_found_by(uow, company_id),
+                campaign=_campaign(uow, company.campaign_id),
+                plan=uow.lead_plans.get(company_id),
+            )
 
     # ----------------------------------------------------------------- a person's plan
 

@@ -1,6 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Schemas } from "../../api/client";
+import { client, ok, type Schemas } from "../../api/client";
 import { cx } from "../../lib/cx";
 import { outcomeLabel, outcomesFor } from "../../lib/outcome";
 import type { Mode } from "../../mode/dictionary";
@@ -25,9 +26,10 @@ const outcomeWords = (mode: Mode): Record<string, string> => ({
 
 /** Each filter that is on (the tab and the search box aside), with its words and how to remove it. */
 export function useActiveFilters(search: SearchBag): ActiveFilter[] {
-  const { mode } = useMode();
+  const { mode, words } = useMode();
   const kind = useKind();
   const query = listQuery(search);
+  const campaigns = useQuery({ queryKey: ["campaigns"], queryFn: () => ok(client.GET("/api/settings/campaigns")), enabled: Boolean(query.campaign_id) });
   const plan = query.plan === "any" ? "has a plan" : query.plan ? planChoice(query.plan, kind) : undefined;
   const planned = query.plan_due === true ? (plan && query.plan !== "any" ? `${plan}, due now` : "Due now") : query.plan_due === false ? `${plan ?? "has a plan"}, not due` : plan;
   const labels: [FilterKey, string | undefined][] = [
@@ -41,6 +43,7 @@ export function useActiveFilters(search: SearchBag): ActiveFilter[] {
     ["hot", query.hot ? (mode === "job" ? "Best matches" : "Hot") : undefined],
     ["added", query.added_days ? `Added ${query.added_days === 1 ? "today" : `in ${query.added_days} days`}` : undefined],
     ["roles", query.matching_roles ? "Matching roles" : undefined],
+    ["campaign", query.campaign_id && `${words.criteriaShort}: ${campaigns.data?.find((c) => c.id === query.campaign_id)?.name ?? "one campaign"}`],
   ];
   return labels.flatMap(([key, label]) => (label ? [{ key, label, off: CLEAR[key] }] : []));
 }

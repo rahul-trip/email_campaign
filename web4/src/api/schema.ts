@@ -2165,9 +2165,10 @@ export interface paths {
         };
         /**
          * Connections
-         * @description One lead's people, each with the email and the LinkedIn message written for them, and
-         *     the lead's closest open roles (a job seeker's) or newest buying signals (a seller's), so a
-         *     screen can link from one to the other. Read only.
+         * @description One lead's people, each with the email and the LinkedIn message written for them, the
+         *     lead's closest open roles (a job seeker's) or newest buying signals (a seller's), the search
+         *     that found it, its campaign and the person's plan for it, so a screen can link from one to
+         *     the other. Read only.
          */
         get: operations["connections_api_companies__company_id__connections_get"];
         put?: never;
@@ -6115,6 +6116,18 @@ export interface components {
             domain: string;
         };
         /**
+         * ConnectionCampaignOut
+         * @description The campaign a lead belongs to (its brief: an ideal customer or an ideal role).
+         */
+        ConnectionCampaignOut: {
+            /** Active */
+            active: boolean;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * ConnectionEmailOut
          * @description The email that stands for one person: the one waiting for approval, else the furthest
          *     along. ``state`` is the message's state.
@@ -6141,6 +6154,15 @@ export interface components {
             /** State */
             state: string;
         };
+        /**
+         * ConnectionPlanOut
+         * @description A person's own next step for a lead (see ``PlanOut``): the choice and its date.
+         */
+        ConnectionPlanOut: {
+            choice: components["schemas"]["PlanChoice"];
+            /** Until */
+            until?: string | null;
+        };
         /** ConnectionRoleOut */
         ConnectionRoleOut: {
             /**
@@ -6152,6 +6174,18 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /**
+         * ConnectionRunOut
+         * @description The search that found a lead: its page is ``/runs/{run_id}``.
+         */
+        ConnectionRunOut: {
+            /** Kind */
+            kind: string;
+            /** Run Id */
+            run_id: string;
+            /** Started At */
+            started_at?: string | null;
         };
         /** ConnectionSignalOut */
         ConnectionSignalOut: {
@@ -6175,14 +6209,17 @@ export interface components {
          *     first few of each with the total.
          */
         ConnectionsOut: {
+            campaign?: components["schemas"]["ConnectionCampaignOut"] | null;
             /** Company Id */
             company_id: string;
             /** Company Name */
             company_name: string;
             /** Domain */
             domain: string;
+            found_by?: components["schemas"]["ConnectionRunOut"] | null;
             /** People */
             people: components["schemas"]["PersonConnectionOut"][];
+            plan?: components["schemas"]["ConnectionPlanOut"] | null;
             /**
              * Roles
              * @default []
