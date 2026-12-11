@@ -120,9 +120,11 @@ function RolesForm({ go, rail, seeker, set: setSeeker, active, track }: Props & 
     setFail(null);
     const skills = seeker.skills;
     const patch = { target_titles: w.titles, icp_description: compose(w, skills), ...(active?.research_questions.length ? {} : { research_questions: track.words.questions }) };
-    const name = !active || active.name === "default" ? `${workspace.name} job search`.slice(0, 120) : active.name;
+    // The search is named from the roles sought, never left as the placeholder "default".
+    const unnamed = !active || active.name === "default";
+    const name = unnamed ? (w.roles.slice(0, 2).join(" or ") || `${workspace.name} job search`).slice(0, 80) : active.name;
     save.mutate(
-      { campaign: active, patch, name },
+      { campaign: active, patch: unnamed && active ? { ...patch, name } : patch, name },
       {
         onSuccess: () => prefs.mutate(undefined, { onSuccess: () => go(3), onError: (er) => setFail(er instanceof ApiProblem ? er.message : "We could not save your wishes just now. What you chose is still here; try again.") }),
         onError: (er) => setFail(er instanceof ApiProblem ? er.message : "We could not save your search just now. What you chose is still here; try again."),

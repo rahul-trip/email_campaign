@@ -21,7 +21,6 @@ def campaign_name(
     current: str,
     kind: WorkspaceKind,
     profile: dict[str, Any],
-    titles: list[str] | tuple[str, ...] = (),
 ) -> str | None:
     """A name for the starting campaign nobody has named yet (still ``default``): a job
     seeker's roles sought, else a seller's company and "outreach". None when the campaign has a
@@ -29,7 +28,8 @@ def campaign_name(
     if current.strip().casefold() != DEFAULT_CAMPAIGN_NAME:
         return None
     if kind is WorkspaceKind.JOB_SEEKER:
-        roles = [str(r).strip() for r in (profile.get("roles_sought") or titles) if str(r).strip()]
+        # Not the campaign's titles: for a job seeker those are the people written to.
+        roles = [str(r).strip() for r in profile.get("roles_sought") or [] if str(r).strip()]
         return " or ".join(roles[:2])[:80] or None
     company = str(profile.get("company_name") or "").strip()
     return f"{company} outreach"[:80] if company else None

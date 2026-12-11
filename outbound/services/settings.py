@@ -577,7 +577,7 @@ class SettingsService:
                 "brief_refresh_dismissed": None,
             }
             # The starting campaign is still called "default": name it from the profile.
-            name = defaults.campaign_name(current.name, kind, profile, current.target_titles)
+            name = defaults.campaign_name(current.name, kind, profile)
             if name and uow.campaigns.by_name(name) is None:
                 changes["name"] = name
             updated = uow.campaigns.update(campaign_id, changes)

@@ -815,7 +815,7 @@ class Discoverer:
             "brief_profile_stamp": profile_stamp(profile),
             "brief_refresh_dismissed": None,
         }
-        name = defaults.campaign_name(campaign.name, kind, dict(profile), campaign.target_titles)
+        name = defaults.campaign_name(campaign.name, kind, dict(profile))
         with self.uow(self.workspace_id) as uow:
             # The starting campaign is still called "default": name it from the profile.
             if name and uow.campaigns.by_name(name) is None:

@@ -98,9 +98,18 @@ function Editor({ campaign }: { campaign: Campaign }) {
   const toast = useToast();
   const start = useMemo(() => toForm(campaign), [campaign]);
   const { workspace } = useCurrent();
-  // Nobody chose the starting campaign's name "default": offer one until a name is saved.
-  const suggested = campaign.name.trim().toLowerCase() === "default" ? (mode === "job" ? campaign.target_titles.slice(0, 2).join(" or ") : `${workspace.name} outreach`).slice(0, 80) : "";
-  const [form, setForm] = useState<Form>(() => (suggested ? { ...start, name: suggested } : start));
+  // Nobody chose the starting campaign's name "default": offer one until a name is saved. A job
+  // seeker's comes from the roles they seek (the titles are the people written to), a seller's from the company.
+  const unnamed = campaign.name.trim().toLowerCase() === "default";
+  const sender = useQuery({ queryKey: ["sender"], queryFn: () => ok(client.GET("/api/settings/sender-profile")), enabled: unnamed && mode === "job" });
+  const sought = (sender.data as { roles_sought?: unknown } | undefined)?.roles_sought;
+  const roles = Array.isArray(sought) ? sought.map(String).filter((r) => r.trim()) : [];
+  const suggested = unnamed ? (mode === "job" ? roles.slice(0, 2).join(" or ") : `${workspace.name} outreach`).slice(0, 80) : "";
+  const [form, setForm] = useState<Form>(start);
+  // The profile arrives after the first paint: put the suggestion in once, never over a typed name.
+  useEffect(() => {
+    if (suggested) setForm((f) => (f.name === start.name ? { ...f, name: suggested } : f));
+  }, [suggested, start.name]);
   const [stored, setStored] = useState<Form | null>(() => {
     const d = readDraft(campaign.id);
     return d && !sameForm(d, start) ? d : null;
