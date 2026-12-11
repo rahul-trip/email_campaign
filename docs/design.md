@@ -86,7 +86,7 @@ The light theme is warm paper taken from the public site (paper `#f7f4ee`, paper
 | | `primary-hover`, `primary-ink` | `#421653`, `#fbf9f4` | `#b988d0`, `#13110e` | hover; text on a primary fill (dark text in dark mode) |
 | | `primary-soft`, `primary-line` | aubergine at 8% / 30% | at 10% / 40% | soft buttons, selected rows, focus ring |
 | | `primary-on-soft` | `primary` | `ink` | text on `primary-soft`: the selected nav item, a picked filter, a primary chip |
-| Logo only | `teal` | `#0d9488` | `#2dd4bf` | the logo's arrow; no utility, never an accent (see [Logo](#logo)) |
+| Logo only | `teal` | `#0d9488` | `#2dd4bf` | the logo's arrow; no utility, never a page accent. One exception (owner, 2026-12-11): small marks (an icon, a dot) may carry the Job Search mode colour; text, buttons and fills never do (see [Logo](#logo)) |
 | Staff | `staff`, `staff-deep` | `#5b21b6`, `#3b0764` | same | admin console banner only, white text |
 | On a fill | `on-fill` | `#ffffff` | same | text and marks on a saturated fill: the staff banner, a status dot with an icon, the bell's count, a switch's thumb |
 | Overlay | `scrim`, `glass` | ink at 32%; paper at 90% | near-black at 60%; surface at 82% | behind dialogs; the blurred header |
