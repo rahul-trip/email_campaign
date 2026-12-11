@@ -30,13 +30,8 @@ from outbound.domain import activity_insights as ai
 from outbound.domain import audit as audit_catalogue
 from outbound.domain.activity import (
     AT_RISK_DAYS,
-    CAMPAIGN_CREATED,
-    CANDIDATE_SOURCE_ADDED,
     DRAFT_APPROVED,
-    INVITATION_ACCEPTED,
     MCP_TOOL_CALLED,
-    ONBOARDING_COMPLETED,
-    PROFILE_DRAFTED,
     PROOF_PAGE_PUBLISHED,
     RUN_STARTED,
     lifecycle_stage,
@@ -1564,86 +1559,6 @@ class AdminService:
             ],
             "sources": _signup_sources(joined, stats, start, end, end),
         }  # fmt: skip
-
-    def activity_summary(
-        self,
-        *,
-        since: datetime | None = None,
-        until: datetime | None = None,
-        kind: WorkspaceKind | None = None,
-        marketing_only: bool = False,
-    ) -> dict[str, Any]:
-        """The console's activity overview for a window (default the last 30 days), with each
-        figure for the previous window of the same length. Staff are always left out."""
-        end = until or self._now()
-        start = since or end - timedelta(days=30)
-        before = start - (end - start)
-        counted = (RUN_STARTED, DRAFT_APPROVED, PROOF_PAGE_PUBLISHED, MCP_TOOL_CALLED)
-        with self._identity() as ids:
-            people = [
-                (u, ids.memberships.for_user(u.id))
-                for u in ids.users.all()
-                if u.platform_role is None and (u.marketing_opt_in or not marketing_only)
-            ]
-        with self._platform() as p:
-            kinds = {w.id: w.kind for w in p.workspaces.all()}
-            now_reach = p.activity.reach(start, end, kind=kind, marketing_only=marketing_only)
-            then_reach = p.activity.reach(before, start, kind=kind, marketing_only=marketing_only)
-            daily = p.activity.daily_active(start, end, kind=kind, marketing_only=marketing_only)
-            stats = p.activity.per_user(counted, since=start, until=end)
-
-        def kind_of(ms: list[Membership]) -> WorkspaceKind | None:
-            first = min(ms, key=lambda m: m.created_at, default=None)
-            return kinds.get(first.workspace_id) if first else None
-
-        people = [(u, ms) for u, ms in people if kind is None or kind_of(ms) is kind]
-
-        def signups(a: datetime, b: datetime) -> int:
-            return sum(1 for u, _ in people if a <= u.created_at < b)
-
-        def figure(reach: dict[str, dict[str, int]], event: str, unit: str) -> int:
-            return reach.get(event, {}).get(unit, 0)
-
-        def kpis(reach: dict[str, dict[str, int]], a: datetime, b: datetime) -> dict[str, int]:
-            return {
-                "active_people": figure(reach, "*", "people"),
-                "new_signups": signups(a, b),
-                "onboarding_finished": figure(reach, ONBOARDING_COMPLETED, "workspaces"),
-                "drafts_approved": figure(reach, DRAFT_APPROVED, "count"),
-                "mcp_calls": figure(reach, MCP_TOOL_CALLED, "count"),
-            }
-
-        joined = signups(start, end)
-        first_step = max(joined, figure(now_reach, INVITATION_ACCEPTED, "people"))
-        set_up = max(
-            figure(now_reach, CANDIDATE_SOURCE_ADDED, "workspaces"),
-            figure(now_reach, CAMPAIGN_CREATED, "workspaces"),
-        )
-        funnel = [
-            {"step": "signed_up", "count": first_step, "unit": "people"},
-            {"step": "profile_drafted", "count": figure(now_reach, PROFILE_DRAFTED, "workspaces"),
-             "unit": "workspaces"},
-            {"step": "source_or_campaign", "count": set_up, "unit": "workspaces"},
-            {"step": "onboarding_completed",
-             "count": figure(now_reach, ONBOARDING_COMPLETED, "workspaces"), "unit": "workspaces"},
-            {"step": "first_draft_approved",
-             "count": figure(now_reach, DRAFT_APPROVED, "workspaces"), "unit": "workspaces"},
-        ]  # fmt: skip
-        stages: dict[str, int] = {}
-        for user, _ms in people:
-            stage = _stage_of(stats.get(user.id, {}), end)
-            stages[stage] = stages.get(stage, 0) + 1
-        sources = _signup_sources([u for u, _ in people], stats, start, end, end)
-        return {
-            "since": start,
-            "until": end,
-            "kpis": kpis(now_reach, start, end),
-            "previous": kpis(then_reach, before, start),
-            "daily": [{"day": d, "kind": k, "people": n} for d, k, n in sorted(daily, key=str)],
-            "funnel": funnel,
-            "lifecycle": [{"stage": s, "people": n} for s, n in sorted(stages.items())],
-            "sources": sources,
-        }
 
     # ------------------------------------------------------------------ building the rows
 

@@ -2032,48 +2032,12 @@ class ActivityOut(Out):
     properties: dict[str, Any]
 
 
-class ActivityKpisOut(Out):
-    active_people: int
-    new_signups: int
-    onboarding_finished: int
-    drafts_approved: int
-    mcp_calls: int
-
-
-class ActivityDayOut(Out):
-    day: str
-    kind: WorkspaceKind | None
-    people: int
-
-
-class ActivityFunnelStepOut(Out):
-    step: str
-    count: int
-    unit: str
-
-
-class ActivityStageOut(Out):
-    stage: str
-    people: int
-
-
 class ActivitySourceOut(Out):
     source: str
     medium: str
     campaign: str
     signups: int
     activated: int
-
-
-class ActivitySummaryOut(Out):
-    since: datetime
-    until: datetime
-    kpis: ActivityKpisOut
-    previous: ActivityKpisOut
-    daily: list[ActivityDayOut]
-    funnel: list[ActivityFunnelStepOut]
-    lifecycle: list[ActivityStageOut]
-    sources: list[ActivitySourceOut]
 
 
 class ActivityPropertyOut(Out):

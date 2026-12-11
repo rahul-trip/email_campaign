@@ -121,27 +121,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/activity/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Activity Summary
-         * @description Figures for the activity page: KPIs against the previous period, daily active people,
-         *     the onboarding funnel, lifecycle stages and where people came from. Staff are left out.
-         */
-        get: operations["activity_summary_api_admin_activity_summary_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/analytics/costs": {
         parameters: {
             query?: never;
@@ -4869,14 +4848,6 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** ActivityDayOut */
-        ActivityDayOut: {
-            /** Day */
-            day: string;
-            kind: components["schemas"]["WorkspaceKind"] | null;
-            /** People */
-            people: number;
-        };
         /** ActivityFacetsOut */
         ActivityFacetsOut: {
             /** Channels */
@@ -4887,15 +4858,6 @@ export interface components {
             groups: string[][];
             /** People */
             people: components["schemas"]["ActivityPersonOut"][];
-        };
-        /** ActivityFunnelStepOut */
-        ActivityFunnelStepOut: {
-            /** Count */
-            count: number;
-            /** Step */
-            step: string;
-            /** Unit */
-            unit: string;
         };
         /** ActivityInsightsOut */
         ActivityInsightsOut: {
@@ -4918,19 +4880,6 @@ export interface components {
             time_to_value: components["schemas"]["InsightTimeToValueOut"];
             /** Trend */
             trend: components["schemas"]["InsightTrendOut"][];
-        };
-        /** ActivityKpisOut */
-        ActivityKpisOut: {
-            /** Active People */
-            active_people: number;
-            /** Drafts Approved */
-            drafts_approved: number;
-            /** Mcp Calls */
-            mcp_calls: number;
-            /** New Signups */
-            new_signups: number;
-            /** Onboarding Finished */
-            onboarding_finished: number;
         };
         /** ActivityOut */
         ActivityOut: {
@@ -5061,36 +5010,6 @@ export interface components {
             signups: number;
             /** Source */
             source: string;
-        };
-        /** ActivityStageOut */
-        ActivityStageOut: {
-            /** People */
-            people: number;
-            /** Stage */
-            stage: string;
-        };
-        /** ActivitySummaryOut */
-        ActivitySummaryOut: {
-            /** Daily */
-            daily: components["schemas"]["ActivityDayOut"][];
-            /** Funnel */
-            funnel: components["schemas"]["ActivityFunnelStepOut"][];
-            kpis: components["schemas"]["ActivityKpisOut"];
-            /** Lifecycle */
-            lifecycle: components["schemas"]["ActivityStageOut"][];
-            previous: components["schemas"]["ActivityKpisOut"];
-            /**
-             * Since
-             * Format: date-time
-             */
-            since: string;
-            /** Sources */
-            sources: components["schemas"]["ActivitySourceOut"][];
-            /**
-             * Until
-             * Format: date-time
-             */
-            until: string;
         };
         /** AdminCreditsOut */
         AdminCreditsOut: {
@@ -10897,40 +10816,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityPageOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    activity_summary_api_admin_activity_summary_get: {
-        parameters: {
-            query?: {
-                since?: string | null;
-                until?: string | null;
-                kind?: components["schemas"]["WorkspaceKind"] | null;
-                marketing_only?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ActivitySummaryOut"];
                 };
             };
             /** @description Validation Error */

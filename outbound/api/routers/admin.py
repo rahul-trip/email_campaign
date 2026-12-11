@@ -24,7 +24,6 @@ from outbound.api.schemas import (
     ActivityInsightsOut,
     ActivityOut,
     ActivityPageOut,
-    ActivitySummaryOut,
     AdminCreditsOut,
     AdminMailboxOut,
     AdminRoleIn,
@@ -908,22 +907,6 @@ def activity_insights(
         raise ApiError(422, "unknown_time_zone", "Unknown time zone") from None
     return ActivityInsightsOut.model_validate(
         service.activity_insights(days=days, kind=kind, tz=tz)
-    )
-
-
-@router.get("/activity/summary", response_model=ActivitySummaryOut)
-def activity_summary(
-    _: Reader,
-    service: Admin,
-    since: datetime | None = None,
-    until: datetime | None = None,
-    kind: WorkspaceKind | None = None,
-    marketing_only: bool = False,
-) -> ActivitySummaryOut:
-    """Figures for the activity page: KPIs against the previous period, daily active people,
-    the onboarding funnel, lifecycle stages and where people came from. Staff are left out."""
-    return ActivitySummaryOut.model_validate(
-        service.activity_summary(since=since, until=until, kind=kind, marketing_only=marketing_only)
     )
 
 
