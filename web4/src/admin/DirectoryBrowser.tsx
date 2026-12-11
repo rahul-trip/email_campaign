@@ -1,6 +1,7 @@
 /** Staff browse the directory and add, change or remove what it holds. Every change is audited. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Search } from "lucide-react";
+import { useEffect, useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { Button, Empty } from "../ui/core";
 import { Field, Input, Select } from "../ui/form";
@@ -13,20 +14,48 @@ type Entry = Schemas["DirectoryEntryOut"];
 type Company = Schemas["DirectoryCompanyOut"];
 const SIZE = 25;
 
-export function DirectoryBrowser() {
+/** Long values stay on one line; the full value shows on hover. */
+const Cut = ({ text, className = "" }: { text: string; className?: string }) => <span title={text} className={`block truncate ${className}`}>{text}</span>;
+
+export function DirectoryBrowser({ counts }: { counts?: { people: number; companies: number } }) {
   const [tab, setTab] = useParam("tab", "people");
+  const [q, setQ] = useParam("q");
+  const [text, setText] = useState(q);
+  // The search answers as you type; the address follows a moment later so a link keeps it.
+  useEffect(() => setText(q), [q]);
+  useEffect(() => {
+    if (text === q) return;
+    const t = window.setTimeout(() => setQ(text), 300);
+    return () => window.clearTimeout(t);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName));
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        document.querySelector<HTMLInputElement>("input[data-directory-search]")?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return (
     <Section title="Browse and edit" subtitle="Everything the directory holds. A change here is served to every customer at once.">
+      <div className="relative mb-3 max-w-md">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+        <Input aria-label="Search the directory" data-directory-search type="search" value={text} placeholder={tab === "companies" ? "Search by domain" : "Address, name or company"} title="Press / to search from anywhere on the page" className="pr-9 pl-9" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setText("")} />
+        <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded border border-line bg-surface-2 px-1.5 font-mono text-label text-muted">/</kbd>
+      </div>
       <Tabs
         label="Directory"
         tabs={[
-          { value: "people", label: "People and addresses" },
-          { value: "companies", label: "Companies and patterns" },
+          { value: "people", label: "People and addresses", count: counts?.people },
+          { value: "companies", label: "Companies and patterns", count: counts?.companies },
         ]}
         value={tab === "companies" ? "companies" : "people"}
         onChange={setTab}
       />
-      <div role="tabpanel" className="mt-4">{tab === "companies" ? <Companies /> : <People />}</div>
+      <div role="tabpanel" className="mt-4">{tab === "companies" ? <Companies q={q} setQ={setQ} /> : <People q={q} setQ={setQ} />}</div>
     </Section>
   );
 }
@@ -45,15 +74,15 @@ function Pager({ page, total, onPage }: { page: number; total: number; onPage: (
 }
 
 const removeButton = (onClick: () => void) => (
-  <Button variant="tertiary" size="sm" onClick={onClick}>
-    <span className="text-error">Remove</span>
+  <Button variant="tertiary" size="sm" onClick={onClick} className="text-error">
+    Remove
   </Button>
 );
 
-function People() {
+function People({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const queryClient = useQueryClient();
-  const [q, setQ] = useParam("q");
   const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [q]);
   const [editing, setEditing] = useState<Entry | "new" | null>(null);
   const [removing, setRemoving] = useState<Entry | null>(null);
   const [block, setBlock] = useState(false);
@@ -72,8 +101,7 @@ function People() {
   });
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <Field label="Search" className="w-72">{(p) => <Input {...p} placeholder="Address, name or company" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />}</Field>
+      <div className="mb-3 flex justify-end">
         <Button variant="primary" onClick={() => setEditing("new")}>Add a person</Button>
       </div>
       <Gate query={list} rows={4}>
@@ -82,31 +110,31 @@ function People() {
             <Empty title={q ? "Nothing matches" : "The directory is empty"} action={q ? <Button variant="secondary" onClick={() => setQ("")}>Clear the search</Button> : undefined} />
           ) : (
             <>
-              <Table>
+              <Table className="[&_table]:table-fixed">
                 <thead>
                   <tr>
-                    <Th>Person</Th>
-                    <Th>Address</Th>
-                    <Th>Company</Th>
-                    <Th>Status</Th>
-                    <Th>Verified</Th>
-                    <Th><span className="sr-only">Actions</span></Th>
+                    <Th className="w-[22%]">Person</Th>
+                    <Th className="w-[26%]">Address</Th>
+                    <Th className="w-[17%]">Company</Th>
+                    <Th className="w-[17%]">Status</Th>
+                    <Th className="w-[18%]">Verified by</Th>
+                    <Th className="w-36"><span className="sr-only">Actions</span></Th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.entries.map((e) => (
                     <tr key={e.id}>
                       <Td>
-                        <span className="font-medium">{e.full_name}</span>
-                        <span className="block text-label text-muted">{e.title ?? "No title"}</span>
+                        <Cut text={e.full_name} className="font-medium" />
+                        <Cut text={e.title ?? "No title"} className="text-label text-muted" />
                       </Td>
-                      <Td className="font-mono text-small">{e.email}</Td>
-                      <Td>{e.company_domain}</Td>
+                      <Td className="font-mono text-small"><Cut text={e.email} /></Td>
+                      <Td><Cut text={e.company_domain} /></Td>
                       <Td>
                         <Pill tone={e.status === "verified" ? "good" : e.status === "invalid" ? "error" : "attention"}>{e.status === "verified" ? "Verified" : e.status === "invalid" ? "Invalid" : "Disputed"}</Pill>
                         {e.employment_status === "left" && <span className="ml-1 text-label text-muted">left the company</span>}
                       </Td>
-                      <Td className="text-small whitespace-nowrap text-muted"><When iso={e.verified_at} /> · {e.source}</Td>
+                      <Td className="text-small text-muted"><Cut text={e.source} /><When iso={e.verified_at} /></Td>
                       <Td className="text-right whitespace-nowrap">
                         <Button variant="tertiary" size="sm" onClick={() => setEditing(e)}>Edit</Button>
                         {removeButton(() => setRemoving(e))}
@@ -194,10 +222,10 @@ function EditEntry({ entry, onClose, onDone }: { entry: Entry | null; onClose: (
   );
 }
 
-function Companies() {
+function Companies({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const queryClient = useQueryClient();
-  const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [q]);
   const [editing, setEditing] = useState<Company | "new" | null>(null);
   const [removing, setRemoving] = useState<Company | null>(null);
   const list = useQuery({ queryKey: ["admin", "directory", "companies", q, page], queryFn: () => ok(client.GET("/api/admin/directory/companies", { params: { query: { q, page } } })) });
@@ -214,8 +242,7 @@ function Companies() {
   });
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <Field label="Search" className="w-72">{(p) => <Input {...p} placeholder="By domain" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />}</Field>
+      <div className="mb-3 flex justify-end">
         <Button variant="primary" onClick={() => setEditing("new")}>Add a company</Button>
       </div>
       <Gate query={list} rows={3}>
@@ -224,25 +251,25 @@ function Companies() {
             <Empty title={q ? "Nothing matches" : "No company patterns yet"} action={q ? <Button variant="secondary" onClick={() => setQ("")}>Clear the search</Button> : undefined} />
           ) : (
             <>
-              <Table>
+              <Table className="[&_table]:table-fixed">
                 <thead>
                   <tr>
-                    <Th>Company</Th>
+                    <Th className="w-[30%]">Company</Th>
                     <Th>Country</Th>
                     <Th>Email pattern</Th>
-                    <Th className="text-right">Agreeing</Th>
-                    <Th><span className="sr-only">Actions</span></Th>
+                    <Th className="w-24 text-right">Agreeing</Th>
+                    <Th className="w-36"><span className="sr-only">Actions</span></Th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.companies.map((c) => (
                     <tr key={c.id}>
                       <Td>
-                        <span className="font-medium">{c.domain}</span>
-                        {c.name && <span className="block text-label text-muted">{c.name}</span>}
+                        <Cut text={c.domain} className="font-medium" />
+                        {c.name && <Cut text={c.name} className="text-label text-muted" />}
                       </Td>
                       <Td>{c.country_code ?? "Not known"}</Td>
-                      <Td className="font-mono text-small">{c.email_pattern ?? "Not known"}</Td>
+                      <Td className="font-mono text-small"><Cut text={c.email_pattern ?? "Not known"} /></Td>
                       <Td className="tnum text-right">{c.pattern_confidence}</Td>
                       <Td className="text-right whitespace-nowrap">
                         <Button variant="tertiary" size="sm" onClick={() => setEditing(c)}>Edit</Button>
