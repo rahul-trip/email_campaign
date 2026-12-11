@@ -4,7 +4,7 @@ import type { Schemas } from "../api/client";
 import { cx } from "../lib/cx";
 
 /** The shell's menus: only one is open at a time, so they share one state in the frame. */
-export type MenuName = "switcher" | "phone-switcher" | "account" | "bell";
+export type MenuName = "switcher" | "phone-switcher" | "account" | "bell" | "feedback";
 export type MenuProps = { open: boolean; onOpen: (open: boolean) => void };
 
 /** Close a menu on a click outside it or on Escape, and give focus back to its button. */

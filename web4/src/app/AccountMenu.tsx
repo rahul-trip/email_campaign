@@ -1,13 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Compass, LogOut, MessageSquare, ShieldCheck, UserRound } from "lucide-react";
+import { Compass, LogOut, MessageSquare, MessageSquareText, ShieldCheck, UserRound } from "lucide-react";
 import { useCallback, useRef } from "react";
 import { client } from "../api/client";
 import { recordNudge, useChatAppsNew } from "../lib/chatApps";
 import { cx } from "../lib/cx";
 import { useTheme, type Theme } from "../lib/theme";
 import { initials, panelClass, useDismiss, type MenuProps } from "./menus";
-import { go, useCurrent } from "./session";
+import { go, isViewing, useCurrent } from "./session";
+import { openFeedback } from "../feedback/Feedback";
 import { startTour } from "../tour/start";
 import { NewChip } from "../ui/NewChip";
 
@@ -110,6 +111,20 @@ export function AccountMenu({ open, onOpen }: MenuProps) {
               <Compass className="size-4 text-ink-2" aria-hidden />
               Take the tour
             </button>
+            {!isViewing(workspace) && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close();
+                  openFeedback();
+                }}
+                className={row}
+              >
+                <MessageSquareText className="size-4 text-ink-2" aria-hidden />
+                Send feedback
+              </button>
+            )}
             {admin ? (
               <ConnectChatApp onClick={close} />
             ) : (

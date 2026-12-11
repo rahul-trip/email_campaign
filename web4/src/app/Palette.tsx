@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Ban, Compass, CornerDownLeft, List, PanelLeftClose, PanelLeftOpen, Plus, Search, SunMoon, type LucideIcon } from "lucide-react";
+import { Ban, Compass, CornerDownLeft, List, MessageSquareText, PanelLeftClose, PanelLeftOpen, Plus, Search, SunMoon, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { client, ok } from "../api/client";
 import { cx } from "../lib/cx";
@@ -10,7 +10,8 @@ import { useMode } from "../mode/ModeContext";
 import { LeadIcon } from "../ui/LeadIcon";
 import { useNav } from "./nav";
 import { useSidebar } from "./sidebar";
-import { useCurrent } from "./session";
+import { isViewing, useCurrent } from "./session";
+import { openFeedback } from "../feedback/Feedback";
 import { startTour } from "../tour/start";
 import { Tooltip } from "../ui/Tooltip";
 
@@ -145,10 +146,24 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
           startTour();
         },
       },
+      ...(isViewing(workspace)
+        ? []
+        : [
+            {
+              id: "action:feedback",
+              group: "actions",
+              label: "Send feedback",
+              icon: MessageSquareText,
+              run: () => {
+                onClose();
+                openFeedback();
+              },
+            } satisfies Row,
+          ]),
     ] satisfies Row[]).filter((a) => match(a.label));
     return [...pages, ...records, ...actions];
     // `go` and `switchTheme` only close over stable values.
-  }, [q, nav, found.data, term, query, words.record, workspace.kind, sidebar.collapsed]);
+  }, [q, nav, found.data, term, query, words.record, workspace, sidebar.collapsed]);
 
   // When records come back for what was typed, the best one is chosen, so Enter opens it.
   const ids = rows.map((r) => r.id).join("|");
