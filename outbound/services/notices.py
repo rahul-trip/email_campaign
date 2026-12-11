@@ -9,10 +9,18 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from typing import Any
 
 from outbound.db.identity import IdentityUnitOfWorkFactory
 from outbound.db.types import utcnow
-from outbound.domain.enums import MembershipRole, NotificationKind, UserStatus, WorkspaceStatus
+from outbound.domain.enums import (
+    ApiTokenKind,
+    MembershipRole,
+    NotificationKind,
+    UserStatus,
+    WorkspaceStatus,
+)
+from outbound.domain.words import say
 from outbound.logging import get_logger
 from outbound.providers.errors import ProviderError
 from outbound.providers.ports import TransactionalEmail
@@ -41,6 +49,7 @@ class NoticeService:
         *,
         now: Callable[[], datetime] = utcnow,
         layout: EmailLayout | None = None,
+        mcp_enabled: bool = False,
     ) -> None:
         self._layout = layout or EmailLayout(base_url=app_base_url)
         self._admin = admin
@@ -49,6 +58,7 @@ class NoticeService:
         self._email = email
         self._base = app_base_url.rstrip("/")
         self._now = now
+        self._chat_apps = mcp_enabled and self._base.startswith("https://")
 
     def run(self) -> dict[str, int]:
         sent = {"workspace": 0, "staff": 0}
@@ -101,6 +111,8 @@ class NoticeService:
                     )
                     self._bell(ws.id, ws.slug, ws.name, text, f"{kind}:{day}")
             sent["workspace"] += self._grants(ws.id, ws.name, now)
+            if ws.status is WorkspaceStatus.ACTIVE and self._announce_chat_apps(ws, now):
+                sent["workspace"] += 1
             if (
                 ws.status is WorkspaceStatus.SUSPENDED
                 and row.members == 0
@@ -113,6 +125,32 @@ class NoticeService:
         return sent
 
     # ------------------------------------------------------------------ the kinds
+
+    def _announce_chat_apps(self, ws: Any, now: datetime) -> bool:
+        """Once per workspace, in the bell only: chat apps exist, for a workspace whose admins
+        have connected none and made no token."""
+        if not self._chat_apps:
+            return False
+        with self._identity() as ids:
+            admins = [
+                u.id
+                for m, u in ids.memberships.members(ws.id)
+                if m.role is MembershipRole.ADMIN and u.status is UserStatus.ACTIVE
+            ]
+            if not admins or any(
+                ids.api_tokens.live(uid, kind, now) for uid in admins for kind in ApiTokenKind
+            ):
+                return False
+        key = "chat_apps:announce"
+        if not self._once(ws.id, key):
+            return False
+        text = say(
+            ws.kind,
+            "New: ask about your accounts from Claude, ChatGPT or Gemini.",
+            "New: ask about your job search from Claude, ChatGPT or Gemini.",
+        )
+        self._bell(ws.id, ws.slug, ws.name, text, key, link="settings?tab=chat")
+        return True
 
     def _grants(self, workspace_id: str, name: str, now: datetime) -> int:
         with self._identity() as ids:
@@ -217,8 +255,12 @@ class NoticeService:
             ids.commit()
         return True
 
-    def _bell(self, workspace_id: str, slug: str, name: str, text: str, key: str) -> None:
-        """The same notice in the app's bell, once, for each admin of the workspace."""
+    def _bell(
+        self, workspace_id: str, slug: str, name: str, text: str, key: str, link: str | None = None
+    ) -> None:
+        """The same notice in the app's bell, once, for each admin of the workspace. ``link`` is
+        a path inside the workspace (``settings?tab=chat``) for the app to open."""
+        extra = {"link": link} if link else {}
         with self._identity() as ids:
             for member, user in ids.memberships.members(workspace_id):
                 if member.role is MembershipRole.ADMIN and user.status is UserStatus.ACTIVE:
@@ -226,7 +268,13 @@ class NoticeService:
                         user.id,
                         NotificationKind.ACCOUNT,
                         workspace_id=workspace_id,
-                        data={"slug": slug, "workspace_name": name, "text": text, "key": key},
+                        data={
+                            "slug": slug,
+                            "workspace_name": name,
+                            "text": text,
+                            "key": key,
+                            **extra,
+                        },
                         once=("key", key),
                     )
             ids.commit()

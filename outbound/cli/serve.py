@@ -213,6 +213,7 @@ def register(app: typer.Typer) -> None:
             container.identity,
             build_transactional_email(container.settings),
             container.settings.app_base_url,
+            mcp_enabled=container.settings.mcp_enabled,
             layout=EmailLayout(
                 base_url=container.settings.app_base_url,
                 support_email=container.settings.support_email,

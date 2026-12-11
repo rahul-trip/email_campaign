@@ -1454,6 +1454,8 @@ def follow_ups(tool: str, answer: dict[str, Any], asked: dict[str, Any]) -> list
             said.append(f"Tell me more about {first['name']}")
         if not asked.get("action") and (answer.get("counts") or {}).get("Approve the email"):
             said.append("Only the ones whose email I can approve")
+        elif not asked.get("action") and (answer.get("counts") or {}).get("Approve the note"):
+            said.append("Only the ones whose note I can approve")
         said += _more(answer)
     elif tool == "get_overview":
         said += ["What needs me today?", "Show the leads that need a decision",
@@ -1640,6 +1642,14 @@ ACTION_KINDS = {
     "Wait": "wait",
     "Skip (your plan)": "skip",
     "Done": "done",
+    "Approve the note": "approve",
+    "Fix the flagged note, then approve": "fix_flagged",
+}
+
+# A job seeker's workspace says "note" where a seller's says "email".
+SEEKER_ACTIONS = {
+    "Approve the email": "Approve the note",
+    "Fix the flagged email, then approve": "Fix the flagged note, then approve",
 }
 
 PLAN_LABELS = {
@@ -1731,6 +1741,7 @@ def triage_row(
     else:
         action, where = "Wait", lead.get("web_url")
         why = said.get("next_step") or said.get("state")
+    action = say(workspace_kind, action, SEEKER_ACTIONS.get(action, action))
     summary = lead.get("summary") or {}
     same_person = (
         email is not None
@@ -1774,8 +1785,15 @@ def plan_is_due(plan: dict[str, Any] | None, now: datetime) -> bool:
     return bool(plan and plan.get("until") and not _future(plan.get("until"), now))
 
 
+def seller_wording(action: str) -> str:
+    """A triage action in the seller's words (a job seeker's say "note" for "email")."""
+    return next((k for k, v in SEEKER_ACTIONS.items() if v.lower() == action.lower()), action)
+
+
 def triage_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
     counts = dict.fromkeys(ACTIONS, 0)
+    if any(r["action"] in SEEKER_ACTIONS.values() for r in rows):
+        counts = {SEEKER_ACTIONS.get(a, a): 0 for a in ACTIONS}
     for row in rows:
         counts[row["action"]] = counts.get(row["action"], 0) + 1
     return {k: v for k, v in counts.items() if v}
