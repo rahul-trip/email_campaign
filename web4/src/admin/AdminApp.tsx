@@ -11,7 +11,7 @@ import { SIGNED_OUT, actIn, client } from "../api/client";
 import { Bell } from "../app/Bell";
 import { go, useMe } from "../app/session";
 import { Button, Empty } from "../ui/core";
-import { ActivityPage } from "./Activity";
+import { ActivityPage } from "./activity/ActivityPage";
 import { AdminSettingsPage } from "./AdminSettings";
 import { AuditPage } from "./Audit";
 import { CustomerPage } from "./Customer";

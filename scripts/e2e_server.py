@@ -41,7 +41,13 @@ from outbound.db.models import ProviderCallRow
 from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.session import make_engine, make_session_factory
 from outbound.db.uow import UnitOfWorkFactory
-from outbound.domain.enums import CallOutcome, CountryRulesOverride, PlatformRole
+from outbound.domain.enums import (
+    ActivityCategory,
+    ActivityChannel,
+    CallOutcome,
+    CountryRulesOverride,
+    PlatformRole,
+)
 from outbound.pipeline import assemble
 from outbound.providers.adapters.transactional_email import LogEmail
 from outbound.providers.ports import CodeHost, JobBoard
@@ -119,6 +125,7 @@ def build() -> tuple[FastAPI, Worker]:
     _serve_outbox(app, outbox)
     _serve_mailbox(app, factory, platform)
     _serve_calls(app, factory, platform)
+    _serve_activity(app, factory, platform)
     app.state.vendors.llm_client = _stand_in_model_provider()
     with factory(workspace.id) as uow:  # a mailbox to look after in the browser (no real server)
         uow.mailboxes.create("sam@quantra-e2e.example", "quantra-e2e.example")
@@ -234,6 +241,46 @@ def _serve_calls(
                         made += 1
             uow.commit()
         return JSONResponse({"calls": made})
+
+
+def _serve_activity(
+    app: FastAPI, factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    """``POST /e2e/activity``: about 130 product events over ten days by the e2e operator in the
+    default workspace (several features, web and chat app), for the staff Activity page."""
+
+    @app.middleware("http")
+    async def activity_route(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.url.path != "/e2e/activity":
+            return await call_next(request)
+        user = app.state.identity.add_user(E2E_EMAIL, E2E_PASSWORD)
+        with platform() as directory:
+            found = directory.workspaces.by_name("default")
+            assert found is not None
+            plan = (
+                ("user_signed_in", ActivityCategory.AUTH, 3, ActivityChannel.WEB),
+                ("draft_approved", ActivityCategory.REVIEW, 4, ActivityChannel.WEB),
+                ("run_started", ActivityCategory.DISCOVERY, 2, ActivityChannel.WEB),
+                ("campaign_created", ActivityCategory.ONBOARDING, 1, ActivityChannel.WEB),
+                ("mailbox_connected", ActivityCategory.INTEGRATIONS, 1, ActivityChannel.WEB),
+                ("mcp_tool_called", ActivityCategory.MCP, 3, ActivityChannel.MCP),
+            )
+            made = 0
+            now = datetime.now(UTC)
+            for days_ago in range(10):
+                for event, category, per_day, channel in plan:
+                    for n in range(per_day):
+                        directory.activity.record(
+                            category, event, user_id=user.id, workspace_id=found.id,
+                            workspace_kind=found.kind, actor_role="admin", channel=channel,
+                            properties={"words": 40 + n} if event == "draft_approved" else None,
+                            occurred_at=now - timedelta(days=days_ago, hours=1 + n * 2 + days_ago),
+                        )  # fmt: skip
+                        made += 1
+            directory.commit()
+        return JSONResponse({"events": made})
 
 
 def main() -> None:
