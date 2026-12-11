@@ -59,8 +59,11 @@ export function PasswordChecklist({ password, showProblems }: { password: string
   );
 }
 
-/** Where a person asks for an invitation while accounts are by invitation only (the link web3's sign-in shows). */
-export const ASK_FOR_INVITATION = "https://thehumanfriend.com/#contact";
+/** Where a person asks for an invitation while accounts are by invitation only (RequestInvite.tsx). */
+export const ASK_FOR_INVITATION = "/request-invite";
+
+/** Where someone who already has an account writes to us. */
+export const CONTACT_US = "https://thehumanfriend.com/#contact";
 
 /** Set the tab's title while a page is shown. */
 export function usePageTitle(title: string) {

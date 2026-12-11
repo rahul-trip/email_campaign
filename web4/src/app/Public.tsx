@@ -4,12 +4,13 @@ import { ForgotPassword, PageNotFound, Invitation, RemoveMyData, ResetPassword, 
 import { ChatAppsHelp } from "../pages/public/ChatApps";
 import { ConnectApp, OAuthReturn } from "../pages/public/Connect";
 import { Landing } from "../pages/public/Landing";
+import { RequestInvite } from "../pages/public/RequestInvite";
 import { captureAttribution } from "./attribution";
 import { GetStartedApp, Home } from "./Home";
 
 /**
  * Every page outside a workspace except sign-in and /admin (main.tsx routes those first): the two
- * landing pages, password reset, the emailed sign-in link, remove my data, an invitation, the mailbox and chat-app returns.
+ * landing pages, asking for an invitation, password reset, the emailed sign-in link, remove my data, an invitation, the mailbox and chat-app returns.
  * They are few, so they are picked by path here, and each one leaves with a full page load.
  */
 export function PublicApp() {
@@ -29,6 +30,7 @@ export function PublicApp() {
   if (path === "/oauth/callback") return <OAuthReturn params={params} />;
   if (path === "/connect") return <ConnectApp request={params.get("request") ?? ""} />;
   if (path === "/help/chat-apps") return <ChatAppsHelp />;
+  if (path === "/request-invite") return <RequestInvite />;
   if (path === "/workspaces") return <GetStartedApp page="choose" />;
   if (path === "/workspaces/new") return <GetStartedApp page="new" />;
   if (path === "/workspaces/join") return <GetStartedApp page="join" />;

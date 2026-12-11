@@ -17,6 +17,7 @@ export type LandingContent = {
   mode: Mode;
   headline: string;
   lead: string;
+  /** The one primary action: ask for a place in the alpha (/request-invite). */
   cta: string;
   sample: string;
   /** The quiet link under the hero button that jumps to the preview. */
@@ -147,7 +148,7 @@ export const LANDING: Record<Mode, LandingContent> = {
     mode: "job",
     headline: "Write to the founders who would actually hire you.",
     lead: "Outbound reads your résumé and public work, finds companies that fit, and drafts a short note that cites your real projects. You approve every word.",
-    cta: "Sign in with your invitation",
+    cta: "Request an invite",
     sample: "A sample. The people and companies are invented.",
     sampleLink: "See a sample note",
     preview: <JobPreview />,
@@ -172,7 +173,7 @@ export const LANDING: Record<Mode, LandingContent> = {
     mode: "customer",
     headline: "Find accounts that fit, and reach the person who decides.",
     lead: "Outbound researches each company against your ideal-customer brief, verifies a decision-maker's email, and drafts a short email for your approval.",
-    cta: "Sign in with your invitation",
+    cta: "Request an invite",
     sample: "A sample. The people and companies are invented.",
     sampleLink: "See a sample account",
     preview: <CustomerPreview />,
