@@ -163,7 +163,7 @@ The `provider_calls` table is the cost ledger behind the reports, the lead's ven
 
 ## Known limitations
 
-- Model calls are recorded at $0 without `LLM_PRICES` ([R-03](../tech-debt-and-risks.md#r-03--p1--cost-model-calls-are-recorded-at-0-b5)).
+- A model call is recorded at its catalog price in dollars (ADR 0065): `MeteredLlm(prices=...)` gets `Providers.llm_prices` (worker) or the prices `pipeline.api_vendors` returns (web requests, `pipeline.meter_writer`), both from `VendorService.effective_settings`; `LLM_PRICES` covers models not in the catalog. A model with no price still records $0 ([R-03](../tech-debt-and-risks.md#r-03--p1--cost-model-calls-are-recorded-at-0-b5)). `db/repositories/audit.py::spent_on_company` (the per-prospect budget) skips model calls.
 - Resolver submits pass the cap check at $0 ([R-04](../tech-debt-and-risks.md#r-04--p1--cost-the-budget-cap-prices-a-catch-all-submit-at-0)).
 - The ceiling is read once per process ([R-10](../tech-debt-and-risks.md#r-10--p1--budget-a-running-worker-does-not-see-budget-changes-b4)).
 - The pre-call check uses 0 as the expected cost of a model call, so a model call can take a lead slightly over its ceiling.

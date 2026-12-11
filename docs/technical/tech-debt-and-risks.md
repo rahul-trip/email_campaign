@@ -48,11 +48,12 @@ The scale is the one Phase 3b uses, so the two lists can be compared:
   - `migrate` treats "database ahead of code" as success and logs it.
 - **Links:** [release-and-rollback.md](operations/release-and-rollback.md), [migrations.md](data/migrations.md), ADR [0018](adr/0018-additive-only-migrations.md).
 
-### R-03 · P1 · Cost: model calls are recorded at $0 (B5) — AI credits fixed 2026-11-18; dollars still open
+### R-03 · P1 · Cost: model calls are recorded at $0 (B5) — fixed 2026-12-11 (ADR 0065)
 
 - **2026-11-18:** what a model call uses in **AI credits** no longer depends on this: staff set each model's charge in the console (`platform_settings.llm_charges`) and `Meter.record` stamps `provider_calls.credits_milli` from the tokens ([ADR 0034](adr/0034-one-ai-credit-balance-metered-per-call.md)). A model with no charge still uses no credits (R-50). The dollar figure (`cost_micro_usd`, seen by staff only) still needs `LLM_PRICES`.
 
-- **What:** `outbound/providers/pricing.py::DEFAULT_LLM_PRICES` is empty, so unless `LLM_PRICES` is set, every LLM call writes a `provider_calls` row with `cost_micro_usd = 0`.
+- **2026-12-11, fixed:** each catalog model carries its dollar price (`LlmModel.input_micro_usd`/`output_micro_usd`), merged over `LLM_PRICES` and carried to every `MeteredLlm`; model calls record real `cost_micro_usd` and tokens, and the per-prospect budget skips them ([ADR 0065](adr/0065-cost-in-dollars-price-in-credits.md)). A model with no price still records $0.
+- **What (before the fix):** `outbound/providers/pricing.py::DEFAULT_LLM_PRICES` is empty, so unless `LLM_PRICES` is set, every LLM call writes a `provider_calls` row with `cost_micro_usd = 0`.
 - **Effect:**
   - The per-prospect ceiling and the monthly caps ignore model spend.
   - The cost reports and the "cost per prospect ≤ $0.50" objective under-count.

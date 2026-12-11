@@ -422,7 +422,9 @@ class ProviderCallRepository(ScopedRepository):
     def spent_on_company(self, company_id: str, credit_value_micro_usd: int) -> int:
         """The budget per prospect's measure (milli-credits): what the calls on one lead cost the
         platform, at the credit rate, plus the credits calls before ADR 0045 carried. Since then
-        a call uses no credits, so the ceiling guards cost rather than the customer's balance."""
+        a call uses no credits, so the ceiling guards cost rather than the customer's balance.
+        Model calls (which carry a ``model``) are left out: what a model costs us is recorded for
+        the staff's costs, and must not stop a lead mid-way (ADR 0065)."""
         uncredited = ProviderCallRow.credits_milli == 0
         stmt = select(
             func.coalesce(func.sum(ProviderCallRow.credits_milli), 0),
@@ -430,6 +432,7 @@ class ProviderCallRepository(ScopedRepository):
         ).where(
             ProviderCallRow.workspace_id == self._workspace_id,
             ProviderCallRow.company_id == company_id,
+            ProviderCallRow.model.is_(None),
         )
         credits, cost = self._session.execute(stmt).one()
         return int(credits or 0) + credits_for(int(cost or 0), credit_value_micro_usd)

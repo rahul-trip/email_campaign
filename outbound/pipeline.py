@@ -8,7 +8,7 @@ meter here, so a stage cannot be handed an unmetered one by mistake.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 from functools import partial
@@ -145,6 +145,9 @@ class Providers:
     role_search: bool = False
     # Asked by role search alone, when ``search`` fails or finds too few; None without a key.
     backup_search: SearchProvider | None = None
+    # What each model costs us (micro-USD per million tokens, (input, output)), from the settings
+    # the clients above were built with: the catalog's prices over the environment's (ADR 0065).
+    llm_prices: dict[str, tuple[int, int]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -212,6 +215,7 @@ def real_providers(settings: Settings) -> Providers:
             job_board=build_job_board(),
             role_search=True,
             backup_search=build_backup_search(settings),
+            llm_prices=dict(settings.llm_prices),
         )
     except ProviderError as error:
         raise NotConfigured(str(error)) from None
@@ -258,7 +262,7 @@ def assemble(
     _workspace(container, workspace_id)  # fail early, with a clear message, if it is missing
     budget = BudgetPolicy.live_from(settings.monthly_caps_micro_usd)
     meter = build_meter(container, workspace_id)
-    llm_prices = {**DEFAULT_LLM_PRICES, **settings.llm_prices}
+    llm_prices = {**DEFAULT_LLM_PRICES, **settings.llm_prices, **providers.llm_prices}
     plain_search = MeteredSearch(providers.search, meter, shared=True)  # shares public_data() only
     spare_search = (
         MeteredSearch(providers.backup_search, meter) if providers.backup_search else None
@@ -622,22 +626,36 @@ def slot_or_none(settings: Settings, slot: str) -> LlmClient | None:
 
 def api_vendors(
     settings: Settings,
-) -> tuple[SearchProvider | None, LlmClient | None, LlmClient | None, LlmClient | None]:
+) -> tuple[
+    SearchProvider | None,
+    LlmClient | None,
+    LlmClient | None,
+    LlmClient | None,
+    dict[str, tuple[int, int]],
+]:
     """The raw clients a web request may use: Tavily, the writer model, the setup-draft model
-    and the brief model, each possibly None."""
+    and the brief model, each possibly None; and what each model costs us
+    (``Providers.llm_prices``), so a request's model calls are recorded at the live prices."""
     return (
         search_or_none(settings),
         writer_or_none(settings),
         drafter_or_none(settings),
         slot_or_none(settings, "brief"),
+        dict(settings.llm_prices),
     )
 
 
 def meter_writer(
-    container: Container, workspace_id: str, writer: LlmClient, *, meter: Meter | None = None
+    container: Container,
+    workspace_id: str,
+    writer: LlmClient,
+    *,
+    meter: Meter | None = None,
+    prices: Mapping[str, tuple[int, int]] | None = None,
 ) -> LlmClient:
-    """The writer behind this workspace's meter (revisions asked for on Review)."""
-    prices = {**DEFAULT_LLM_PRICES, **container.settings.llm_prices}
+    """The writer behind this workspace's meter (revisions asked for on Review). ``prices`` are
+    the live ones (``api_vendors``); without them, the environment's."""
+    prices = {**DEFAULT_LLM_PRICES, **container.settings.llm_prices, **(prices or {})}
     return MeteredLlm(writer, meter or build_meter(container, workspace_id), prices=prices)
 
 

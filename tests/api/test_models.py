@@ -25,8 +25,8 @@ DEEPSEEK = {
     "temperature": 0.5,
     "max_tokens": 6000,
     "reasoning_effort": "",
-    "input_credits": 30,
-    "output_credits": 110,
+    "input_usd": 0.03,
+    "output_usd": 0.11,
     "api_key": KEY,
 }
 
@@ -85,7 +85,7 @@ def test_a_model_is_added_with_its_own_key_never_shown_and_audited(
         "openai_compatible",
         "••••9876",
     )
-    assert (model["input_credits"], model["output_credits"]) == (30, 110)
+    assert (model["input_usd"], model["output_usd"]) == (0.03, 0.11)
     # Changing it without a key keeps the key.
     changed = staff.put(
         "/api/admin/models/deepseek-v3", json={**DEEPSEEK, "temperature": 0.2, "api_key": None}
@@ -139,7 +139,7 @@ def test_a_model_must_say_everything_its_provider_needs(staff: Api) -> None:
     assert staff.put("/api/admin/models/local", json=local).status_code == 200  # needs no key
 
 
-def test_the_default_model_drives_every_model_call_and_its_charge_counts(
+def test_the_default_model_drives_every_model_call_and_its_price_counts(
     staff: Api, app_and_services: tuple[FastAPI, Services]
 ) -> None:
     _, services = app_and_services
@@ -173,7 +173,8 @@ def test_the_default_model_drives_every_model_call_and_its_charge_counts(
     assert live.llm_api_key.get_secret_value() == KEY
     with services.container.platform() as p:
         settings, _ = p.settings.get()
-    assert settings.charge("deepseek-ai/DeepSeek-V3") == (30.0, 110.0)
+    assert live.llm_prices["deepseek-ai/DeepSeek-V3"] == (30_000, 110_000)  # $0.03 and $0.11
+    assert settings.charge("deepseek-ai/DeepSeek-V3") is None  # no credit charge any more
     assert len(audited(services, "models_chosen")) == 1
 
 

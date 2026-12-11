@@ -834,7 +834,7 @@ CREATE TABLE platform_settings (
 -- (AI credits a month per vendor; read from the old micro-USD `vendor_caps` if absent) and `llm_charges`
 -- ({model: [credits per million input tokens, per million output tokens]}). 0029 adds Starter and Pro
 -- to a saved catalog that lacks them. Also `models` (the AI models staff added: code, label, provider,
--- model, base_url, temperature, max_tokens, reasoning_effort, input_credits, output_credits; each
+-- model, base_url, temperature, max_tokens, reasoning_effort, input_micro_usd, output_micro_usd (micro-USD per million tokens; read from the older input_credits/output_credits at the credit rate, ADR 0065); each
 -- model's key is a platform_credentials row with vendor 'model:<code>'), `default_model` and
 -- `writer_model`, `extract_model` and `draft_model` (codes; "" means the default model, or the LLM_* settings when there is none).
 

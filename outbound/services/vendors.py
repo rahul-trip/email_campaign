@@ -171,6 +171,9 @@ class VendorService:
                 if len(keys[vendor.code]) > 1:
                     pools[vendor.code] = [SecretStr(k) for k in keys[vendor.code]]
         update |= _model_update(platform_settings, keys, pools)
+        # What each catalog model costs us, over the environment's LLM_PRICES (ADR 0065); it
+        # reaches every MeteredLlm through the providers built from these settings.
+        update["llm_prices"] = {**self._base.llm_prices, **platform_settings.llm_prices()}
         update["vendor_key_pools"] = pools
         update["vendor_key_slots"] = {c: n for c, n in slot_numbers.items() if c in keys}
         update["finder_chain"] = [
@@ -620,8 +623,8 @@ class VendorService:
         return dict(current.llm_charges)
 
     def set_llm_charges(self, charges: dict[str, tuple[float, float]], *, by: str | None) -> None:
-        """Replace the charges for model calls. A model with no charge uses its dollar price
-        (``LLM_PRICES``), and none is configured by default, so its calls would use no credits."""
+        """Legacy (ADR 0045): replace the charges in AI credits. Nothing bills from them; what
+        a model costs us is its catalog price in dollars (ADR 0065)."""
         clean: dict[str, tuple[float, float]] = {}
         for model, (per_in, per_out) in charges.items():
             name = model.strip()
@@ -1030,5 +1033,5 @@ def _check_model(model: LlmModel) -> None:
         raise InvalidInput("temperature is between 0 and 2")
     if not 16 <= model.max_tokens <= 200_000:
         raise InvalidInput("max tokens is between 16 and 200,000")
-    if model.input_credits < 0 or model.output_credits < 0:
-        raise InvalidInput("a charge cannot be negative")
+    if model.input_micro_usd < 0 or model.output_micro_usd < 0:
+        raise InvalidInput("a price cannot be negative")

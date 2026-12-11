@@ -7956,11 +7956,11 @@
             "title": "Base Url",
             "type": "string"
           },
-          "input_credits": {
+          "input_usd": {
             "default": 0,
-            "maximum": 1000000.0,
+            "maximum": 10000.0,
             "minimum": 0.0,
-            "title": "Input Credits",
+            "title": "Input Usd",
             "type": "number"
           },
           "key_from": {
@@ -7994,11 +7994,11 @@
             "title": "Model",
             "type": "string"
           },
-          "output_credits": {
+          "output_usd": {
             "default": 0,
-            "maximum": 1000000.0,
+            "maximum": 10000.0,
             "minimum": 0.0,
-            "title": "Output Credits",
+            "title": "Output Usd",
             "type": "number"
           },
           "provider": {
@@ -8057,8 +8057,8 @@
             "title": "Code",
             "type": "string"
           },
-          "input_credits": {
-            "title": "Input Credits",
+          "input_usd": {
+            "title": "Input Usd",
             "type": "number"
           },
           "key": {
@@ -8077,8 +8077,8 @@
             "title": "Model",
             "type": "string"
           },
-          "output_credits": {
-            "title": "Output Credits",
+          "output_usd": {
+            "title": "Output Usd",
             "type": "number"
           },
           "provider": {
@@ -8110,8 +8110,8 @@
           "temperature",
           "max_tokens",
           "reasoning_effort",
-          "input_credits",
-          "output_credits",
+          "input_usd",
+          "output_usd",
           "key"
         ],
         "title": "LlmModelOut",

@@ -20,8 +20,9 @@ REASONING_EFFORTS = ("", "low", "medium", "high")
 
 @dataclass(frozen=True)
 class LlmModel:
-    """A model staff added in the console: everything needed to call it, and what its calls use
-    in AI credits. Its API key is stored apart, encrypted, as the vendor key ``model:<code>``."""
+    """A model staff added in the console: everything needed to call it, and what its calls cost
+    us in dollars (ADR 0065). Its API key is stored apart, encrypted, as the vendor key
+    ``model:<code>``."""
 
     code: str  # short and fixed, e.g. "deepseek-v3"
     label: str
@@ -31,8 +32,8 @@ class LlmModel:
     temperature: float | None = 0.7  # None: the model takes none, so none is sent
     max_tokens: int = 4_000
     reasoning_effort: str = ""  # one of REASONING_EFFORTS; "" sends none
-    input_credits: float = 0.0  # AI credits per million input tokens
-    output_credits: float = 0.0  # AI credits per million output tokens
+    input_micro_usd: int = 0  # what a million input tokens cost us, in micro-USD
+    output_micro_usd: int = 0  # what a million output tokens cost us, in micro-USD
 
     @property
     def key_name(self) -> str:
@@ -59,8 +60,8 @@ class PlatformSettings:
     paused_for_credit: frozenset[str] = frozenset()
     llm: dict[str, Any] = field(default_factory=dict)  # overrides of the LLM_* settings
     vendor_caps: dict[str, int] = field(default_factory=dict)  # AI credits a month, per vendor
-    # What each model's calls use: model -> (AI credits per million input tokens, per million
-    # output tokens). Set in the console's Language model card; applies from then on.
+    # Legacy (ADR 0045): a charge per model in AI credits. Nothing bills from it and nothing new
+    # reads it; what a model costs is ``LlmModel.input_micro_usd``/``output_micro_usd``.
     llm_charges: dict[str, tuple[float, float]] = field(default_factory=dict)
     # Models staff added; the default is used for every model call, the writer (if set) for
     # writing emails. Empty: the LLM_* settings (and ``llm``) apply, as before.
@@ -79,11 +80,18 @@ class PlatformSettings:
     vendors_released_at: str = ""
 
     def charge(self, model_name: str) -> tuple[float, float] | None:
-        """What a call to this provider model name uses: a catalog model's charge first."""
-        for found in self.models.values():
-            if found.model == model_name and (found.input_credits or found.output_credits):
-                return (found.input_credits, found.output_credits)
+        """Legacy: a model's charge in AI credits. Only ``llm_charges`` is read; it is no longer
+        set from the model catalog (ADR 0065)."""
         return self.llm_charges.get(model_name)
+
+    def llm_prices(self) -> dict[str, tuple[int, int]]:
+        """What each catalog model costs us: provider model name -> (micro-USD per million input
+        tokens, per million output tokens). Models without a price are left out."""
+        return {
+            m.model: (m.input_micro_usd, m.output_micro_usd)
+            for m in self.models.values()
+            if m.input_micro_usd or m.output_micro_usd
+        }
 
     def plan(self, code: str) -> Plan:
         """The plan with this code; the default plan if it was removed from the catalog."""
@@ -193,7 +201,14 @@ def from_json(data: dict[str, Any]) -> PlatformSettings:
             for model, rate in (data.get("llm_charges") or {}).items()
             if isinstance(rate, list | tuple) and len(rate) == 2
         },
-        models={m.code: m for m in (_model(d) for d in data.get("models") or []) if m},
+        models={
+            m.code: m
+            for m in (
+                _model(d, int(value) if value else defaults.credit_value_micro_usd)
+                for d in data.get("models") or []
+            )
+            if m
+        },
         default_model=str(data.get("default_model") or ""),
         writer_model=str(data.get("writer_model") or ""),
         extract_model=str(data.get("extract_model") or ""),
@@ -205,12 +220,23 @@ def from_json(data: dict[str, Any]) -> PlatformSettings:
     )
 
 
-def _model(data: Any) -> LlmModel | None:
-    """A saved model, or None if it cannot be read (an older or newer shape)."""
+def _model(
+    data: Any, credit_value_micro_usd: int = DEFAULT_CREDIT_VALUE_MICRO_USD
+) -> LlmModel | None:
+    """A saved model, or None if it cannot be read (an older or newer shape). A model saved
+    before ADR 0065 priced its calls in credits per million tokens: that is read as dollars at
+    the credit rate the settings carried (``input_credits x credit_value_micro_usd``)."""
     if not isinstance(data, dict) or not data.get("code") or not data.get("model"):
         return None
     known = set(LlmModel.__dataclass_fields__)
+    fields = {k: v for k, v in data.items() if k in known}
+    for new, old in (("input_micro_usd", "input_credits"), ("output_micro_usd", "output_credits")):
+        if new not in fields and data.get(old):
+            try:
+                fields[new] = round(float(data[old]) * credit_value_micro_usd)
+            except (TypeError, ValueError):
+                return None
     try:
-        return LlmModel(**{k: v for k, v in data.items() if k in known})
+        return LlmModel(**fields)
     except TypeError:
         return None

@@ -73,7 +73,7 @@ test("the notice board on the admin home says when nothing needs attention", { t
 
 test("AI models: a suggested model and a mismatch warning appear for the faster slots", { tag: ["@admin"] }, async ({ page }) => {
   await signInStaff(page);
-  const entry = (code: string, o: Record<string, unknown>) => ({ code, label: code.toUpperCase(), provider: "openai_compatible", model: `m/${code}`, base_url: "https://x.example/v1", temperature: 0.5, max_tokens: 6000, reasoning_effort: "", input_credits: 30, output_credits: 110, key: "", ...o });
+  const entry = (code: string, o: Record<string, unknown>) => ({ code, label: code.toUpperCase(), provider: "openai_compatible", model: `m/${code}`, base_url: "https://x.example/v1", temperature: 0.5, max_tokens: 6000, reasoning_effort: "", input_usd: 30, output_usd: 110, key: "", ...o });
   await page.route("**/api/admin/vendors", async (route) => {
     const real = await (await route.fetch()).json();
     await route.fulfill({
@@ -86,7 +86,7 @@ test("AI models: a suggested model and a mismatch warning appear for the faster 
         screening_model: "slow",
         planning_model: "",
         brief_model: "",
-        models: [entry("big", {}), entry("quick", { input_credits: 1, output_credits: 2, reasoning_effort: "low", max_tokens: 3000 }), entry("slow", { input_credits: 2, output_credits: 3, reasoning_effort: "high", max_tokens: 800 })],
+        models: [entry("big", {}), entry("quick", { input_usd: 1, output_usd: 2, reasoning_effort: "low", max_tokens: 3000 }), entry("slow", { input_usd: 2, output_usd: 3, reasoning_effort: "high", max_tokens: 800 })],
       },
     });
   });
@@ -109,7 +109,7 @@ test("AI models: a suggested model and a mismatch warning appear for the faster 
 
 test("AI models: Copy opens a filled form and saves a new model that reuses the original's key", { tag: ["@admin"] }, async ({ page }) => {
   await signInStaff(page);
-  const big = { code: "big", label: "BIG", provider: "openai_compatible", model: "m/big", base_url: "https://x.example/v1", temperature: 0.5, max_tokens: 6000, reasoning_effort: "", input_credits: 30, output_credits: 110, key: "••••9876" };
+  const big = { code: "big", label: "BIG", provider: "openai_compatible", model: "m/big", base_url: "https://x.example/v1", temperature: 0.5, max_tokens: 6000, reasoning_effort: "", input_usd: 30, output_usd: 110, key: "••••9876" };
   await page.route("**/api/admin/vendors", async (route) => route.fulfill({ json: { ...(await (await route.fetch()).json()), models: [big] } }));
   let sent: Record<string, unknown> | null = null;
   await page.route("**/api/admin/models/big-copy", async (route) => {

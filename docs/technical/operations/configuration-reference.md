@@ -120,7 +120,7 @@ There is no single operator mailbox any more — each workspace connects its own
 | Variable | Type | Default | Where | Purpose |
 |---|---|---|---|---|
 | `PROVIDER_PRICES` | JSON object, `"vendor:operation"` → micro-USD | `{}` | D | Overrides the built-in prices ([integrations](../integrations/README.md#prices)) |
-| `LLM_PRICES` | JSON object, model → `[input, output]` micro-USD per million tokens | `{}` | D | The platform's own dollar cost of model calls, for its books. What a model call uses in **AI credits** is set in the console (Vendors → Language model, `platform_settings.llm_charges`); a model with neither a charge nor a price uses no credits |
+| `LLM_PRICES` | JSON object, model → `[input, output]` micro-USD per million tokens | `{}` | D | The platform's own dollar cost of model calls, for its books. The console's AI models (Price per million tokens, USD) override it for the same model name ([ADR 0065](../adr/0065-cost-in-dollars-price-in-credits.md)); set it only for models not in the catalog. Customers' price is per lead and unaffected |
 | `MONTHLY_CAPS_MICRO_USD` | JSON object, provider → micro-USD | `{}` | D | The platform's dollar safety cap per provider and workspace. The console's caps are in AI credits across every customer (`platform_settings.vendor_caps_credits`) |
 
 Example: `LLM_PRICES={"claude-sonnet-5-5": [3000000, 15000000]}` records $3 per million input tokens and $15 per million output tokens. Use your provider's current prices.

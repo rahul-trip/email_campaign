@@ -7373,10 +7373,10 @@ export interface components {
              */
             base_url?: string;
             /**
-             * Input Credits
+             * Input Usd
              * @default 0
              */
-            input_credits?: number;
+            input_usd?: number;
             /** Key From */
             key_from?: string | null;
             /** Label */
@@ -7389,10 +7389,10 @@ export interface components {
             /** Model */
             model: string;
             /**
-             * Output Credits
+             * Output Usd
              * @default 0
              */
-            output_credits?: number;
+            output_usd?: number;
             /**
              * Provider
              * @enum {string}
@@ -7416,8 +7416,8 @@ export interface components {
             base_url: string;
             /** Code */
             code: string;
-            /** Input Credits */
-            input_credits: number;
+            /** Input Usd */
+            input_usd: number;
             /** Key */
             key: string;
             /** Label */
@@ -7426,8 +7426,8 @@ export interface components {
             max_tokens: number;
             /** Model */
             model: string;
-            /** Output Credits */
-            output_credits: number;
+            /** Output Usd */
+            output_usd: number;
             /** Provider */
             provider: string;
             /** Reasoning Effort */

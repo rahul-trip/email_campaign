@@ -9,14 +9,14 @@ export interface AdvModel {
   label: string;
   max_tokens: number;
   reasoning_effort: string;
-  input_credits: number;
-  output_credits: number;
+  input_usd: number;
+  output_usd: number;
 }
 export type Choices = Record<SlotKey, string>;
 
 const EFFORT: Record<string, number> = { "": 0, low: 1, medium: 2, high: 3 };
 const effort = (m: AdvModel) => EFFORT[m.reasoning_effort] ?? 2;
-const price = (m: AdvModel) => (m.input_credits || m.output_credits ? m.input_credits + m.output_credits : Infinity);
+const price = (m: AdvModel) => (m.input_usd || m.output_usd ? m.input_usd + m.output_usd : Infinity);
 
 /** The best of the added models for a small-model slot, or null (none fits, or a strong slot). */
 export function suggest(slot: SlotKey, models: AdvModel[], defaultCode: string): { code: string; reason: string } | null {
