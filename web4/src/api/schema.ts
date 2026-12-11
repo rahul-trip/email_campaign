@@ -2156,6 +2156,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies/{company_id}/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Connections
+         * @description One lead's people, each with the email and the LinkedIn message written for them, and
+         *     the lead's closest open roles (a job seeker's) or newest buying signals (a seller's), so a
+         *     screen can link from one to the other. Read only.
+         */
+        get: operations["connections_api_companies__company_id__connections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies/{company_id}/delete": {
         parameters: {
             query?: never;
@@ -6093,6 +6115,96 @@ export interface components {
             domain: string;
         };
         /**
+         * ConnectionEmailOut
+         * @description The email that stands for one person: the one waiting for approval, else the furthest
+         *     along. ``state`` is the message's state.
+         */
+        ConnectionEmailOut: {
+            /** Message Id */
+            message_id: string;
+            /** Sent At */
+            sent_at?: string | null;
+            /** State */
+            state: string;
+            /** Step */
+            step: number;
+        };
+        /**
+         * ConnectionLinkedInOut
+         * @description The LinkedIn message written for one person.
+         */
+        ConnectionLinkedInOut: {
+            /** Draft Id */
+            draft_id: string;
+            /** Sent At */
+            sent_at?: string | null;
+            /** State */
+            state: string;
+        };
+        /** ConnectionRoleOut */
+        ConnectionRoleOut: {
+            /**
+             * Closeness
+             * @enum {string}
+             */
+            closeness: "close" | "related";
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** ConnectionSignalOut */
+        ConnectionSignalOut: {
+            /**
+             * Date
+             * @default
+             */
+            date?: string;
+            /** Headline */
+            headline: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "news" | "trigger" | "hiring" | "tech" | "hook";
+        };
+        /**
+         * ConnectionsOut
+         * @description One lead and how its parts connect: each person with their email and LinkedIn message,
+         *     and the lead's matching open roles (a job seeker's) or buying signals (a seller's), the
+         *     first few of each with the total.
+         */
+        ConnectionsOut: {
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Domain */
+            domain: string;
+            /** People */
+            people: components["schemas"]["PersonConnectionOut"][];
+            /**
+             * Roles
+             * @default []
+             */
+            roles?: components["schemas"]["ConnectionRoleOut"][];
+            /**
+             * Roles Total
+             * @default 0
+             */
+            roles_total?: number;
+            /**
+             * Signals
+             * @default []
+             */
+            signals?: components["schemas"]["ConnectionSignalOut"][];
+            /**
+             * Signals Total
+             * @default 0
+             */
+            signals_total?: number;
+        };
+        /**
          * ConsentBasis
          * @enum {string}
          */
@@ -8514,6 +8626,19 @@ export interface components {
             unsure: number;
             /** Works Here */
             works_here: number;
+        };
+        /** PersonConnectionOut */
+        PersonConnectionOut: {
+            /** Contact Id */
+            contact_id: string;
+            email?: components["schemas"]["ConnectionEmailOut"] | null;
+            linkedin?: components["schemas"]["ConnectionLinkedInOut"] | null;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** PersonIn */
         PersonIn: {
@@ -14827,6 +14952,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PeopleCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connections_api_companies__company_id__connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionsOut"];
                 };
             };
             /** @description Validation Error */

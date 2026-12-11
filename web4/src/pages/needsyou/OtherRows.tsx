@@ -57,7 +57,7 @@ export function FailedCard({ company: c, readOnly, stopped }: { company: Row; re
               </Link>
             )}
             {c.failure_kind === "no_email" && c.has_linkedin && (
-              <Link to="/linkedin" className={buttonClass("secondary", "sm")}>
+              <Link to="/linkedin" search={{ company: c.id } as never} className={buttonClass("secondary", "sm")}>
                 Use LinkedIn path
               </Link>
             )}

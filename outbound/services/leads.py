@@ -21,6 +21,7 @@ from outbound.domain.entities import (
     FilterCounts,
     LeadOutcomeRecord,
     LeadPlan,
+    LinkedInMessage,
     Message,
     Note,
     ProviderCall,
@@ -38,6 +39,7 @@ from outbound.domain.enums import (
     EntityType,
     HoldReason,
     LeadOutcome,
+    LinkedInState,
     MessageState,
     PlanChoice,
     PolicyStage,
@@ -190,6 +192,58 @@ def _yc_jobs_url(uow: UnitOfWork, company_id: str) -> str | None:
         return None
     found = uow.candidates.yc_jobs(company_id).get(company_id)
     return found[2] if found else None
+
+
+# Which of a person's emails or LinkedIn messages stands for them: one waiting for the person
+# first, then the furthest along; lower is chosen.
+_EMAIL_ORDER = {
+    MessageState.GENERATED: 0, MessageState.APPROVED: 1, MessageState.DRAFTED: 2,
+    MessageState.SENT: 3, MessageState.BOUNCED: 4, MessageState.REJECTED: 5,
+    MessageState.CANCELLED: 6,
+}  # fmt: skip
+_LINKEDIN_ORDER = {LinkedInState.DRAFTED: 0, LinkedInState.SENT: 1, LinkedInState.SKIPPED: 2}
+
+
+@dataclass(frozen=True)
+class PersonConnection:
+    """One person at a lead with the email and the LinkedIn message written for them, so a
+    screen can link one to the other."""
+
+    contact: Contact
+    email: Message | None
+    linkedin: LinkedInMessage | None
+
+
+@dataclass(frozen=True)
+class LeadConnections:
+    company: Company
+    kind: WorkspaceKind | None
+    people: list[PersonConnection]
+
+
+def connect_people(
+    contacts: Sequence[Contact], messages: Sequence[Message], linkedin: Sequence[LinkedInMessage]
+) -> list[PersonConnection]:
+    """Each person (a forgotten one left out) with the email and LinkedIn message that stand
+    for them: one waiting for the person first, else the furthest along, else the latest."""
+    emails: dict[str, Message] = {}
+    for m in messages:
+        held = emails.get(m.contact_id)
+        if held is None or (_EMAIL_ORDER.get(m.state, 9), -m.step) < (
+            _EMAIL_ORDER.get(held.state, 9),
+            -held.step,
+        ):
+            emails[m.contact_id] = m
+    notes: dict[str, LinkedInMessage] = {}
+    for n in linkedin:
+        held_note = notes.get(n.contact_id)
+        if held_note is None or _LINKEDIN_ORDER[n.state] < _LINKEDIN_ORDER[held_note.state]:
+            notes[n.contact_id] = n
+    return [
+        PersonConnection(c, emails.get(c.id), notes.get(c.id))
+        for c in contacts
+        if c.status is not ContactStatus.FORGOTTEN
+    ]
 
 
 @dataclass(frozen=True)
@@ -373,6 +427,17 @@ class LeadService:
                 outcome=uow.lead_outcomes.get(company_id),
                 yc_jobs_url=_yc_jobs_url(uow, company_id),
             )
+
+    def connections(self, company_id: str) -> LeadConnections:
+        """Who is at this lead and what was written to each, in a few small reads."""
+        with self._uow(self._workspace_id) as uow:
+            company = uow.companies.get(company_id)  # NotFound for another workspace's lead
+            people = connect_people(
+                uow.contacts.for_company(company_id),
+                uow.messages.for_company(company_id),
+                uow.linkedin.for_company(company_id),
+            )
+            return LeadConnections(company=company, kind=kind_in(uow), people=people)
 
     # ----------------------------------------------------------------- a person's plan
 

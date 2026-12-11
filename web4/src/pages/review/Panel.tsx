@@ -24,6 +24,7 @@ import { RULE_OUT_EFFECT, RULE_OUT_MAX, ruleOutProblem, useRuleOut, useRuleOutWo
 import { diffCount, namedIn, readDraft, namesFor, removeSentence, scoreParts, splitFooter, splitTerms, wordDiff, writeDraft, type Term } from "./local";
 import { EmailBadge, emailOf } from "./Queue";
 import { ChecksFold, Fold, Kbd, ResearchFold, RoleLine } from "./Parts";
+import { PersonLinks } from "../../ui/Connections";
 import { addressTrouble, linkedIn, PagePreview, pageHint, ProofPane, usePageGate } from "./ProofPane";
 
 type Lint = { word_count?: number; reading_grade?: number; issues?: { rule: string; message: string }[] };
@@ -59,7 +60,7 @@ function inReview(target: HTMLElement): boolean {
 function useFinish() {
   const queryClient = useQueryClient();
   return () => {
-    for (const key of ["review", "status", "companies", "lead", "daily"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    for (const key of ["review", "status", "companies", "lead", "daily", "connections"]) void queryClient.invalidateQueries({ queryKey: [key] });
   };
 }
 
@@ -467,6 +468,8 @@ export function DraftPanel({
   // Job Search on a phone (screen 6e): one card holds who it is for, the note, what it cites, the
   // claim check and the tone, under the mode's accent edge.
   const compactJob = compact && job;
+  // The same person's LinkedIn message, their place on the company's page, and its roles or signals.
+  const links = <PersonLinks companyId={company.id} contactId={contact.id} here="email" className="mt-1" />;
   const cardHead = compactJob && (
     <div className="mb-4">
       <div className="flex items-start justify-between gap-3">
@@ -489,6 +492,7 @@ export function DraftPanel({
       <p className="mt-1 flex flex-wrap items-center gap-2 text-small text-muted">
         <EmailBadge item={item} /> <span className="break-all">{address?.email ?? ""}</span>
       </p>
+      {links}
     </div>
   );
 
@@ -784,6 +788,7 @@ export function DraftPanel({
           <EmailBadge item={item} /> <span className="break-all">{address?.email ?? ""}</span>
         </p>
       )}
+      {links}
     </Card>
   ) : (
     <div className="space-y-2">
@@ -823,6 +828,7 @@ export function DraftPanel({
           {preflight}
         </>
       )}
+      {links}
       {pipeline}
     </div>
   );

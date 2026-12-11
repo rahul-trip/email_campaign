@@ -543,10 +543,12 @@ class CompanyRepository(ScopedRepository):
             if isinstance(research, dict)
         ]
 
-    def with_open_roles(self) -> list[tuple[str, str | None, str, Any, Any]]:
+    def with_open_roles(
+        self, company_id: str | None = None
+    ) -> list[tuple[str, str | None, str, Any, Any]]:
         """``(id, name, domain, open roles, when read)`` of every company here that has
-        research, newest first. Only those two parts of the research are fetched: it is large,
-        and the database is a network away."""
+        research (only ``company_id``'s when given), newest first. Only those two parts of the
+        research are fetched: it is large, and the database is a network away."""
         research = CompanyRow.research
         stmt = (
             select(
@@ -560,11 +562,16 @@ class CompanyRepository(ScopedRepository):
             )
             .order_by(CompanyRow.created_at.desc(), CompanyRow.id.desc())
         )  # fmt: skip
+        if company_id is not None:
+            stmt = stmt.where(CompanyRow.id == company_id)
         return [tuple(row) for row in self._session.execute(stmt)]
 
-    def with_signals(self) -> list[tuple[str, str | None, str, Any, Any, Any, Any, Any, Any]]:
+    def with_signals(
+        self, company_id: str | None = None
+    ) -> list[tuple[str, str | None, str, Any, Any, Any, Any, Any, Any]]:
         """``(id, name, domain, news, triggers, hooks, hiring, tech, updated)`` of every company
-        here that has research, newest first. Only those parts of the research are fetched."""
+        here that has research (only ``company_id``'s when given), newest first. Only those
+        parts of the research are fetched."""
         research = CompanyRow.research
         stmt = (
             select(
@@ -579,6 +586,8 @@ class CompanyRepository(ScopedRepository):
             )
             .order_by(CompanyRow.created_at.desc(), CompanyRow.id.desc())
         )  # fmt: skip
+        if company_id is not None:
+            stmt = stmt.where(CompanyRow.id == company_id)
         return [tuple(row) for row in self._session.execute(stmt)]
 
     def due_held(

@@ -695,6 +695,8 @@ def register(server: MCPServer, access: Access) -> None:
             found = {
                 "lead": lead,
                 "linkedin": linkedin,
+                # each person with their email and LinkedIn message, and roles or signals
+                "connections": dump(lead_routes.connections(company_id, svc)),
                 "web_url": url,
             }
             return found

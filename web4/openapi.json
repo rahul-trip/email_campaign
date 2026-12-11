@@ -3790,6 +3790,188 @@
         "title": "ConfirmIn",
         "type": "object"
       },
+      "ConnectionEmailOut": {
+        "description": "The email that stands for one person: the one waiting for approval, else the furthest\nalong. ``state`` is the message's state.",
+        "properties": {
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message_id",
+          "state",
+          "step"
+        ],
+        "title": "ConnectionEmailOut",
+        "type": "object"
+      },
+      "ConnectionLinkedInOut": {
+        "description": "The LinkedIn message written for one person.",
+        "properties": {
+          "draft_id": {
+            "title": "Draft Id",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft_id",
+          "state"
+        ],
+        "title": "ConnectionLinkedInOut",
+        "type": "object"
+      },
+      "ConnectionRoleOut": {
+        "properties": {
+          "closeness": {
+            "enum": [
+              "close",
+              "related"
+            ],
+            "title": "Closeness",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url",
+          "closeness"
+        ],
+        "title": "ConnectionRoleOut",
+        "type": "object"
+      },
+      "ConnectionSignalOut": {
+        "properties": {
+          "date": {
+            "default": "",
+            "title": "Date",
+            "type": "string"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "news",
+              "trigger",
+              "hiring",
+              "tech",
+              "hook"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "headline"
+        ],
+        "title": "ConnectionSignalOut",
+        "type": "object"
+      },
+      "ConnectionsOut": {
+        "description": "One lead and how its parts connect: each person with their email and LinkedIn message,\nand the lead's matching open roles (a job seeker's) or buying signals (a seller's), the\nfirst few of each with the total.",
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonConnectionOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "roles": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ConnectionRoleOut"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "roles_total": {
+            "default": 0,
+            "title": "Roles Total",
+            "type": "integer"
+          },
+          "signals": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ConnectionSignalOut"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "signals_total": {
+            "default": 0,
+            "title": "Signals Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "company_id",
+          "company_name",
+          "domain",
+          "people"
+        ],
+        "title": "ConnectionsOut",
+        "type": "object"
+      },
       "ConsentBasis": {
         "enum": [
           "express",
@@ -10836,6 +11018,54 @@
           "retried"
         ],
         "title": "PeopleFoundOut",
+        "type": "object"
+      },
+      "PersonConnectionOut": {
+        "properties": {
+          "contact_id": {
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionEmailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linkedin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionLinkedInOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_id",
+          "name",
+          "title",
+          "status"
+        ],
+        "title": "PersonConnectionOut",
         "type": "object"
       },
       "PersonIn": {
@@ -24808,6 +25038,49 @@
           }
         },
         "summary": "Check People",
+        "tags": [
+          "leads"
+        ]
+      }
+    },
+    "/api/companies/{company_id}/connections": {
+      "get": {
+        "description": "One lead's people, each with the email and the LinkedIn message written for them, and\nthe lead's closest open roles (a job seeker's) or newest buying signals (a seller's), so a\nscreen can link from one to the other. Read only.",
+        "operationId": "connections_api_companies__company_id__connections_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connections",
         "tags": [
           "leads"
         ]
