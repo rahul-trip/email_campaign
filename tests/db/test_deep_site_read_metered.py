@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from outbound.db.uow import UnitOfWorkFactory
+from outbound.domain.enums import CallOutcome
 from outbound.metering.metered import MeteredLlm, MeteredSearch
 from outbound.providers.ports import PageLink
 from outbound.stages.research.graph import (
@@ -47,4 +48,7 @@ def test_the_extra_read_is_one_ledger_row_and_a_rerun_makes_no_new_call(
     assert again.research["hooks"] == first.research["hooks"]
     assert "Globex Power is a customer." in again.research["hooks"]
     extracts = [row for row in ledger(factory, ws) if row[0] == "extract"]
-    assert len(extracts) == 2  # one row for the fixed pages, one for the extra read; none on rerun
+    bought = [row for row in extracts if row[1] is not CallOutcome.CACHE_HIT]
+    assert len(bought) == 2  # one call for the fixed pages, one for the extra read
+    # the rerun's reads are cache hits, recorded at no cost
+    assert all(row[2] == 0 for row in extracts if row[1] is CallOutcome.CACHE_HIT)
