@@ -576,6 +576,7 @@ NO_TOOL = {
     "/api/runs/{run_id}/explanation": "why a seller's search added nothing, shown on its page",
     "/api/signals": "buying signals across companies, shown on the Signals page of the web app",
     "/api/companies/{company_id}/proof-page/choices": "the edit form's choices, in the web app",
+    "/api/review/rewriting": "keeps a note shown as Rewriting in Review across a reload",
 }
 
 

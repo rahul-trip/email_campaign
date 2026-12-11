@@ -60,3 +60,29 @@ def test_a_restart_leaves_a_stale_rewrite_that_is_recovered(
         assert uow.companies.get(company_id).status is CompanyStatus.COPY_READY
     assert len(_waiting(factory, ws, company_id)) == 1
     assert runner.recover_stale_rewrites() == 0
+
+
+def test_a_rewrite_in_flight_is_listed_until_its_note_comes_back(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    """Review reads this after a reload, so the note stays on screen as "Rewriting"."""
+    company_id, message_id = copy_ready(factory, ws)
+    review = ReviewService(factory, ws)
+    assert review.rewriting() == []
+    review.rewrite(message_id)
+    (item,) = review.rewriting()
+    assert item.message.id == message_id
+    assert item.company.id == company_id
+    assert review.queue() == []  # it is not waiting for review meanwhile
+    Runner(factory, ws, [RaisingCopy()], Guards()).run_pipeline()  # the earlier note comes back
+    assert review.rewriting() == []
+    assert [i.company.id for i in review.queue()] == [company_id]
+
+
+def test_an_archived_lead_is_not_listed_as_rewriting(factory: UnitOfWorkFactory, ws: str) -> None:
+    company_id, message_id = copy_ready(factory, ws)
+    ReviewService(factory, ws).rewrite(message_id)
+    with factory(ws) as uow:
+        uow.companies.set_archived(company_id, True, actor="operator")
+        uow.commit()
+    assert ReviewService(factory, ws).rewriting() == []

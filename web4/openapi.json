@@ -27292,6 +27292,32 @@
         ]
       }
     },
+    "/api/review/rewriting": {
+      "get": {
+        "description": "Notes sent back to be written again whose new draft has not come yet, with their earlier\ntext (slim, like the queue). Review shows them as \"Rewriting\" until the new draft arrives.",
+        "operationId": "rewriting_api_review_rewriting_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewItemOut"
+                  },
+                  "title": "Response Rewriting Api Review Rewriting Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Rewriting",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/api/review/{message_id}": {
       "get": {
         "operationId": "show_api_review__message_id__get",

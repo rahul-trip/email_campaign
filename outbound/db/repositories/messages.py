@@ -14,7 +14,7 @@ from outbound.db.repositories.proof_pages import ProofPageRepository
 from outbound.db.types import utcnow
 from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import Message
-from outbound.domain.enums import EntityType, InboundCategory, MessageState
+from outbound.domain.enums import CompanyStatus, EntityType, InboundCategory, MessageState
 from outbound.domain.qualification import HOT_ABOVE
 from outbound.domain.state_machines import MESSAGE
 
@@ -259,6 +259,22 @@ class MessageRepository(ScopedRepository):
         if last.state is MessageState.CANCELLED and snippets.get("rewrite_asked"):
             return last
         return None
+
+    def rewrites_waiting(self, limit: int = 50) -> list[Message]:
+        """The earlier note of every lead whose rewrite is still being written: the lead is back
+        at ``email_ready`` and no newer draft has come. Review keeps them on screen as
+        "Rewriting", so a reload does not lose them."""
+        stmt = (
+            select(CompanyRow.id)
+            .where(
+                CompanyRow.workspace_id == self._workspace_id,
+                CompanyRow.status == CompanyStatus.EMAIL_READY,
+                CompanyRow.archived_at.is_(None),
+            )
+            .order_by(CompanyRow.updated_at, CompanyRow.id)
+            .limit(limit)
+        )
+        return [m for cid in self._session.scalars(stmt) if (m := self.rewrite_pending(cid))]
 
     def restore_rewritten(
         self, company_id: str, *, older_than: datetime | None = None, actor: str = SYSTEM

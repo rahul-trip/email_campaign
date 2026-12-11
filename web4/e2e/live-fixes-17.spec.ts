@@ -50,3 +50,29 @@ test("a rewrite stays in place as Rewriting until the earlier note comes back", 
   await expect(page.getByText("The rewrite did not finish; your earlier note is kept").first()).toBeVisible({ timeout: 40_000 });
   await expect(page).toHaveURL(/message=stand-in-2/);
 });
+
+test("a rewrite still in flight is shown as Rewriting after a reload", { tag: ["@review"] }, async ({ page }) => {
+  test.setTimeout(90_000);
+  await track(page);
+  const api = await signIn(page);
+  const [template] = await makeDrafts(api, [unique("rewrite-reload")]);
+  const first: ReviewItem = standIn(template!, 1);
+  const fresh: ReviewItem = standIn(template!, 2);
+  fresh.company.id = first.company.id;
+  fresh.company.name = first.company.name;
+  let arrived = false;
+  // The server says the note is being rewritten; the queue has nothing for it yet.
+  await page.route(/\/api\/review(\?.*)?$/, (route) => route.fulfill({ json: arrived ? [fresh] : [] }));
+  await page.route(/\/api\/review\/rewriting$/, (route) => route.fulfill({ json: arrived ? [] : [first] }));
+  await page.route(/\/api\/review\/stand-in-2$/, (route) => route.fulfill({ json: { item: fresh, notes: [], history: [] } }));
+
+  await page.goto(`/w/default/review?message=${first.message.id}`, { waitUntil: "networkidle" });
+  await expect(page.getByTestId("rewriting")).toContainText("Rewriting this note.");
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByTestId("rewriting")).toContainText("Rewriting this note.");
+
+  // The new draft arrives: it takes the note's place and is the selected one.
+  arrived = true;
+  await expect(page.getByTestId("rewriting")).toHaveCount(0, { timeout: 40_000 });
+  await expect(page).toHaveURL(/message=stand-in-2/);
+});
