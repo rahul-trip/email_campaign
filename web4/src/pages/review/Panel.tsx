@@ -32,6 +32,7 @@ const TONES = {
   job: ["More formal.", "Warmer and more personal.", "Shorter.", "More specific about my work.", "Softer ask."],
   customer: ["More formal.", "Warmer and more personal.", "Shorter.", "More specific about what we offer.", "Softer ask."],
 };
+const SELLER_PEER = "More peer to peer: one business person talking to another, with no sales language.";
 const REASONS = { job: ["Not the kind of company I want", "Wrong person", "Not hiring for my role"], customer: ["Not our kind of company", "Wrong person", "Already in touch"] };
 
 const PROVENANCE = { operator_given: "Given by you", publicly_published: "Published publicly", api_database: "From a data vendor", pattern_inferred: "Guessed from a pattern", referral: "Referral" } as const;
@@ -288,7 +289,7 @@ export function DraftPanel({
   // A tone already applied to this draft is not asked for again: clicking it twice must not rewrite twice.
   const pickTone = (value: string) => {
     if (value === tone || readOnly || revise.isPending) return;
-    const text = { peer: trackWords.peerAsk, warm: "Warmer and more personal.", short: "Shorter." }[value];
+    const text = { peer: job ? trackWords.peerAsk : SELLER_PEER, warm: "Warmer and more personal.", short: "Shorter." }[value];
     if (!text) return;
     setTone(value);
     revise.mutate(text, { onError: () => setTone("") });
@@ -441,7 +442,8 @@ export function DraftPanel({
     </p>
   );
 
-  const toneRow = job ? (
+  // Both kinds of workspace: one tap asks for a rewrite in that tone, once per draft.
+  const toneRow = (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <fieldset disabled={readOnly} {...ro} className="min-w-0">
       <Segmented
@@ -460,7 +462,7 @@ export function DraftPanel({
         <span className="tnum">{wordCount(head)} words</span>
       </span>
     </div>
-  ) : null;
+  );
 
   // Job Search on a phone (screen 6e): one card holds who it is for, the note, what it cites, the
   // claim check and the tone, under the mode's accent edge.

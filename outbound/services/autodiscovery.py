@@ -26,6 +26,7 @@ from outbound.domain.enums import (
 )
 from outbound.logging import get_logger
 from outbound.metering.quota import quota_in
+from outbound.services.defaults import DEFAULT_CAMPAIGN_NAME
 from outbound.services.runs import RunMode, RunRequest, RunService
 from outbound.services.setup import SetupService
 
@@ -127,7 +128,8 @@ class AutoDiscovery:
                         for r in recent
                         if r.params
                         and r.params.get("mode") in _SEARCHING
-                        and r.params.get("campaign") == campaign.name
+                        # "default" asks for the active campaign, whatever it is called now
+                        and r.params.get("campaign") in (campaign.name, DEFAULT_CAMPAIGN_NAME)
                     ),
                     default=None,
                 )

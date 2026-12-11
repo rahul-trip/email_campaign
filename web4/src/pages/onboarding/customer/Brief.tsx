@@ -100,7 +100,9 @@ function Form({ campaign, go, rail, problem }: { campaign: Campaign; go: (n: num
 
   const proceed = () => {
     setFail(null);
-    save.mutate({ campaign, patch: body(), name: campaign.name }, { onSuccess: () => go(3), onError: (er) => setFail(er instanceof ApiProblem ? er.message : "We could not save the brief just now. What you typed is still here; try again.") });
+    // The starting search is named here, never left as the placeholder "default".
+    const named = campaign.name === "default" ? { name: `${workspace.name} outreach`.slice(0, 80) } : {};
+    save.mutate({ campaign, patch: { ...body(), ...named }, name: campaign.name }, { onSuccess: () => go(3), onError: (er) => setFail(er instanceof ApiProblem ? er.message : "We could not save the brief just now. What you typed is still here; try again.") });
   };
   const next = (e: React.FormEvent) => {
     e.preventDefault();
