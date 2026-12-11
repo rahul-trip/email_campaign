@@ -409,6 +409,8 @@ class NotificationKind(StrEnum):
     # To platform staff (``services.staff_alerts``): a vendor key refused or out of credit, a
     # crash in a run, the worker or the server.
     PLATFORM_ALERT = "platform_alert"
+    # To a person: the platform staff replied in one of their conversations (0064).
+    STAFF_REPLY = "staff_reply"
 
 
 class AuthTokenPurpose(StrEnum):
@@ -531,3 +533,19 @@ class ActivityChannel(StrEnum):
     CLI = "cli"
     WEBHOOK = "webhook"
     SYSTEM = "system"
+
+
+class ConversationKind(StrEnum):
+    """What a conversation between a person and the platform staff is about (0064)."""
+
+    CREDITS = "credits"  # asked for more AI credits
+    MORE_TIME = "more_time"  # asked for more access time
+    NEW_WORKSPACE = "new_workspace"  # asked for a new workspace (after one was deleted)
+    FEEDBACK = "feedback"  # in-app feedback, with its page and context
+    QUESTION = "question"  # any other question for the team
+
+
+class ConversationStatus(StrEnum):
+    WAITING = "waiting"  # the person spoke last: staff owe a reply
+    ANSWERED = "answered"  # staff spoke last
+    DONE = "done"  # closed by staff (answered, or dismissed with a reason)

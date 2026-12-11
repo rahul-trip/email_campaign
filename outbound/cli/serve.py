@@ -198,6 +198,7 @@ def register(app: typer.Typer) -> None:
         tick_every = timedelta(minutes=tick_minutes) if tick_minutes > 0 else None
         from outbound.providers.registry import build_transactional_email
         from outbound.services.admin import AdminService
+        from outbound.services.conversations import ConversationHousekeeping
         from outbound.services.directory import DirectoryService, finder_price
         from outbound.services.email_layout import EmailLayout
         from outbound.services.notices import NoticeService
@@ -239,6 +240,11 @@ def register(app: typer.Typer) -> None:
                 ("notices job", notices.run),
                 ("lead directory upkeep", directory.run),
                 ("activity log cleanup", activity.prune),
+                # feedback screenshots are kept 180 days
+                (
+                    "conversation screenshot cleanup",
+                    ConversationHousekeeping(container.identity).prune,
+                ),
                 # customers whose 30 days to be restored are over
                 ("purge of deleted customers", admin.purge_due),
             ],

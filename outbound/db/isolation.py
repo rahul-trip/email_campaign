@@ -27,6 +27,9 @@ PLATFORM_TABLES = frozenset(
         "notifications",
         "user_activity",
         "platform_issues",
+        "conversations",
+        "conversation_messages",
+        "conversation_attachments",
     }
 )
 

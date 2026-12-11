@@ -135,6 +135,9 @@ class ActivityEvent(StrEnum):
     MAILBOX_SENDER_CHANGED = "mailbox_sender_changed"
     DNS_CHECKED = "dns_checked"
     NUDGE_CLICKED = "nudge_clicked"
+    FEEDBACK_SENT = "feedback_sent"
+    REQUEST_SENT = "request_sent"
+    CONVERSATION_REPLIED = "conversation_replied"
 
 
 USER_SIGNED_IN: Final[str] = ActivityEvent.USER_SIGNED_IN.value
@@ -252,6 +255,9 @@ MAILBOX_DEFAULT_SET: Final[str] = ActivityEvent.MAILBOX_DEFAULT_SET.value
 MAILBOX_SENDER_CHANGED: Final[str] = ActivityEvent.MAILBOX_SENDER_CHANGED.value
 DNS_CHECKED: Final[str] = ActivityEvent.DNS_CHECKED.value
 NUDGE_CLICKED: Final[str] = ActivityEvent.NUDGE_CLICKED.value
+FEEDBACK_SENT: Final[str] = ActivityEvent.FEEDBACK_SENT.value
+REQUEST_SENT: Final[str] = ActivityEvent.REQUEST_SENT.value
+CONVERSATION_REPLIED: Final[str] = ActivityEvent.CONVERSATION_REPLIED.value
 
 
 class NudgeSource(StrEnum):
@@ -286,6 +292,10 @@ SAFE_PROP_KEYS: Final[frozenset[str]] = frozenset(
         "read_only",
         "opt_in",
         "source",
+        "chip",
+        "has_text",
+        "has_screenshot",
+        "from_staff",
     }
 )
 

@@ -682,6 +682,163 @@
         "title": "ActivitySourceOut",
         "type": "object"
       },
+      "AdminConversationOut": {
+        "description": "The same for staff: the person, the context and where the screenshot is.",
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "dismiss_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismiss Reason"
+          },
+          "has_screenshot": {
+            "title": "Has Screenshot",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationMessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "screenshot_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screenshot Url"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "workspace_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Name"
+          },
+          "workspace_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Slug"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "status",
+          "workspace_id",
+          "workspace_name",
+          "created_at",
+          "updated_at",
+          "has_screenshot",
+          "messages",
+          "person",
+          "workspace_slug",
+          "data",
+          "screenshot_url",
+          "closed_at",
+          "closed_by",
+          "dismiss_reason"
+        ],
+        "title": "AdminConversationOut",
+        "type": "object"
+      },
       "AdminCreditsOut": {
         "properties": {
           "allowance": {
@@ -1350,6 +1507,48 @@
           "cost_micro_usd"
         ],
         "title": "AnalyticsWaterfallOut",
+        "type": "object"
+      },
+      "ApproveConversationIn": {
+        "additionalProperties": false,
+        "description": "Optional changes to what the person asked for; empty uses their request.",
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "title": "ApproveConversationIn",
         "type": "object"
       },
       "ApproveIn": {
@@ -3953,6 +4152,238 @@
         "title": "ContactOut",
         "type": "object"
       },
+      "ConversationCreatedOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ConversationCreatedOut",
+        "type": "object"
+      },
+      "ConversationItemOut": {
+        "description": "One row of a person's Messages list, or of the staff's notice board.",
+        "properties": {
+          "advice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice"
+          },
+          "age_seconds": {
+            "title": "Age Seconds",
+            "type": "integer"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "has_screenshot": {
+            "default": false,
+            "title": "Has Screenshot",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "messages": {
+            "default": 0,
+            "title": "Messages",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "conversation",
+              "issue",
+              "invite"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "workspace_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Name"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "kind",
+          "title",
+          "workspace_id",
+          "workspace_name",
+          "status",
+          "created_at",
+          "updated_at",
+          "age_seconds"
+        ],
+        "title": "ConversationItemOut",
+        "type": "object"
+      },
+      "ConversationMessageOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "from_staff": {
+            "title": "From Staff",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from_staff",
+          "body",
+          "created_at"
+        ],
+        "title": "ConversationMessageOut",
+        "type": "object"
+      },
+      "ConversationOut": {
+        "description": "A conversation with its messages, as the person who started it reads it.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "has_screenshot": {
+            "title": "Has Screenshot",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationMessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "workspace_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Name"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "status",
+          "workspace_id",
+          "workspace_name",
+          "created_at",
+          "updated_at",
+          "has_screenshot",
+          "messages"
+        ],
+        "title": "ConversationOut",
+        "type": "object"
+      },
       "CostOut": {
         "description": "AI credits used, in thousandths.",
         "properties": {
@@ -5866,6 +6297,25 @@
         "title": "DiscoverySearchOut",
         "type": "object"
       },
+      "DismissConversationIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "DismissConversationIn",
+        "type": "object"
+      },
       "EmailOut": {
         "properties": {
           "email": {
@@ -6093,6 +6543,21 @@
         "title": "ExtendAccessIn",
         "type": "object"
       },
+      "ExtendConversationIn": {
+        "additionalProperties": false,
+        "properties": {
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until"
+        ],
+        "title": "ExtendConversationIn",
+        "type": "object"
+      },
       "FactOut": {
         "properties": {
           "label": {
@@ -6120,6 +6585,126 @@
         ],
         "title": "FailureKind",
         "type": "string"
+      },
+      "FeedbackContextIn": {
+        "additionalProperties": false,
+        "properties": {
+          "app_version": {
+            "default": "",
+            "maxLength": 40,
+            "title": "App Version",
+            "type": "string"
+          },
+          "browser": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Browser",
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackErrorIn"
+            },
+            "maxItems": 10,
+            "title": "Errors",
+            "type": "array"
+          },
+          "viewport": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Viewport",
+            "type": "string"
+          }
+        },
+        "title": "FeedbackContextIn",
+        "type": "object"
+      },
+      "FeedbackErrorIn": {
+        "additionalProperties": false,
+        "description": "A recent failed request: its id and status code only, never a body.",
+        "properties": {
+          "request_id": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "maximum": 599.0,
+            "minimum": 100.0,
+            "title": "Status",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "FeedbackErrorIn",
+        "type": "object"
+      },
+      "FeedbackIn": {
+        "additionalProperties": false,
+        "properties": {
+          "chip": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chip"
+          },
+          "context": {
+            "$ref": "#/components/schemas/FeedbackContextIn"
+          },
+          "highlight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HighlightIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "page": {
+            "maxLength": 500,
+            "title": "Page",
+            "type": "string"
+          },
+          "screenshot": {
+            "anyOf": [
+              {
+                "maxLength": 8000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screenshot"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "page"
+        ],
+        "title": "FeedbackIn",
+        "type": "object"
       },
       "FilterCountsOut": {
         "properties": {
@@ -6843,6 +7428,22 @@
         "title": "FunnelStepOut",
         "type": "object"
       },
+      "GrantConversationIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "maximum": 10000000.0,
+            "minimum": 1.0,
+            "title": "Amount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "GrantConversationIn",
+        "type": "object"
+      },
       "GrantIn": {
         "additionalProperties": false,
         "properties": {
@@ -6982,6 +7583,44 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HighlightIn": {
+        "additionalProperties": false,
+        "description": "The box the person drew on the screenshot, as fractions of its width and height.",
+        "properties": {
+          "h": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "H",
+            "type": "number"
+          },
+          "w": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "HighlightIn",
         "type": "object"
       },
       "HistoryOut": {
@@ -9466,6 +10105,22 @@
         "title": "MemberOut",
         "type": "object"
       },
+      "MessageBodyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "MessageBodyIn",
+        "type": "object"
+      },
       "MessageOut": {
         "properties": {
           "contact_id": {
@@ -10007,7 +10662,8 @@
               "run_failed",
               "discovery_paused",
               "account",
-              "platform_alert"
+              "platform_alert",
+              "staff_reply"
             ],
             "title": "Kind",
             "type": "string"
@@ -13248,6 +13904,50 @@
           }
         },
         "title": "RequestCreditsIn",
+        "type": "object"
+      },
+      "RequestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "credits": {
+            "anyOf": [
+              {
+                "maximum": 10000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credits"
+          },
+          "kind": {
+            "enum": [
+              "credits",
+              "more_time",
+              "question"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "RequestIn",
         "type": "object"
       },
       "ResetCheckOut": {
@@ -19368,6 +20068,477 @@
           }
         },
         "summary": "Audit Page",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/board": {
+      "get": {
+        "description": "One list: conversations, requests for an invitation and open platform issues, newest\nactivity first. With no ``status`` it shows what is open (``done`` conversations hide);\n``status=done`` lists the closed ones, and issues show only with no status.",
+        "operationId": "board_api_admin_board_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "requests",
+                "feedback",
+                "platform"
+              ],
+              "title": "Filter",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "waiting",
+                    "answered",
+                    "done"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationItemOut"
+                  },
+                  "title": "Response Board Api Admin Board Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Board",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/conversations/{conversation_id}": {
+      "get": {
+        "operationId": "conversation_api_admin_conversations__conversation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Conversation",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/conversations/{conversation_id}/approve-workspace": {
+      "post": {
+        "description": "Give the person the new workspace they asked for, then close the conversation.",
+        "operationId": "approve_conversation_workspace_api_admin_conversations__conversation_id__approve_workspace_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveConversationIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Conversation Workspace",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/conversations/{conversation_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_conversation_api_admin_conversations__conversation_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissConversationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Conversation",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/conversations/{conversation_id}/done": {
+      "post": {
+        "operationId": "done_conversation_api_admin_conversations__conversation_id__done_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Done Conversation",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/conversations/{conversation_id}/extend": {
+      "post": {
+        "description": "Give more time (``extend_access`` until a date) and tell the person in the thread.",
+        "operationId": "extend_conversation_api_admin_conversations__conversation_id__extend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendConversationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extend Conversation",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/conversations/{conversation_id}/grant-credits": {
+      "post": {
+        "description": "Give the AI credits (the customer grant) and tell the person in the thread.",
+        "operationId": "grant_conversation_credits_api_admin_conversations__conversation_id__grant_credits_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantConversationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Grant Conversation Credits",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/conversations/{conversation_id}/reply": {
+      "post": {
+        "description": "Answer the person: the conversation becomes ``answered`` and their bell and email hear.",
+        "operationId": "reply_conversation_api_admin_conversations__conversation_id__reply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageBodyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reply Conversation",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/conversations/{conversation_id}/screenshot": {
+      "get": {
+        "description": "The feedback screenshot's bytes, with their content type. Staff only.",
+        "operationId": "conversation_screenshot_api_admin_conversations__conversation_id__screenshot_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Conversation Screenshot",
         "tags": [
           "admin"
         ]
@@ -26656,6 +27827,48 @@
         ]
       }
     },
+    "/api/feedback": {
+      "post": {
+        "description": "Feedback from any member: a short reason (chip), words, or both, with the page and\ncontext, and optionally a screenshot (a data URL, at most 1.5 MB) and the box drawn on it.",
+        "operationId": "send_feedback_api_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationCreatedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Feedback",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -27751,6 +28964,128 @@
         ]
       }
     },
+    "/api/me/conversations": {
+      "get": {
+        "description": "The person's own conversations, newest activity first, across their workspaces.",
+        "operationId": "my_conversations_api_me_conversations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationItemOut"
+                  },
+                  "title": "Response My Conversations Api Me Conversations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Conversations",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/me/conversations/{conversation_id}": {
+      "get": {
+        "description": "One conversation with its messages; 404 unless it is theirs.",
+        "operationId": "my_conversation_api_me_conversations__conversation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/me/conversations/{conversation_id}/messages": {
+      "post": {
+        "description": "Answer in a conversation of their own; it goes back to waiting for the team.",
+        "operationId": "reply_api_me_conversations__conversation_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageBodyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reply",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/api/me/join-requests": {
       "get": {
         "operationId": "join_requests_api_me_join_requests_get",
@@ -28439,6 +29774,48 @@
         "summary": "Writing",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/requests": {
+      "post": {
+        "description": "Ask the team for AI credits, more time or an answer to a question.",
+        "operationId": "send_request_api_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationCreatedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Request",
+        "tags": [
+          "conversations"
         ]
       }
     },

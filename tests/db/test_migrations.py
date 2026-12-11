@@ -48,6 +48,8 @@ EXPECTED_TABLES = {
     "platform_issues",
     # migration 0064: requests for an invitation
     "invite_requests",
+    # migration 0065: conversations with the platform staff, and feedback screenshots
+    "conversations", "conversation_messages", "conversation_attachments",
     # migration 0057: shared call cache
     "shared_call_cache",
     "directory_answers",
@@ -67,7 +69,7 @@ def test_the_models_describe_exactly_the_tables_of_the_spec() -> None:
     assert set(Base.metadata.tables) == EXPECTED_TABLES
     # +1 for user_activity (0055)
     assert (
-        len(EXPECTED_TABLES) == 54  # +1 invite_requests (0064), +1 profile_versions (0060)
+        len(EXPECTED_TABLES) == 57  # +3 (0065), +1 (0064), +1 (0060)
     )  # schema v1's 17, 6b's five identity tables, 6c's one, 6d's six, 6g's six, 6h's two,
     # discovery's one (0019), LinkedIn messages' one (0026), MCP tokens' one (0032), OAuth's
     # two (0033), lead plans' one (0039), lead charges' one (0042), proof pages' one,
@@ -123,7 +125,8 @@ def test_there_is_a_check_constraint_for_every_enum_column() -> None:
     # 0044: workspaces.kind; 0045: candidate_sources.kind; 0049: lead_outcomes.outcome
     # 0055: user_activity.{workspace_kind, category, channel}
     # 0056: platform_issues.kind; 0064: invite_requests.{kind, status}
-    assert len(_enum_columns()) == 65
+    # 0065: conversations.{kind, status}
+    assert len(_enum_columns()) == 67
 
 
 @pytest.fixture(scope="module")

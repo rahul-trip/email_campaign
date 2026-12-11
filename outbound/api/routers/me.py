@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from outbound.api.deps import current_user, identity
 from outbound.api.errors import ApiError
@@ -24,8 +24,10 @@ from outbound.api.schemas import (
     WorkspaceRequestIn,
 )
 from outbound.db.types import utcnow
+from outbound.logging import get_logger
 from outbound.services.identity import CurrentUser, IdentityError, IdentityService, MyJoinRequest
 
+log = get_logger(__name__)
 router = APIRouter(prefix="/api/me", tags=["me"])
 Ids = Annotated[IdentityService, Depends(identity)]
 User = Annotated[CurrentUser, Depends(current_user)]
@@ -70,12 +72,20 @@ def my_workspace_request(user: User, ids: Ids) -> MyWorkspaceRequestOut | None:
 
 
 @router.post("/workspace-request", response_model=MyWorkspaceRequestOut, status_code=201)
-def request_workspace(body: WorkspaceRequestIn, user: User, ids: Ids) -> MyWorkspaceRequestOut:
+def request_workspace(
+    body: WorkspaceRequestIn, user: User, ids: Ids, request: Request
+) -> MyWorkspaceRequestOut:
     """Ask the platform staff for a new workspace, after one was deleted."""
     try:
         ids.request_workspace(user, body.name, website=body.website, note=body.note, kind=body.kind)
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
+    try:  # the same ask as a conversation on the notice board
+        request.app.state.conversations.send_workspace_request(
+            user.user.id, name=body.name, website=body.website, note=body.note, kind=body.kind
+        )
+    except Exception:
+        log.warning("workspace_request_conversation_failed", exc_info=True)
     return my_workspace_request(user, ids) or MyWorkspaceRequestOut(
         name=body.name, created_at=utcnow(), kind=body.kind
     )

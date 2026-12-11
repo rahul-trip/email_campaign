@@ -235,6 +235,16 @@ def credits_notice(
     )
 
 
+def staff_reply(layout: EmailLayout, path: str) -> EmailContent:
+    """The team answered a message. The message itself stays in the app: email is not private."""
+    return EmailContent(
+        subject="The Outbound team replied",
+        paragraphs=("The Outbound team replied to your message. Open your messages to read it.",),
+        action=Action("Open your messages", layout.url(path)),
+        why="You're getting this because you wrote to the Outbound team.",
+    )
+
+
 def credits_added(layout: EmailLayout, workspace: str, amount: object) -> EmailContent:
     return EmailContent(
         subject="AI credits were added to your workspace",

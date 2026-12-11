@@ -316,6 +316,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Board
+         * @description One list: conversations, requests for an invitation and open platform issues, newest
+         *     activity first. With no ``status`` it shows what is open (``done`` conversations hide);
+         *     ``status=done`` lists the closed ones, and issues show only with no status.
+         */
+        get: operations["board_api_admin_board_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversation */
+        get: operations["conversation_api_admin_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/conversations/{conversation_id}/approve-workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Conversation Workspace
+         * @description Give the person the new workspace they asked for, then close the conversation.
+         */
+        post: operations["approve_conversation_workspace_api_admin_conversations__conversation_id__approve_workspace_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/conversations/{conversation_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Conversation */
+        post: operations["dismiss_conversation_api_admin_conversations__conversation_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/conversations/{conversation_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Done Conversation */
+        post: operations["done_conversation_api_admin_conversations__conversation_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/conversations/{conversation_id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend Conversation
+         * @description Give more time (``extend_access`` until a date) and tell the person in the thread.
+         */
+        post: operations["extend_conversation_api_admin_conversations__conversation_id__extend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/conversations/{conversation_id}/grant-credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant Conversation Credits
+         * @description Give the AI credits (the customer grant) and tell the person in the thread.
+         */
+        post: operations["grant_conversation_credits_api_admin_conversations__conversation_id__grant_credits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/conversations/{conversation_id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply Conversation
+         * @description Answer the person: the conversation becomes ``answered`` and their bell and email hear.
+         */
+        post: operations["reply_conversation_api_admin_conversations__conversation_id__reply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/conversations/{conversation_id}/screenshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversation Screenshot
+         * @description The feedback screenshot's bytes, with their content type. Staff only.
+         */
+        get: operations["conversation_screenshot_api_admin_conversations__conversation_id__screenshot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers": {
         parameters: {
             query?: never;
@@ -2859,6 +3032,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Feedback
+         * @description Feedback from any member: a short reason (chip), words, or both, with the page and
+         *     context, and optionally a screenshot (a data URL, at most 1.5 MB) and the box drawn on it.
+         */
+        post: operations["send_feedback_api_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -3319,6 +3513,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Conversations
+         * @description The person's own conversations, newest activity first, across their workspaces.
+         */
+        get: operations["my_conversations_api_me_conversations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Conversation
+         * @description One conversation with its messages; 404 unless it is theirs.
+         */
+        get: operations["my_conversation_api_me_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply
+         * @description Answer in a conversation of their own; it goes back to waiting for the team.
+         */
+        post: operations["reply_api_me_conversations__conversation_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/join-requests": {
         parameters: {
             query?: never;
@@ -3614,6 +3868,26 @@ export interface paths {
         get: operations["writing_api_reports_writing_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Request
+         * @description Ask the team for AI credits, more time or an answer to a question.
+         */
+        post: operations["send_request_api_requests_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5111,6 +5385,54 @@ export interface components {
             /** Source */
             source: string;
         };
+        /**
+         * AdminConversationOut
+         * @description The same for staff: the person, the context and where the screenshot is.
+         */
+        AdminConversationOut: {
+            /** Closed At */
+            closed_at: string | null;
+            /** Closed By */
+            closed_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Dismiss Reason */
+            dismiss_reason: string | null;
+            /** Has Screenshot */
+            has_screenshot: boolean;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Messages */
+            messages: components["schemas"]["ConversationMessageOut"][];
+            /** Person */
+            person: string | null;
+            /** Screenshot Url */
+            screenshot_url: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Workspace Id */
+            workspace_id: string | null;
+            /** Workspace Name */
+            workspace_name: string | null;
+            /** Workspace Slug */
+            workspace_slug: string | null;
+        };
         /** AdminCreditsOut */
         AdminCreditsOut: {
             /** Allowance */
@@ -5323,6 +5645,17 @@ export interface components {
             };
             /** Workspace Id */
             workspace_id?: string | null;
+        };
+        /**
+         * ApproveConversationIn
+         * @description Optional changes to what the person asked for; empty uses their request.
+         */
+        ApproveConversationIn: {
+            kind?: components["schemas"]["WorkspaceKind"] | null;
+            /** Name */
+            name?: string | null;
+            /** Website */
+            website?: string | null;
         };
         /** ApproveIn */
         ApproveIn: {
@@ -6141,6 +6474,106 @@ export interface components {
             /** Title */
             title: string | null;
         };
+        /** ConversationCreatedOut */
+        ConversationCreatedOut: {
+            /** Id */
+            id: string;
+        };
+        /**
+         * ConversationItemOut
+         * @description One row of a person's Messages list, or of the staff's notice board.
+         */
+        ConversationItemOut: {
+            /** Advice */
+            advice?: string | null;
+            /** Age Seconds */
+            age_seconds: number;
+            /** Count */
+            count?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Has Screenshot
+             * @default false
+             */
+            has_screenshot?: boolean;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Messages
+             * @default 0
+             */
+            messages?: number;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "conversation" | "issue" | "invite";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Workspace Id */
+            workspace_id: string | null;
+            /** Workspace Name */
+            workspace_name: string | null;
+        };
+        /** ConversationMessageOut */
+        ConversationMessageOut: {
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** From Staff */
+            from_staff: boolean;
+            /** Id */
+            id: string;
+        };
+        /**
+         * ConversationOut
+         * @description A conversation with its messages, as the person who started it reads it.
+         */
+        ConversationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Has Screenshot */
+            has_screenshot: boolean;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Messages */
+            messages: components["schemas"]["ConversationMessageOut"][];
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Workspace Id */
+            workspace_id: string | null;
+            /** Workspace Name */
+            workspace_name: string | null;
+        };
         /**
          * CostOut
          * @description AI credits used, in thousandths.
@@ -6803,6 +7236,11 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** DismissConversationIn */
+        DismissConversationIn: {
+            /** Reason */
+            reason?: string | null;
+        };
         /** EmailOut */
         EmailOut: {
             /** Email */
@@ -6884,6 +7322,14 @@ export interface components {
             /** Until */
             until?: string | null;
         };
+        /** ExtendConversationIn */
+        ExtendConversationIn: {
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
         /** FactOut */
         FactOut: {
             /** Label */
@@ -6897,6 +7343,52 @@ export interface components {
          * @enum {string}
          */
         FailureKind: "error" | "no_person" | "no_email";
+        /** FeedbackContextIn */
+        FeedbackContextIn: {
+            /**
+             * App Version
+             * @default
+             */
+            app_version?: string;
+            /**
+             * Browser
+             * @default
+             */
+            browser?: string;
+            /** Errors */
+            errors?: components["schemas"]["FeedbackErrorIn"][];
+            /**
+             * Viewport
+             * @default
+             */
+            viewport?: string;
+        };
+        /**
+         * FeedbackErrorIn
+         * @description A recent failed request: its id and status code only, never a body.
+         */
+        FeedbackErrorIn: {
+            /**
+             * Request Id
+             * @default
+             */
+            request_id?: string;
+            /** Status */
+            status: number;
+        };
+        /** FeedbackIn */
+        FeedbackIn: {
+            /** Chip */
+            chip?: string | null;
+            context?: components["schemas"]["FeedbackContextIn"];
+            highlight?: components["schemas"]["HighlightIn"] | null;
+            /** Page */
+            page: string;
+            /** Screenshot */
+            screenshot?: string | null;
+            /** Text */
+            text?: string | null;
+        };
         /** FilterCountsOut */
         FilterCountsOut: {
             /** Buckets */
@@ -7149,6 +7641,11 @@ export interface components {
             /** Step */
             step: string;
         };
+        /** GrantConversationIn */
+        GrantConversationIn: {
+            /** Amount */
+            amount: number;
+        };
         /** GrantIn */
         GrantIn: {
             /** Amount */
@@ -7198,6 +7695,20 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HighlightIn
+         * @description The box the person drew on the screenshot, as fractions of its width and height.
+         */
+        HighlightIn: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** HistoryOut */
         HistoryOut: {
@@ -8018,6 +8529,11 @@ export interface components {
             /** User Id */
             user_id: string;
         };
+        /** MessageBodyIn */
+        MessageBodyIn: {
+            /** Body */
+            body: string;
+        };
         /** MessageOut */
         MessageOut: {
             /** Contact Id */
@@ -8219,7 +8735,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "join_requested" | "join_approved" | "join_rejected" | "drafts_ready" | "hot_lead" | "needs_attention" | "auto_approved" | "run_finished" | "run_failed" | "discovery_paused" | "account" | "platform_alert";
+            kind: "join_requested" | "join_approved" | "join_rejected" | "drafts_ready" | "hot_lead" | "needs_attention" | "auto_approved" | "run_finished" | "run_failed" | "discovery_paused" | "account" | "platform_alert" | "staff_reply";
             /** Read */
             read: boolean;
             /** Workspace Id */
@@ -9327,6 +9843,18 @@ export interface components {
              * @default
              */
             note?: string;
+        };
+        /** RequestIn */
+        RequestIn: {
+            /** Credits */
+            credits?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "credits" | "more_time" | "question";
+            /** Text */
+            text?: string | null;
         };
         /** ResetCheckOut */
         ResetCheckOut: {
@@ -11341,6 +11869,306 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_api_admin_board_get: {
+        parameters: {
+            query?: {
+                filter?: "all" | "requests" | "feedback" | "platform";
+                status?: ("waiting" | "answered" | "done") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    conversation_api_admin_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_conversation_workspace_api_admin_conversations__conversation_id__approve_workspace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveConversationIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_conversation_api_admin_conversations__conversation_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissConversationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    done_conversation_api_admin_conversations__conversation_id__done_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extend_conversation_api_admin_conversations__conversation_id__extend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtendConversationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grant_conversation_credits_api_admin_conversations__conversation_id__grant_credits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantConversationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reply_conversation_api_admin_conversations__conversation_id__reply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageBodyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    conversation_screenshot_api_admin_conversations__conversation_id__screenshot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -16138,6 +16966,39 @@ export interface operations {
             };
         };
     };
+    send_feedback_api_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationCreatedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -16876,6 +17737,92 @@ export interface operations {
             };
         };
     };
+    my_conversations_api_me_conversations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationItemOut"][];
+                };
+            };
+        };
+    };
+    my_conversation_api_me_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reply_api_me_conversations__conversation_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageBodyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     join_requests_api_me_join_requests_get: {
         parameters: {
             query?: never;
@@ -17380,6 +18327,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WritingQualityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_request_api_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationCreatedOut"];
                 };
             };
             /** @description Validation Error */

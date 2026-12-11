@@ -24,6 +24,8 @@ from outbound.domain.enums import (
     ConsentBasis,
     ContactSource,
     ContactStatus,
+    ConversationKind,
+    ConversationStatus,
     CountryRulesOverride,
     EmailStatus,
     EngineStop,
@@ -588,3 +590,28 @@ class ProfileVersion:
     campaign_id: str | None
     data: dict[str, Any]
     replaced_at: datetime
+
+
+@dataclass(frozen=True)
+class Conversation:
+    id: str
+    workspace_id: str | None
+    user_id: str | None
+    kind: ConversationKind
+    status: ConversationStatus
+    data: dict[str, Any]
+    created_at: datetime
+    updated_at: datetime
+    closed_at: datetime | None
+    closed_by: str | None
+    dismiss_reason: str | None
+
+
+@dataclass(frozen=True)
+class ConversationMessage:
+    id: str
+    conversation_id: str
+    author_user_id: str | None
+    from_staff: bool
+    body: str
+    created_at: datetime

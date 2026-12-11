@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from outbound.api.deps import Services, Tenant, record_activity, require, services
 from outbound.api.disclosure import is_staff
@@ -19,9 +19,11 @@ from outbound.api.schemas import (
 )
 from outbound.domain import activity as act
 from outbound.domain.credits import lead_price
-from outbound.domain.enums import ActivityCategory
+from outbound.domain.enums import ActivityCategory, ConversationKind
 from outbound.domain.permissions import Permission as P
+from outbound.logging import get_logger
 
+log = get_logger(__name__)
 router = APIRouter(prefix="/api", tags=["usage"])
 Svc = Annotated[Services, Depends(services)]
 WORK = [Depends(require(P.LEADS_WRITE))]
@@ -79,8 +81,17 @@ def request_credits(
     body: RequestCreditsIn,
     ctx: Annotated[Tenant, Depends(require(P.LEADS_READ))],
     svc: Svc,
+    request: Request,
 ) -> dict[str, str]:
     svc.usage.request_credits(ctx.user.user.id, body.amount, body.note)
+    # The same ask as a conversation on the notice board; the notices job already tells staff.
+    try:
+        request.app.state.conversations.send_request(
+            ctx.user.user.id, ctx.workspace_id, ConversationKind.CREDITS,
+            text=body.note, credits=body.amount, alert=False,
+        )  # fmt: skip
+    except Exception:
+        log.warning("credit_request_conversation_failed", exc_info=True)
     return {"detail": "Your request was sent to the team."}
 
 
