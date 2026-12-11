@@ -45,6 +45,7 @@ OPEN = {
     # Public on purpose: a person who is not a user asks to leave the directory, by email link.
     "/api/auth/remove-my-data",
     "/api/auth/remove-my-data/confirm",
+    "/api/invite-requests",  # public: asks for an invitation; 202 whatever happens
     "/api/auth/invitations/{token}",
     "/api/auth/invitations/{token}/accept",
     # A signed-in person's own account, before or beside any workspace: make one, ask to join

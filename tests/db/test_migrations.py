@@ -46,6 +46,8 @@ EXPECTED_TABLES = {
     "user_activity",
     # migration 0056: grouped platform issues
     "platform_issues",
+    # migration 0064: requests for an invitation
+    "invite_requests",
     # migration 0057: shared call cache
     "shared_call_cache",
     "directory_answers",
@@ -120,8 +122,8 @@ def test_there_is_a_check_constraint_for_every_enum_column() -> None:
     # 0039: lead_plans.choice; 0041: workspaces.country_rules; 0042: lead_charges.part
     # 0044: workspaces.kind; 0045: candidate_sources.kind; 0049: lead_outcomes.outcome
     # 0055: user_activity.{workspace_kind, category, channel}
-    # 0056: platform_issues.kind
-    assert len(_enum_columns()) == 63
+    # 0056: platform_issues.kind; 0064: invite_requests.{kind, status}
+    assert len(_enum_columns()) == 65
 
 
 @pytest.fixture(scope="module")

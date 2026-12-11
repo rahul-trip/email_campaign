@@ -74,6 +74,7 @@ def test_migration_0055_schema_checks_and_downgrade(fresh_url: str) -> None:
             # Tables made by later migrations are not in this revision yet.
             later = {
                 "platform_issues",
+                "invite_requests",
                 "shared_call_cache",
                 "directory_answers",
                 "directory_answer_keys",

@@ -383,6 +383,14 @@ class JoinRequestStatus(StrEnum):
     REJECTED = "rejected"
 
 
+class InviteRequestStatus(StrEnum):
+    """A stranger's request for an invitation, decided by platform staff."""
+
+    OPEN = "open"
+    APPROVED = "approved"
+    DISMISSED = "dismissed"
+
+
 class NotificationKind(StrEnum):
     """What an in-app notification is about."""
 

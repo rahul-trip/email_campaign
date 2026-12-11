@@ -965,6 +965,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/invite-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invite Requests */
+        get: operations["invite_requests_api_admin_invite_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/invite-requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Invite Request
+         * @description Only sends the normal platform invitation; it makes no workspace.
+         */
+        post: operations["approve_invite_request_api_admin_invite_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/invite-requests/{request_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Invite Request
+         * @description Closes the request. Nothing is sent.
+         */
+        post: operations["dismiss_invite_request_api_admin_invite_requests__request_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/models/default": {
         parameters: {
             query?: never;
@@ -2952,6 +3009,28 @@ export interface paths {
          * @description A new secret, shown this once. Senders using the old one are refused from now on.
          */
         post: operations["rotate_webhook_secret_api_integrations_webhook_rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invite-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Invite
+         * @description Public. The answer is 202 with no body whatever happened to the request (stored, already
+         *     asked, or the address already has an account), so it never says who is known. A filled
+         *     ``company_hp`` is a bot: answered the same, stored never.
+         */
+        post: operations["request_invite_api_invite_requests_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7310,6 +7389,59 @@ export interface components {
              * @enum {string}
              */
             role?: "admin" | "member";
+        };
+        /** InviteRequestDismissIn */
+        InviteRequestDismissIn: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * InviteRequestIn
+         * @description Public. ``company_hp`` is a hidden field only a bot fills in.
+         */
+        InviteRequestIn: {
+            /** Company Hp */
+            company_hp?: string | null;
+            /** Email */
+            email: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Website */
+            website?: string | null;
+        };
+        /** InviteRequestOut */
+        InviteRequestOut: {
+            /** Already Invited */
+            already_invited: boolean;
+            /** Already User */
+            already_user: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Dismiss Reason */
+            dismiss_reason: string | null;
+            /** Email */
+            email: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /** Status */
+            status: string;
+            /** Website */
+            website: string | null;
         };
         /** JoinCodeOut */
         JoinCodeOut: {
@@ -12566,6 +12698,99 @@ export interface operations {
             };
         };
     };
+    invite_requests_api_admin_invite_requests_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteRequestOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_invite_request_api_admin_invite_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_invite_request_api_admin_invite_requests__request_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRequestDismissIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     choose_models_api_admin_models_default_put: {
         parameters: {
             query?: never;
@@ -16119,6 +16344,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookSecretOut"];
+                };
+            };
+        };
+    };
+    request_invite_api_invite_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

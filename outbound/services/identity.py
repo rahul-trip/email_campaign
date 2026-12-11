@@ -27,6 +27,7 @@ from outbound.domain import activity as act
 from outbound.domain.entities import (
     ApiToken,
     AuthToken,
+    InviteRequest,
     JoinRequest,
     Membership,
     Notification,
@@ -37,6 +38,7 @@ from outbound.domain.enums import (
     ActivityCategory,
     ApiTokenKind,
     AuthTokenPurpose,
+    InviteRequestStatus,
     JoinRequestStatus,
     MembershipRole,
     NotificationKind,
@@ -246,6 +248,8 @@ class IdentityService:
         # Checking a reset link: a page load or two per token, many more per client.
         self._reset_check_limit = LinkRequestLimit(per_address=20, per_client=60)
         self._staff_reset_limit = LinkRequestLimit()  # per address only: staff are signed in
+        # Asking for an invitation: a few a day from one client, never stored (kept in memory).
+        self._invite_request_limit = LinkRequestLimit(per_address=3, per_client=5, window=3600.0)
         self.activity = ActivityRecorder(identity)
 
     # ------------------------------------------------------------------ sessions
@@ -660,6 +664,7 @@ class IdentityService:
         with self._identity() as ids:
             found = self._usable(ids, token, AuthTokenPurpose.REMOVE_DATA)
             ids.tokens.use(found.id)
+            ids.invite_requests.delete_for_email(found.email)
             ids.commit()
         with self._platform() as directory:
             directory.directory.remove_address(found.email)
@@ -1177,6 +1182,90 @@ class IdentityService:
             ids.tokens.revoke(invitation.id)
             ids.audit.record("invitation_revoked", actor_user_id=by)
             ids.commit()
+
+    # ------------------------------------------------------------------ invitation requests
+
+    def request_invite(
+        self,
+        *,
+        email: str,
+        name: str,
+        kind: WorkspaceKind,
+        website: str | None,
+        note: str | None,
+        client: str | None,
+    ) -> InviteRequest | None:
+        """A stranger asks for an invitation. Returns the new request, or None when nothing was
+        stored (the address has an account, an invitation or an open request). The caller
+        answers the same either way. Over the limit it refuses (429). The client address is
+        used for the limit only and is never stored or logged."""
+        address = normalise_email(email)
+        if not self._invite_request_limit.allow(address, client):
+            raise IdentityError(429, "too_many_attempts", "Too many requests. Try again later.")
+        with self._identity() as ids:
+            if (
+                ids.users.by_email(address) is not None
+                or ids.invite_requests.has_open(address)
+                or any(i.email == address for i in ids.tokens.pending_platform_invites(utcnow()))
+            ):
+                return None
+            created = ids.invite_requests.add(address, name, kind, website, note)
+            ids.commit()
+        self.activity.record(
+            act.INVITE_REQUESTED, ActivityCategory.AUTH, properties={"kind": kind.value}
+        )
+        return created
+
+    def invite_requests(
+        self, status: InviteRequestStatus | None
+    ) -> list[tuple[InviteRequest, bool, bool]]:
+        """Requests, newest first, each with whether the address already has an account and
+        whether an invitation to it is waiting."""
+        with self._identity() as ids:
+            invited = {i.email for i in ids.tokens.pending_platform_invites(utcnow())}
+            return [
+                (r, ids.users.by_email(r.email) is not None, r.email in invited)
+                for r in ids.invite_requests.recent(status)
+            ]
+
+    def approve_invite_request(self, request_id: str, *, by: str) -> None:
+        """Send the normal platform invitation, then mark the request approved."""
+        with self._identity() as ids:
+            found = ids.invite_requests.get(request_id)
+        if found.status is not InviteRequestStatus.OPEN:
+            raise IdentityError(409, "already_decided", "That request was already decided.")
+        self.invite_to_platform(found.email, by=by)  # 409 when the address has an account
+        with self._identity() as ids:
+            ids.invite_requests.decide(request_id, InviteRequestStatus.APPROVED, by=by, reason=None)
+            ids.audit.record(
+                "invite_request_approved", actor_user_id=by,
+                target_type="invite_request", target_id=request_id,
+            )  # fmt: skip
+            ids.commit()
+        self.activity.record(
+            act.INVITE_REQUEST_APPROVED, ActivityCategory.ADMIN, user_id=by,
+            properties={"kind": found.kind.value},
+        )  # fmt: skip
+
+    def dismiss_invite_request(self, request_id: str, *, by: str, reason: str | None) -> None:
+        """Close a request without sending anything. The reason stays on the row and in the
+        audit log."""
+        with self._identity() as ids:
+            found = ids.invite_requests.get(request_id)
+            if found.status is not InviteRequestStatus.OPEN:
+                raise IdentityError(409, "already_decided", "That request was already decided.")
+            ids.invite_requests.decide(
+                request_id, InviteRequestStatus.DISMISSED, by=by, reason=reason
+            )
+            ids.audit.record(
+                "invite_request_dismissed", actor_user_id=by,
+                target_type="invite_request", target_id=request_id, note=reason,
+            )  # fmt: skip
+            ids.commit()
+        self.activity.record(
+            act.INVITE_REQUEST_DISMISSED, ActivityCategory.ADMIN, user_id=by,
+            properties={"kind": found.kind.value},
+        )  # fmt: skip
 
     # ------------------------------------------------------------------ making or joining one
 

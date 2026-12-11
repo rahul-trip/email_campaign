@@ -59,6 +59,7 @@ from outbound.domain.enums import (
     ImportRowStatus,
     ImportSource,
     InboundCategory,
+    InviteRequestStatus,
     JoinRequestStatus,
     LeadChargePart,
     LeadOutcome,
@@ -836,6 +837,32 @@ class JoinRequestRow(Identified, Base):
     decided_by: Mapped[str | None] = mapped_column(String(36))  # a user id
     decided_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+
+
+class InviteRequestRow(Identified, Base):
+    """A stranger asking for an invitation (0064). Platform table: no workspace, no row-level
+    security. Holds the address they gave, so it is deleted 90 days after a decision."""
+
+    __tablename__ = "invite_requests"
+    __table_args__ = (
+        Index(
+            "uq_invite_requests_open", "email", unique=True,
+            sqlite_where=text("status = 'open'"), postgresql_where=text("status = 'open'"),
+        ),
+    )  # fmt: skip
+
+    email: Mapped[str] = mapped_column(String(320))  # stored lower-cased
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[WorkspaceKind] = mapped_column(enum_type(WorkspaceKind, "invite_request_kind"))
+    website: Mapped[str | None] = mapped_column(String(300))
+    note: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[InviteRequestStatus] = mapped_column(
+        enum_type(InviteRequestStatus, "invite_request_status"), default=InviteRequestStatus.OPEN
+    )
+    dismiss_reason: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    decided_by: Mapped[str | None] = mapped_column(String(36))  # a user id
 
 
 class NotificationRow(Identified, Base):

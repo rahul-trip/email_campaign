@@ -147,6 +147,8 @@ class ActivityNotifier:
         """Forget notifications older than 90 days (a periodic job of the worker)."""
         with self._identity() as ids:
             removed = ids.notifications.prune(self._now() - KEEP)
+            # Invitation requests hold an address: gone 90 days after they were decided.
+            removed += ids.invite_requests.prune(self._now() - KEEP)
             ids.commit()
         return removed
 

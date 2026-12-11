@@ -30,6 +30,7 @@ from outbound.domain.enums import (
     EntityType,
     FailureKind,
     HoldReason,
+    InviteRequestStatus,
     JoinRequestStatus,
     LeadOutcome,
     LegalEntityType,
@@ -429,6 +430,21 @@ class JoinRequest:
     decided_by: str | None
     decided_at: datetime | None
     created_at: datetime
+
+
+@dataclass(frozen=True)
+class InviteRequest:
+    id: str
+    email: str
+    name: str
+    kind: WorkspaceKind
+    website: str | None
+    note: str | None
+    status: InviteRequestStatus
+    dismiss_reason: str | None
+    created_at: datetime
+    decided_at: datetime | None
+    decided_by: str | None
 
 
 @dataclass(frozen=True)

@@ -68,6 +68,8 @@ from outbound.api.schemas import (
     GrantedOut,
     GrantIn,
     GrantOut,
+    InviteRequestDismissIn,
+    InviteRequestOut,
     KeyCheckOut,
     KeysAddedOut,
     LlmChargeOut,
@@ -112,6 +114,7 @@ from outbound.domain.entitlements import Grant, Plan
 from outbound.domain.enums import (
     ActivityCategory,
     ActivityChannel,
+    InviteRequestStatus,
     MembershipRole,
     PlatformRole,
     UserStatus,
@@ -1324,3 +1327,53 @@ def revoke_platform_invitation(
 ) -> list[PlatformInvitationOut]:
     ids.revoke_platform_invite(invitation_id, by=staff.user.id)
     return platform_invitations(staff, ids)
+
+
+# ---- requests for an invitation, made on the public page
+
+
+@router.get("/invite-requests", response_model=list[InviteRequestOut])
+def invite_requests(
+    _: Reader,
+    ids: Annotated[IdentityService, Depends(identity)],
+    status: str | None = "open",
+) -> list[InviteRequestOut]:
+    try:
+        wanted = InviteRequestStatus(status) if status else None
+    except ValueError:
+        raise AdminError(422, "invalid_status", "Status is open, approved or dismissed.") from None
+    return [
+        InviteRequestOut(
+            id=r.id, email=r.email, name=r.name, kind=r.kind.value, website=r.website,
+            note=r.note, status=r.status.value, dismiss_reason=r.dismiss_reason,
+            created_at=r.created_at, decided_at=r.decided_at,
+            already_user=user, already_invited=invited,
+        )
+        for r, user, invited in ids.invite_requests(wanted)
+    ]  # fmt: skip
+
+
+@router.post("/invite-requests/{request_id}/approve", status_code=204)
+def approve_invite_request(
+    request_id: str, staff: Writer, ids: Annotated[IdentityService, Depends(identity)]
+) -> None:
+    """Only sends the normal platform invitation; it makes no workspace."""
+    try:
+        ids.approve_invite_request(request_id, by=staff.user.id)
+    except IdentityError as error:
+        raise AdminError(error.status, error.code, error.detail) from None
+
+
+@router.post("/invite-requests/{request_id}/dismiss", status_code=204)
+def dismiss_invite_request(
+    request_id: str,
+    body: InviteRequestDismissIn,
+    staff: Writer,
+    ids: Annotated[IdentityService, Depends(identity)],
+) -> None:
+    """Closes the request. Nothing is sent."""
+    reason = (body.reason or "").strip() or None
+    try:
+        ids.dismiss_invite_request(request_id, by=staff.user.id, reason=reason)
+    except IdentityError as error:
+        raise AdminError(error.status, error.code, error.detail) from None

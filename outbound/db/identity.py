@@ -21,6 +21,7 @@ from outbound.db.models import (
     ApiTokenRow,
     AuditRow,
     AuthTokenRow,
+    InviteRequestRow,
     JoinRequestRow,
     MembershipRow,
     NotificationRow,
@@ -38,6 +39,7 @@ from outbound.domain.activity import sanitize_attribution, sanitize_properties
 from outbound.domain.entities import (
     ApiToken,
     AuthToken,
+    InviteRequest,
     JoinRequest,
     LoginSession,
     Membership,
@@ -52,6 +54,7 @@ from outbound.domain.enums import (
     ActivityChannel,
     ApiTokenKind,
     AuthTokenPurpose,
+    InviteRequestStatus,
     JoinRequestStatus,
     MembershipRole,
     NotificationKind,
@@ -1558,6 +1561,72 @@ class UserActivityRepository:
         return int(getattr(result, "rowcount", 0) or 0)
 
 
+class InviteRequestRepository:
+    """Requests for an invitation (platform table). Emails are stored lower-cased."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def has_open(self, email: str) -> bool:
+        return (
+            self._session.scalar(
+                select(InviteRequestRow.id).where(
+                    InviteRequestRow.email == normalise_email(email),
+                    InviteRequestRow.status == InviteRequestStatus.OPEN,
+                )
+            )
+            is not None
+        )
+
+    def add(
+        self, email: str, name: str, kind: WorkspaceKind, website: str | None, note: str | None
+    ) -> InviteRequest:
+        row = InviteRequestRow(
+            email=normalise_email(email), name=name, kind=kind, website=website, note=note
+        )
+        self._session.add(row)
+        self._session.flush()
+        return snapshot(row, InviteRequest)
+
+    def get(self, request_id: str) -> InviteRequest:
+        row = self._session.get(InviteRequestRow, request_id)
+        if row is None:
+            raise NotFound(f"invite request {request_id}")
+        return snapshot(row, InviteRequest)
+
+    def recent(self, status: InviteRequestStatus | None, limit: int = 200) -> list[InviteRequest]:
+        stmt = select(InviteRequestRow).order_by(InviteRequestRow.created_at.desc()).limit(limit)
+        if status is not None:
+            stmt = stmt.where(InviteRequestRow.status == status)
+        return [snapshot(r, InviteRequest) for r in self._session.scalars(stmt)]
+
+    def decide(
+        self, request_id: str, status: InviteRequestStatus, *, by: str | None, reason: str | None
+    ) -> None:
+        row = self._session.get(InviteRequestRow, request_id)
+        if row is None:
+            raise NotFound(f"invite request {request_id}")
+        row.status, row.decided_by, row.decided_at = status, by, utcnow()
+        row.dismiss_reason = reason
+        self._session.flush()
+
+    def delete_for_email(self, email: str) -> int:
+        result = self._session.execute(
+            delete(InviteRequestRow).where(InviteRequestRow.email == normalise_email(email))
+        )
+        return int(getattr(result, "rowcount", 0) or 0)
+
+    def prune(self, decided_before: datetime) -> int:
+        """Delete decided requests whose decision is older than ``decided_before``."""
+        result = self._session.execute(
+            delete(InviteRequestRow).where(
+                InviteRequestRow.status != InviteRequestStatus.OPEN,
+                InviteRequestRow.decided_at < decided_before,
+            )
+        )
+        return int(getattr(result, "rowcount", 0) or 0)
+
+
 class IdentityUnitOfWork:
     session: Session
 
@@ -1576,6 +1645,7 @@ class IdentityUnitOfWork:
         self.audit = AuditRepository(self.session)
         self.activity = UserActivityRepository(self.session)
         self.join_requests = JoinRequestRepository(self.session)
+        self.invite_requests = InviteRequestRepository(self.session)
         self.notifications = NotificationRepository(self.session)
         return self
 
