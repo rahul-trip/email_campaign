@@ -79,3 +79,9 @@ RETIRED_KEPT_DAYS = 30
 def mask(last4: str) -> str:
     """How a key is shown anywhere but the explicit reveal."""
     return f"••••{last4}" if last4 else "not set"
+
+
+def is_model_provider(name: str) -> bool:
+    """A ledger provider name that is the language model's (its provider preset), so whatever no
+    vendor and no free service claims. The same rule as ``VendorService._spend``."""
+    return name not in BY_CODE and name not in FREE_SERVICES

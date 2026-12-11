@@ -82,6 +82,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/analytics/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Costs */
+        get: operations["costs_api_admin_analytics_costs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/analytics/keys": {
         parameters: {
             query?: never;
@@ -4901,6 +4918,50 @@ export interface components {
             /** Workspaces */
             workspaces: string[];
         };
+        /** AnalyticsCostsOut */
+        AnalyticsCostsOut: {
+            /** Credit Value Micro Usd */
+            credit_value_micro_usd: number;
+            /** Credits Milli */
+            credits_milli: number;
+            /** Days */
+            days: number;
+            /** Kind */
+            kind?: string | null;
+            /** Leads Reached */
+            leads_reached: number;
+            /** Leads Researched */
+            leads_researched: number;
+            /** List Value Micro Usd */
+            list_value_micro_usd: number;
+            /** Model Micro Usd */
+            model_micro_usd: number;
+            /** Outside Leads Micro Usd */
+            outside_leads_micro_usd: number;
+            /** Per Reached Micro Usd */
+            per_reached_micro_usd?: number | null;
+            /** Per Researched Micro Usd */
+            per_researched_micro_usd?: number | null;
+            /** Providers */
+            providers: components["schemas"]["CostProviderOut"][];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Total Micro Usd */
+            total_micro_usd: number;
+            /** Unpriced Model Calls */
+            unpriced_model_calls: number;
+            /** Unpriced Model Tokens */
+            unpriced_model_tokens: number;
+            /** Vendor Micro Usd */
+            vendor_micro_usd: number;
+            /** Workspace Id */
+            workspace_id?: string | null;
+            /** Workspaces */
+            workspaces: components["schemas"]["CostWorkspaceOut"][];
+        };
         /** AnalyticsKeysOut */
         AnalyticsKeysOut: {
             /** Days */
@@ -5779,6 +5840,42 @@ export interface components {
             prospects: number;
             /** Total */
             total: number;
+        };
+        /** CostProviderOut */
+        CostProviderOut: {
+            /** Cache Hits */
+            cache_hits: number;
+            /** Cost Micro Usd */
+            cost_micro_usd: number;
+            /** Is Model */
+            is_model: boolean;
+            /** Paid Calls */
+            paid_calls: number;
+            /** Provider */
+            provider: string;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+        };
+        /** CostWorkspaceOut */
+        CostWorkspaceOut: {
+            /** Credits Milli */
+            credits_milli: number;
+            /** Model Micro Usd */
+            model_micro_usd: number;
+            /** Name */
+            name: string;
+            /** Per Lead Micro Usd */
+            per_lead_micro_usd?: number | null;
+            /** Reached */
+            reached: number;
+            /** Researched */
+            researched: number;
+            /** Total Micro Usd */
+            total_micro_usd: number;
+            /** Vendor Micro Usd */
+            vendor_micro_usd: number;
+            /** Workspace Id */
+            workspace_id: string;
         };
         /** CountryRulesIn */
         CountryRulesIn: {
@@ -10304,6 +10401,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivitySummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    costs_api_admin_analytics_costs_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                workspace_id?: string | null;
+                kind?: components["schemas"]["WorkspaceKind"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsCostsOut"];
                 };
             };
             /** @description Validation Error */

@@ -665,6 +665,140 @@
         "title": "AdminUserOut",
         "type": "object"
       },
+      "AnalyticsCostsOut": {
+        "properties": {
+          "credit_value_micro_usd": {
+            "title": "Credit Value Micro Usd",
+            "type": "integer"
+          },
+          "credits_milli": {
+            "title": "Credits Milli",
+            "type": "integer"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "leads_reached": {
+            "title": "Leads Reached",
+            "type": "integer"
+          },
+          "leads_researched": {
+            "title": "Leads Researched",
+            "type": "integer"
+          },
+          "list_value_micro_usd": {
+            "title": "List Value Micro Usd",
+            "type": "integer"
+          },
+          "model_micro_usd": {
+            "title": "Model Micro Usd",
+            "type": "integer"
+          },
+          "outside_leads_micro_usd": {
+            "title": "Outside Leads Micro Usd",
+            "type": "integer"
+          },
+          "per_reached_micro_usd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Reached Micro Usd"
+          },
+          "per_researched_micro_usd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Researched Micro Usd"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/CostProviderOut"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "total_micro_usd": {
+            "title": "Total Micro Usd",
+            "type": "integer"
+          },
+          "unpriced_model_calls": {
+            "title": "Unpriced Model Calls",
+            "type": "integer"
+          },
+          "unpriced_model_tokens": {
+            "title": "Unpriced Model Tokens",
+            "type": "integer"
+          },
+          "vendor_micro_usd": {
+            "title": "Vendor Micro Usd",
+            "type": "integer"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "workspaces": {
+            "items": {
+              "$ref": "#/components/schemas/CostWorkspaceOut"
+            },
+            "title": "Workspaces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "since",
+          "model_micro_usd",
+          "vendor_micro_usd",
+          "total_micro_usd",
+          "leads_researched",
+          "leads_reached",
+          "credits_milli",
+          "outside_leads_micro_usd",
+          "unpriced_model_calls",
+          "unpriced_model_tokens",
+          "credit_value_micro_usd",
+          "list_value_micro_usd",
+          "workspaces",
+          "providers"
+        ],
+        "title": "AnalyticsCostsOut",
+        "type": "object"
+      },
       "AnalyticsKeysOut": {
         "properties": {
           "days": {
@@ -3463,6 +3597,103 @@
           "paid_calls"
         ],
         "title": "CostOut",
+        "type": "object"
+      },
+      "CostProviderOut": {
+        "properties": {
+          "cache_hits": {
+            "title": "Cache Hits",
+            "type": "integer"
+          },
+          "cost_micro_usd": {
+            "title": "Cost Micro Usd",
+            "type": "integer"
+          },
+          "is_model": {
+            "title": "Is Model",
+            "type": "boolean"
+          },
+          "paid_calls": {
+            "title": "Paid Calls",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "unpriced_calls": {
+            "title": "Unpriced Calls",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "provider",
+          "is_model",
+          "paid_calls",
+          "cache_hits",
+          "cost_micro_usd",
+          "unpriced_calls"
+        ],
+        "title": "CostProviderOut",
+        "type": "object"
+      },
+      "CostWorkspaceOut": {
+        "properties": {
+          "credits_milli": {
+            "title": "Credits Milli",
+            "type": "integer"
+          },
+          "model_micro_usd": {
+            "title": "Model Micro Usd",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "per_lead_micro_usd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Lead Micro Usd"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          },
+          "researched": {
+            "title": "Researched",
+            "type": "integer"
+          },
+          "total_micro_usd": {
+            "title": "Total Micro Usd",
+            "type": "integer"
+          },
+          "vendor_micro_usd": {
+            "title": "Vendor Micro Usd",
+            "type": "integer"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "name",
+          "researched",
+          "reached",
+          "credits_milli",
+          "model_micro_usd",
+          "vendor_micro_usd",
+          "total_micro_usd"
+        ],
+        "title": "CostWorkspaceOut",
         "type": "object"
       },
       "CountryRulesIn": {
@@ -16998,6 +17229,84 @@
           }
         },
         "summary": "Activity Summary",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/analytics/costs": {
+      "get": {
+        "operationId": "costs_api_admin_analytics_costs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 36,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkspaceKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsCostsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Costs",
         "tags": [
           "admin"
         ]

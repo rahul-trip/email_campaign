@@ -8,7 +8,7 @@ import { X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../../api/client";
 import { cx } from "../../lib/cx";
-import { usd } from "../../lib/format";
+import { credits, usd } from "../../lib/format";
 import { Empty } from "../../ui/core";
 import { Gate, SortTh, Table, Td, Th, useSort } from "../kit";
 import { BarsChart, LinesChart, Spark, StackedChart, ZoomBar, colorAt, type Series } from "./charts";
@@ -813,6 +813,119 @@ function ModelsBody({ data, setCsv }: { data: Schemas["AnalyticsModelsOut"]; set
               <Td label="p95" className={num}>
                 {seconds(t.p95_ms)}
               </Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ costs
+
+export function CostsTab(f: TabProps) {
+  const q = useQuery({
+    queryKey: ["admin", "analytics", "costs", f.days, f.workspace, f.kind],
+    queryFn: () => ok(client.GET("/api/admin/analytics/costs", { params: { query: query(f) } })),
+  });
+  useEffect(() => {
+    if (q.dataUpdatedAt) f.onLoaded(q.dataUpdatedAt);
+  }, [q.dataUpdatedAt, f]);
+  return <Gate query={q} rows={6}>{(data) => <CostsBody data={data} setCsv={f.setCsv} />}</Gate>;
+}
+
+const perLead = (micro: number | null | undefined) => (micro == null ? "–" : usd(micro));
+
+function CostsBody({ data, setCsv }: { data: Schemas["AnalyticsCostsOut"]; setCsv: TabProps["setCsv"] }) {
+  const names = useNames();
+  const sort = useSort<(typeof data.workspaces)[number]>(
+    {
+      name: (w) => w.name,
+      researched: (w) => w.researched,
+      reached: (w) => w.reached,
+      credits: (w) => w.credits_milli,
+      model: (w) => w.model_micro_usd,
+      vendor: (w) => w.vendor_micro_usd,
+      total: (w) => w.total_micro_usd,
+      perLead: (w) => w.per_lead_micro_usd,
+    },
+    { key: "total", dir: "descending" },
+  );
+  const rows = sort.apply(data.workspaces);
+  useCsv(setCsv, {
+    name: "costs",
+    headers: ["Workspace", "Leads researched", "Leads reached", "AI credits charged", "Model USD", "Vendor USD", "Total USD", "USD per researched lead"],
+    rows: rows.map((w) => [w.name, w.researched, w.reached, (w.credits_milli / 1000).toFixed(3), (w.model_micro_usd / 1e6).toFixed(4), (w.vendor_micro_usd / 1e6).toFixed(4), (w.total_micro_usd / 1e6).toFixed(4), w.per_lead_micro_usd == null ? null : (w.per_lead_micro_usd / 1e6).toFixed(4)]),
+  });
+  const unpriced = data.unpriced_model_calls;
+  return (
+    <>
+      <Tiles>
+        <Figure label="Total cost" value={usd(data.total_micro_usd)} hint={`${usd(data.model_micro_usd)} models · ${usd(data.vendor_micro_usd)} vendors`} />
+        <Figure label="Per researched lead" value={perLead(data.per_researched_micro_usd)} hint={`${int(data.leads_researched)} leads researched`} />
+        <Figure label="Per reached lead" value={perLead(data.per_reached_micro_usd)} hint={`${int(data.leads_reached)} leads reached`} />
+        <Figure label="Outside leads" value={usd(data.outside_leads_micro_usd)} hint="Discovery, setup and briefs" />
+      </Tiles>
+      <Tiles>
+        <Figure label="Credits charged" value={credits(data.credits_milli, false)} hint="Charged to customers for leads" />
+        <Figure label="Worth at list value" value={usd(data.list_value_micro_usd)} hint={`Against ${usd(data.total_micro_usd)} of cost`} />
+        <Figure label="Margin at list value" value={usd(data.list_value_micro_usd - data.total_micro_usd)} tone={data.list_value_micro_usd < data.total_micro_usd ? "error" : undefined} hint="Credits at list value minus cost" />
+        <Figure label="Model calls with no price" value={int(unpriced)} tone={unpriced > 0 ? "error" : undefined} hint={unpriced > 0 ? `${int(data.unpriced_model_tokens)} tokens, counted as $0` : "Every paid model call is priced"} />
+      </Tiles>
+      <p className="mb-4 text-small text-muted">Nobody pays money yet, so credits are valued at the credit&apos;s list value ({usd(data.credit_value_micro_usd)} each).{unpriced > 0 && " Model calls with no price recorded are not free: their cost is missing from the totals."}</p>
+      <h3 className="mb-2 text-heading font-semibold text-ink">Workspaces</h3>
+      {rows.length === 0 ? (
+        <Empty title="No cost in this period">Try a longer period, or all workspaces.</Empty>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <SortTh label="Workspace" id="name" s={sort} />
+              <SortTh label="Researched" id="researched" s={sort} className="text-right" />
+              <SortTh label="Reached" id="reached" s={sort} className="text-right" />
+              <SortTh label="Credits charged" id="credits" s={sort} className="text-right" />
+              <SortTh label="Models" id="model" s={sort} className="text-right" />
+              <SortTh label="Vendors" id="vendor" s={sort} className="text-right" />
+              <SortTh label="Total" id="total" s={sort} className="text-right" />
+              <SortTh label="Per lead" id="perLead" s={sort} className="text-right" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((w) => (
+              <tr key={w.workspace_id}>
+                <Td label="Workspace">{w.name || w.workspace_id}</Td>
+                <Td label="Researched" className={num}>{int(w.researched)}</Td>
+                <Td label="Reached" className={num}>{int(w.reached)}</Td>
+                <Td label="Credits charged" className={num}>{credits(w.credits_milli, false)}</Td>
+                <Td label="Models" className={num}>{usd(w.model_micro_usd)}</Td>
+                <Td label="Vendors" className={num}>{usd(w.vendor_micro_usd)}</Td>
+                <Td label="Total" className={num}>{usd(w.total_micro_usd)}</Td>
+                <Td label="Per lead" className={num}>{perLead(w.per_lead_micro_usd)}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      <h3 className="mb-2 mt-6 text-heading font-semibold text-ink">Providers</h3>
+      <Table>
+        <thead>
+          <tr>
+            <Th>Provider</Th>
+            <Th className="text-right">Paid calls</Th>
+            <Th className="text-right">Reused answers</Th>
+            <Th className="text-right">Cost</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.providers.map((p) => (
+            <tr key={p.provider}>
+              <Td label="Provider">
+                {p.is_model ? `Model (${p.provider})` : names(p.provider)}
+                {p.unpriced_calls > 0 && <span className="ml-2 text-small text-error">{int(p.unpriced_calls)} with no price</span>}
+              </Td>
+              <Td label="Paid calls" className={num}>{int(p.paid_calls)}</Td>
+              <Td label="Reused answers" className={num}>{int(p.cache_hits)}</Td>
+              <Td label="Cost" className={num}>{usd(p.cost_micro_usd)}</Td>
             </tr>
           ))}
         </tbody>

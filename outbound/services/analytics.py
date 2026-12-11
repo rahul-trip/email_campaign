@@ -16,7 +16,8 @@ from outbound.db.analytics import CallBucket, Scope, percentile
 from outbound.db.platform import PlatformUnitOfWorkFactory
 from outbound.db.types import utcnow
 from outbound.domain.directory import DIRECTORY
-from outbound.domain.enums import CallOutcome, CandidateVerdict, WorkspaceKind
+from outbound.domain.enums import CallOutcome, CandidateVerdict, LeadChargePart, WorkspaceKind
+from outbound.domain.vendors import is_model_provider
 from outbound.services.vendors import VendorService
 
 FINDS, VERIFIES, RESOLVES = "find", "verify", "resolve"
@@ -305,6 +306,75 @@ class AnalyticsService:
             "refusing_since": refusing_since,
             "working_since": working_since,
         }
+
+    # ------------------------------------------------------------------ costs
+
+    def costs(
+        self, days: int, workspace_id: str | None, kind: WorkspaceKind | None
+    ) -> dict[str, Any]:
+        """What the platform paid, per lead and per workspace, against what leads were charged.
+        The credit's list value is a rate, not money anyone has paid yet."""
+        scope = self.scope(days, workspace_id, kind)
+        with self._platform() as p:
+            cells, charges, names = p.analytics.costs(scope)
+            rate = p.settings.get()[0].credit_value_micro_usd
+        rows: dict[str, dict[str, Any]] = {}
+
+        def row(ws: str) -> dict[str, Any]:
+            return rows.setdefault(ws, {
+                "workspace_id": ws, "name": names.get(ws, ""), "researched": 0, "reached": 0,
+                "credits_milli": 0, "model_micro_usd": 0, "vendor_micro_usd": 0,
+            })  # fmt: skip
+
+        providers: dict[str, dict[str, Any]] = {}
+        outside = unpriced_calls = unpriced_tokens = 0
+        for c in cells:
+            r = row(c.workspace_id)
+            is_model = is_model_provider(c.provider)
+            r["model_micro_usd" if is_model else "vendor_micro_usd"] += c.cost_micro_usd
+            if not c.in_lead:
+                outside += c.cost_micro_usd
+            if is_model:
+                unpriced_calls += c.unpriced_calls
+                unpriced_tokens += c.unpriced_tokens
+            t = providers.setdefault(c.provider, {
+                "provider": c.provider, "is_model": is_model, "paid_calls": 0, "cache_hits": 0,
+                "cost_micro_usd": 0, "unpriced_calls": 0,
+            })  # fmt: skip
+            t["paid_calls"] += c.paid_calls
+            t["cache_hits"] += c.cache_hits
+            t["cost_micro_usd"] += c.cost_micro_usd
+            t["unpriced_calls"] += c.unpriced_calls if is_model else 0
+        for g in charges:
+            r = row(g.workspace_id)
+            r["researched" if g.part is LeadChargePart.RESEARCHED else "reached"] += g.leads
+            r["credits_milli"] += g.credits_milli
+        for r in rows.values():
+            r["total_micro_usd"] = r["model_micro_usd"] + r["vendor_micro_usd"]
+            r["per_lead_micro_usd"] = (
+                r["total_micro_usd"] // r["researched"] if r["researched"] else None
+            )
+        fields = ("researched", "reached", "credits_milli", "model_micro_usd", "vendor_micro_usd")
+        total = {k: sum(r[k] for r in rows.values()) for k in fields}
+        cost = total["model_micro_usd"] + total["vendor_micro_usd"]
+        per_researched = cost // total["researched"] if total["researched"] else None
+        return self._meta(scope, days) | {
+            "model_micro_usd": total["model_micro_usd"],
+            "vendor_micro_usd": total["vendor_micro_usd"],
+            "total_micro_usd": cost,
+            "leads_researched": total["researched"],
+            "leads_reached": total["reached"],
+            "credits_milli": total["credits_milli"],
+            "per_researched_micro_usd": per_researched,
+            "per_reached_micro_usd": cost // total["reached"] if total["reached"] else None,
+            "outside_leads_micro_usd": outside,
+            "unpriced_model_calls": unpriced_calls,
+            "unpriced_model_tokens": unpriced_tokens,
+            "credit_value_micro_usd": rate,
+            "list_value_micro_usd": total["credits_milli"] * rate // 1000,
+            "workspaces": sorted(rows.values(), key=lambda r: -r["total_micro_usd"]),
+            "providers": sorted(providers.values(), key=lambda t: -t["cost_micro_usd"]),
+        }  # fmt: skip
 
     def keys(
         self, days: int, workspace_id: str | None, kind: WorkspaceKind | None
