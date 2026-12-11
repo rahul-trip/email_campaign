@@ -62,7 +62,7 @@ def test_a_workspace_admin_hears_once_when_ai_credits_run_low_and_when_access_ne
     outbox: LogEmail,
 ) -> None:
     _, services = app_and_services
-    use(services, 85)  # 85 of the Free plan's 100 AI credits
+    use(services, 43)  # 43 of the Free plan's 50 AI credits
     notices.run()
     subjects = to(outbox, ADMIN)
     assert "Your AI credits are running low" in subjects
@@ -236,7 +236,7 @@ def test_every_notice_is_html_plus_text_and_staff_alerts_name_no_customer(
     api: Api, app_and_services: tuple[FastAPI, Services], notices: NoticeService, outbox: LogEmail
 ) -> None:
     _, services = app_and_services
-    use(services, 85)
+    use(services, 43)
     notices.run()
     notices.to_staff("The hunter key is being refused", "9 calls were rejected.", key="k1")
     assert outbox.sent

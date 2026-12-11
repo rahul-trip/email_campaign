@@ -39,15 +39,14 @@ def test_a_workspace_with_no_plan_row_is_unlimited_and_never_expires(
     assert quota.entitlements.seats is None and quota.access_until is None
 
 
-def test_a_new_workspace_gets_the_default_plan_for_thirty_days(
+def test_a_new_workspace_gets_the_free_plan_with_no_end(
     factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
 ) -> None:
     created = create_workspace(factory, platform, "Globex Ltd")
     quota = QuotaService(factory, created.id).quota()
     assert quota.plan.code == "free"
     assert quota.credits.allowance == 50 and quota.credits.remaining_milli == 50_000
-    assert quota.access_until is not None
-    assert timedelta(days=29) < quota.access_until - datetime.now(UTC) <= timedelta(days=30)
+    assert quota.access_until is None  # Free has no end (owner, 2026-12-11)
 
 
 def test_a_grant_an_override_and_use_change_what_is_left_at_once(
@@ -82,6 +81,9 @@ def test_access_ends_at_the_date_and_extending_it_reopens_the_workspace(
     factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
 ) -> None:
     ws = create_workspace(factory, platform, "Globex Ltd").id
+    with platform() as p:  # a plan with an end, or staff setting one
+        p.plans.set_access_until(ws, datetime.now(UTC) + timedelta(days=30))
+        p.commit()
     after = datetime.now(UTC) + timedelta(days=31)
     assert at(factory, ws, after).quota().access is AccessLevel.READ_ONLY
     assert not at(factory, ws, after).quota().engine

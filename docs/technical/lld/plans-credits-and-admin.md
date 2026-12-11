@@ -45,7 +45,7 @@ A model with no charge set uses no credits; the Language model card in the conso
 | `credits.py::credits_for(cost_micro_usd, credit_value_micro_usd)` | function | A call's dollar cost as milli-credits, rounded up; 0 for a free call |
 | `credits.py::llm_credits(input_tokens, output_tokens, per_million_in, per_million_out)` | function | A model call's milli-credits at its charge, rounded up |
 | `entitlements.py::Plan` | dataclass | `monthly_credits` (None: unlimited), `seats`, `mailboxes`, `active_campaigns`, `max_leads_per_run`, `max_prospect_budget_credits`, `features`, `access_days` |
-| `entitlements.py::FREE`, `STARTER`, `PRO`, `DEFAULT_PLANS` | `Plan` constants | 50, 2,000 and 10,000 AI credits a month; the catalog a fresh install starts with |
+| `entitlements.py::FREE`, `STARTER`, `PRO`, `DEFAULT_PLANS` | `Plan` constants | 50, 2,000 and 10,000 AI credits a month, none with an end date (`access_days` None; Free had 30 days before decision 111); the catalog a fresh install starts with |
 | `entitlements.py::UNLIMITED` | `Plan` constant | No limits; for workspaces with no plan row and the platform's own use |
 | `entitlements.py::Override` | dataclass | One customer-specific change: `monthly_credits`, `seats`, `mailboxes`, `active_campaigns`, `max_leads_per_run`, `max_prospect_budget`, `feature.<name>` |
 | `entitlements.py::Grant` | dataclass | Extra AI credits, added to each period's allowance while active; `step` is set only on grants made before migration 0029 |

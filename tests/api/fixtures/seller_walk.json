@@ -4184,7 +4184,7 @@
  "/api/usage": {
   "json": {
    "access": "full",
-   "access_until": "<time>",
+   "access_until": null,
    "active_campaigns": 1,
    "announcement": "",
    "breakdown": [

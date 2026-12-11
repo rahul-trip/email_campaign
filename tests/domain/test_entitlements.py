@@ -46,7 +46,7 @@ def grant(amount: int, **kw: object) -> Grant:
 def test_there_are_three_plans_free_starter_and_pro_each_with_more_ai_credits() -> None:
     assert [p.code for p in DEFAULT_PLANS] == ["free", "starter", "pro"]
     assert FREE.monthly_credits < STARTER.monthly_credits < PRO.monthly_credits  # type: ignore[operator]
-    assert FREE.access_days == 30 and STARTER.access_days is None and PRO.access_days is None
+    assert FREE.access_days is None and STARTER.access_days is None and PRO.access_days is None
     assert UNLIMITED.monthly_credits is None
 
 
