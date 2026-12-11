@@ -235,25 +235,31 @@ function Editor({ campaign }: { campaign: Campaign }) {
           </Notice>
         )}
 
-        <Section icon={FileText} title="Name and summary" summary={form.summary.trim() || form.name} open={!form.summary.trim() || !!suggested}>
-          <div className="space-y-4">
-            <Field
-              label="Name"
-              hint={
-                suggested && form.name === start.name ? (
-                  <>
-                    Nobody named it yet. Suggested: <strong className="font-semibold text-ink">{suggested}</strong>{" "}
-                    <button type="button" className="min-h-6 font-semibold text-primary underline" onClick={() => set({ name: suggested })}>
-                      Use this name
-                    </button>
-                  </>
-                ) : undefined
-              }
-            >{(p) => <Input {...p} value={form.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
-            <Field label="In short" hint={`Who you want, in plain words. Research and the ${words.score.toLowerCase()} read it.`}>
-              {(p) => <textarea {...p} rows={3} value={form.summary} onChange={(e) => set({ summary: e.target.value })} className="min-h-24 w-full rounded-control border border-line-strong bg-surface px-3 py-2 text-body text-ink hover:border-ink-2 focus-visible:border-primary" />}
-            </Field>
-          </div>
+        {/* The name is always in sight: folded away, nobody found where to change it. */}
+        <Card className="p-5">
+          <Field
+            label="Name"
+            hint={
+              suggested && form.name === start.name ? (
+                <>
+                  Nobody named it yet. Suggested: <strong className="font-semibold text-ink">{suggested}</strong>{" "}
+                  <button type="button" className="min-h-6 font-semibold text-primary underline" onClick={() => set({ name: suggested })}>
+                    Use this name
+                  </button>
+                </>
+              ) : (
+                "Shown in your searches and lists. Change it here, then save."
+              )
+            }
+          >
+            {(p) => <Input {...p} value={form.name} onChange={(e) => set({ name: e.target.value })} />}
+          </Field>
+        </Card>
+
+        <Section icon={FileText} title="Summary" summary={form.summary.trim()} open={!form.summary.trim()}>
+          <Field label="In short" hint={`Who you want, in plain words. Research and the ${words.score.toLowerCase()} read it.`}>
+            {(p) => <textarea {...p} rows={3} value={form.summary} onChange={(e) => set({ summary: e.target.value })} className="min-h-24 w-full rounded-control border border-line-strong bg-surface px-3 py-2 text-body text-ink hover:border-ink-2 focus-visible:border-primary" />}
+          </Field>
         </Section>
 
         <Section
