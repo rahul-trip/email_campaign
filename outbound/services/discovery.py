@@ -72,7 +72,7 @@ from outbound.domain.enums import (
     WorkspaceKind,
 )
 from outbound.domain.private_terms import scrubbed
-from outbound.domain.profile_lists import AVOID_COMPANIES, terms_of
+from outbound.domain.profile_lists import AVOID_COMPANIES, profile_stamp, terms_of
 from outbound.domain.track import TRACK_KEY, track_of, with_track
 from outbound.logging import get_logger
 from outbound.prompts.discovery import (
@@ -810,7 +810,14 @@ class Discoverer:
         # A redraft fills what is empty and never replaces what a person wrote.
         brief = fill_gaps(brief, drafted.brief) if redraft else drafted.brief
         with self.uow(self.workspace_id) as uow:
-            uow.campaigns.update(campaign.id, {"icp_brief": brief.to_json()})
+            uow.campaigns.update(
+                campaign.id,
+                {
+                    "icp_brief": brief.to_json(),
+                    "brief_profile_stamp": profile_stamp(profile),
+                    "brief_refresh_dismissed": None,
+                },
+            )
             uow.events.append(EntityType.WORKSPACE, self.workspace_id, "campaign_brief_drafted",
                               SYSTEM, {"campaign_id": campaign.id, "redraft": redraft,
                                        "fell_back": drafted.fell_back})  # fmt: skip

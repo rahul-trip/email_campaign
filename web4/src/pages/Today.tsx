@@ -193,6 +193,7 @@ function SearchWaiting() {
   const searches = `See ${words.searches.toLowerCase()}`;
   const why: Partial<Record<NonNullable<typeof d.reason>, Held>> = {
     engine_stopped: { text: "Automatic searching is waiting: the engine is stopped.", to: "/runs", label: searches },
+    idle: { text: "Automatic searching is paused: nobody used the workspace for 6 days. It resumes on its own.", to: "/runs", label: searches },
     no_campaign: { text: `Automatic searching is waiting for an active ${inSentence(words.criteria)}.`, to: "/campaigns", label: `Open ${inSentence(words.criteria)}` },
     setup_not_done: { text: "Automatic searching starts once setup is finished.", to: "/onboarding", label: "Finish setup" },
     no_credits: { text: "Automatic searching is paused: no credits are left this month.", to: "/settings", search: { tab: "plan" }, label: "See your plan" },

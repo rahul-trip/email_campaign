@@ -27,6 +27,7 @@ from outbound.domain.brief import gaps as brief_gaps
 from outbound.domain.entities import Campaign
 from outbound.domain.enums import ActivityCategory, Track, WorkspaceKind
 from outbound.domain.permissions import Permission as P
+from outbound.domain.profile_lists import brief_profile_changed
 from outbound.domain.ranking import is_hiring_role, is_role
 from outbound.domain.words import say
 from outbound.services.settings import profile_template
@@ -67,13 +68,19 @@ def campaign_warnings(
 
 
 def _campaign(
-    campaign: Campaign, kind: WorkspaceKind | None = None, track: Track = Track.ENGINEERING
+    campaign: Campaign,
+    kind: WorkspaceKind | None = None,
+    track: Track = Track.ENGINEERING,
+    stamp: str | None = None,
 ) -> CampaignOut:
     """The campaign with what is weak in it: gaps in its brief, entries in its job titles
     that are not job titles or that find recruiting staff."""
     out = CampaignOut.model_validate(campaign)
     out.brief_gaps, out.title_warnings = campaign_warnings(
         campaign.icp_brief, list(campaign.target_titles), kind, track
+    )
+    out.brief_profile_changed = brief_profile_changed(
+        campaign.brief_profile_stamp, campaign.brief_refresh_dismissed, stamp
     )
     return out
 
@@ -84,7 +91,7 @@ def _track(svc: Services, kind: WorkspaceKind | None) -> Track:
 
 def _shown(svc: Services, campaign: Campaign) -> CampaignOut:
     kind = svc.leads.workspace_kind()
-    return _campaign(campaign, kind, _track(svc, kind))
+    return _campaign(campaign, kind, _track(svc, kind), svc.settings.profile_stamp())
 
 
 @router.get("/sender-profile", dependencies=[Depends(require(P.SETTINGS_READ))])
@@ -193,8 +200,8 @@ def update_workspace_settings(
     "/campaigns", response_model=list[CampaignOut], dependencies=[Depends(require(P.SETTINGS_READ))]
 )
 def campaigns(svc: Annotated[Services, Depends(services)]) -> list[CampaignOut]:
-    found, kind, track = svc.settings.campaigns_with_kind()
-    return [_campaign(c, kind, track) for c in found]
+    found, kind, track, stamp = svc.settings.campaigns_with_kind()
+    return [_campaign(c, kind, track, stamp) for c in found]
 
 
 @router.post(
@@ -258,6 +265,18 @@ def regenerate_campaign_brief(
     )
     record_activity(svc, act.CAMPAIGN_BRIEF_DRAFTED, ActivityCategory.DISCOVERY)
     return _shown(svc, drafted)
+
+
+@router.post(
+    "/campaigns/{campaign_id}/brief/dismiss-refresh",
+    response_model=CampaignOut,
+    dependencies=[Depends(require(P.CAMPAIGNS_WRITE))],
+)
+def dismiss_brief_refresh(
+    campaign_id: str, svc: Annotated[Services, Depends(services)]
+) -> CampaignOut:
+    """Keep the brief as it is: stop suggesting a redraft for the profile as it is now."""
+    return _shown(svc, svc.settings.dismiss_brief_refresh(campaign_id))
 
 
 @router.get(

@@ -16,7 +16,7 @@ from typing import Any
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.credits import RESEARCHED_CREDITS, milli
-from outbound.domain.entities import Campaign
+from outbound.domain.entities import Campaign, Workspace
 from outbound.domain.enums import (
     CampaignStatus,
     CompanyStatus,
@@ -40,6 +40,7 @@ COUNT = 10  # leads to add per search (capped by the workspace's discovery credi
 # No automatic search within this many hours of a discovery run a person started (from when it
 # started or finished, whichever is later): their own search already brought leads to work on.
 AFTER_PERSON_HOURS = 6
+IDLE_DAYS = 6  # no automatic search when no person has used the workspace for this long
 BACKLOG = 10  # no search while this many of the campaign's leads still wait for their emails
 # Where a lead still has work to do before it has an email: the backlog a search would add to.
 BEFORE_EMAIL = (
@@ -53,6 +54,7 @@ _SEARCHING = (RunMode.DISCOVERY.value, RunMode.MIXED.value)
 # Why nothing is queued now. ``not_yet`` is only the wait between two searches.
 OFF = "off"
 ENGINE_STOPPED = "engine_stopped"  # the workspace's engine is stopped: no automatic search
+IDLE = "idle"  # nobody has used the workspace for IDLE_DAYS: no automatic search
 NO_CAMPAIGN = "no_campaign"
 SETUP_NOT_DONE = "setup_not_done"  # setup (the profile above all) is not finished yet
 NO_CREDITS = "no_credits"
@@ -66,6 +68,13 @@ NOT_YET = "not_yet"
 def interval_for(per_day: int) -> timedelta:
     """The wait between two searches: a day divided by how many a day."""
     return timedelta(hours=24) / max(1, min(6, per_day))
+
+
+def is_idle(workspace: Workspace, moment: datetime) -> bool:
+    """No person has used the workspace for ``IDLE_DAYS``. A row with no stamp counts from when
+    it was made."""
+    used = workspace.last_used_at or workspace.created_at
+    return used is not None and moment - used >= timedelta(days=IDLE_DAYS)
 
 
 def review_limit(settings: Mapping[str, Any]) -> int:
@@ -149,6 +158,8 @@ class AutoDiscovery:
                 reason = OFF
             elif workspace.engine_stop is not None:
                 reason = ENGINE_STOPPED
+            elif is_idle(workspace, moment):
+                reason = IDLE  # nobody to use what a search finds; it resumes when someone returns
             elif campaign is None:
                 reason = NO_CAMPAIGN
             elif not quota.engine or not quota.has_credits(milli(RESEARCHED_CREDITS)):

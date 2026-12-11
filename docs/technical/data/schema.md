@@ -126,6 +126,8 @@ CREATE TABLE workspaces (
                                   -- work; null: it runs. Runs started by hand still run (0037)
   engine_stopped_at TIMESTAMP,
   engine_stopped_by TEXT,         -- the user who stopped it
+  last_used_at    TIMESTAMP,      -- when a person last used it (web or MCP), stamped at most hourly;
+                                  -- automatic discovery pauses at 6 days (0063, ADR 0063)
   kind            TEXT NOT NULL DEFAULT 'seller' CHECK (kind IN ('seller','job_seeker')),
                                   -- fixed when the workspace is made (0044)
   country_rules   TEXT CHECK (country_rules IN ('on','off'))  -- the staff's choice; null: the
@@ -137,6 +139,8 @@ CREATE TABLE campaigns (
   target_titles      JSON NOT NULL,                   -- ordered, most wanted first
   icp_description    TEXT,
   icp_brief          JSON,                            -- who it looks for, domain.brief.Brief; NULL until drafted (0018)
+  brief_profile_stamp TEXT,                           -- profile_stamp of the profile the brief was drafted from (0063)
+  brief_refresh_dismissed TEXT,                       -- the stamp whose "profile changed" suggestion was dismissed (0063)
   min_fit_score      INTEGER NOT NULL DEFAULT 60 CHECK (min_fit_score BETWEEN 0 AND 100),
   research_questions JSON NOT NULL DEFAULT '[]',      -- up to 3
   cadence_days       JSON NOT NULL DEFAULT '[0,3,8]', -- business-day offsets from touch 1: days 1, 4, 9

@@ -3884,6 +3884,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/campaigns/{campaign_id}/brief/dismiss-refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Brief Refresh
+         * @description Keep the brief as it is: stop suggesting a redraft for the profile as it is now.
+         */
+        post: operations["dismiss_brief_refresh_api_settings_campaigns__campaign_id__brief_dismiss_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/campaigns/{campaign_id}/brief/regenerate": {
         parameters: {
             query?: never;
@@ -5105,7 +5125,7 @@ export interface components {
             /** Per Day */
             per_day: number;
             /** Reason */
-            reason: ("off" | "engine_stopped" | "no_campaign" | "setup_not_done" | "no_credits" | "run_in_progress" | "recent_run" | "review_full" | "backlog" | "not_yet") | null;
+            reason: ("off" | "engine_stopped" | "idle" | "no_campaign" | "setup_not_done" | "no_credits" | "run_in_progress" | "recent_run" | "review_full" | "backlog" | "not_yet") | null;
             /** Review Limit */
             review_limit: number;
             /** Waiting For Review */
@@ -5270,6 +5290,11 @@ export interface components {
              * @default []
              */
             brief_gaps?: string[];
+            /**
+             * Brief Profile Changed
+             * @default false
+             */
+            brief_profile_changed?: boolean;
             /** Cadence Days */
             cadence_days: number[];
             /** Icp Brief */
@@ -17189,6 +17214,37 @@ export interface operations {
         };
     };
     activate_campaign_api_settings_campaigns__campaign_id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_brief_refresh_api_settings_campaigns__campaign_id__brief_dismiss_refresh_post: {
         parameters: {
             query?: never;
             header?: never;

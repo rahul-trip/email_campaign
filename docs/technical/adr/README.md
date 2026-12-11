@@ -80,6 +80,7 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0054](0054-blocked-job-sites-are-linked-to-never-read.md) | Blocked job sites are linked to, never read | Accepted | 2026-12-08 |
 | [0061](0061-profile-versions-and-a-repeated-setup-that-keeps-what-is-saved.md) | Every profile save keeps what it replaced; a repeated setup asks keep, fresh or skip | Accepted | 2026-12-10 |
 | [0060](0060-staff-empty-a-workspaces-leads-and-every-opt-out-survives.md) | Staff can empty a workspace's leads; every opt-out survives (LinkedIn suppressions) | Accepted | 2026-12-10 |
+| [0063](0063-last-use-is-stamped-on-the-request-path.md) | A workspace's last use is stamped on the request path, at most once an hour | Accepted | 2026-12-11 |
 | [0058](0058-vendor-and-source-statistics-live-only-in-a-staff-analytics-dashboard.md) | Vendor and source statistics live only in a staff analytics dashboard; each call records its key | Accepted; API built, UI pending | 2026-12-11 |
 | [0059](0059-one-key-in-use-per-vendor-from-one-store.md) | One key in use per vendor, from one store, every key tried before any is tried again | Accepted
 | [0056](0056-keep-every-vendor-answer-whole.md) | The directory keeps everything vendors tell us: whole answers, people known by LinkedIn, company facts, and what a deleted lead or customer held | Accepted | 2026-12-10 |

@@ -28,6 +28,7 @@ from pydantic import ValidationError
 
 from outbound.api.deps import Services, ServicesSource, access_ended
 from outbound.api.errors import ApiError
+from outbound.api.last_used import note_use
 from outbound.api.mcp import present
 from outbound.bootstrap import Container
 from outbound.db.errors import ConcurrencyConflict, NotFound
@@ -248,6 +249,7 @@ class Access:
             place = self.workspace(user, workspace)
             workspace_id, kind = place.id, place.kind
             bind(workspace_id=place.id)
+            note_use(self._app.state.container, place.id)
             if not can(Principal(user.user.id, role=MembershipRole.ADMIN), permission):
                 raise ToolError(
                     "Workspace admins cannot do this through a chat app. "

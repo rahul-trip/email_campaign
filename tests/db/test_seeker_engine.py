@@ -1138,3 +1138,24 @@ def test_regenerating_a_brief_keeps_remote(
     with factory(ws) as uow:
         brief = uow.campaigns.get(cid).icp_brief
     assert brief is not None and brief["remote"] is True and brief["keywords"] != ["old"]
+
+
+@pytest.mark.parametrize(("kind", "label"), KINDS)
+def test_a_profile_change_flags_a_drafted_brief_for_both_kinds(
+    factory: UnitOfWorkFactory,
+    platform: PlatformUnitOfWorkFactory,
+    kind: WorkspaceKind,
+    label: str,
+) -> None:
+    ws = make(factory, platform, kind)
+    cid = campaign_id(factory, ws)
+    service = SettingsService(factory, ws, llm=KindLlm())
+    service.regenerate_brief(cid)
+    with factory(ws) as uow:
+        stamp = uow.campaigns.get(cid).brief_profile_stamp
+        assert stamp == service.profile_stamp()
+        workspace = uow.workspace()
+        assert workspace is not None
+        uow.own_workspace.set_sender_profile({**workspace.sender_profile, "name": "Someone Else"})
+        uow.commit()
+    assert service.profile_stamp() != stamp

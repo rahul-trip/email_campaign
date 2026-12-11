@@ -137,6 +137,9 @@ class WorkspaceRow(Identified, Base):
     engine_stop: Mapped[EngineStop | None] = mapped_column(enum_type(EngineStop, "engine_stop"))
     engine_stopped_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     engine_stopped_by: Mapped[str | None] = mapped_column(String(36))  # a user id
+    # When a person last used the workspace (a web request or an MCP call), stamped at most once
+    # an hour (0063). Automatic discovery pauses when it is old (ADR 0063).
+    last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime, default=utcnow)
     # The staff's choice for this workspace (ADR 0044); null: the platform setting applies.
     country_rules: Mapped[CountryRulesOverride | None] = mapped_column(
         enum_type(CountryRulesOverride, "country_rules")
@@ -166,6 +169,10 @@ class CampaignRow(Mutable, Base):
     target_titles: Mapped[list[str]] = mapped_column(Json)
     icp_description: Mapped[str | None] = mapped_column(Text)
     icp_brief: Mapped[dict[str, Any] | None] = mapped_column(Json)  # domain.brief.Brief
+    # ``profile_stamp`` of the sender profile the brief was last drafted from, and the stamp a
+    # person dismissed the "profile changed" suggestion for (0063).
+    brief_profile_stamp: Mapped[str | None] = mapped_column(String(16))
+    brief_refresh_dismissed: Mapped[str | None] = mapped_column(String(16))
     min_fit_score: Mapped[int] = mapped_column(Integer, default=60)
     research_questions: Mapped[list[str]] = mapped_column(Json, default=list)
     cadence_days: Mapped[list[int]] = mapped_column(Json, default=lambda: [0, 3, 8])

@@ -142,6 +142,12 @@ function Editor({ campaign }: { campaign: Campaign }) {
     onError: () => toast({ tone: "error", message: "No draft could be written just now. Fill it in yourself." }),
   });
 
+  const [confirmRefresh, setConfirmRefresh] = useState(false);
+  const dismiss = useMutation({
+    mutationFn: () => ok(client.POST("/api/settings/campaigns/{campaign_id}/brief/dismiss-refresh", { params: { path: { campaign_id: campaign.id } } })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["campaigns"] }),
+    onError: () => toast({ tone: "error", message: "We could not save that. Try again." }),
+  });
   const guide = specificity(form);
   const narrowest = form.mustHaves.find((m) => m.weight === 3 && m.text.trim())?.text.trim();
   const warnings = [...(campaign.title_warnings ?? []), ...(campaign.brief_gaps ?? [])];
@@ -187,6 +193,34 @@ function Editor({ campaign }: { campaign: Campaign }) {
             They were kept on this device only.
           </Notice>
         )}
+        {!empty && !viewing && campaign.brief_profile_changed && (
+          <div data-testid="brief-refresh">
+          <Notice
+            tone="info"
+            title="Your profile changed after this was drafted. Draft it again?"
+            action={
+              <span className="flex gap-2">
+                <Button size="sm" variant="secondary" busy={draft.isPending} ai disabled={dirty} onClick={() => setConfirmRefresh(true)}>
+                  <Sparkles className="size-4" aria-hidden /> Draft it again
+                </Button>
+                <Button size="sm" variant="tertiary" busy={dismiss.isPending} onClick={() => dismiss.mutate()}>Keep it as it is</Button>
+              </span>
+            }
+          >
+            {dirty ? "Save your changes first: a new draft replaces the fields below." : "Nothing changes unless you say so."}
+          </Notice>
+          </div>
+        )}
+        <ConfirmDialog
+          open={confirmRefresh}
+          title="Draft it again?"
+          confirmLabel="Draft it again"
+          busy={draft.isPending}
+          onConfirm={() => { draft.mutate(undefined, { onSettled: () => setConfirmRefresh(false) }); }}
+          onCancel={() => setConfirmRefresh(false)}
+        >
+          A new draft from your current profile replaces what you see here, including your own edits. Your company size choices are kept.
+        </ConfirmDialog>
         {empty && (
           <Notice tone="info" title="Not written yet" action={<Button size="sm" variant="secondary" busy={draft.isPending} ai onClick={() => draft.mutate()}><Sparkles className="size-4" aria-hidden /> Draft it</Button>}>
             Draft it from your profile, then check it. The first search drafts it if you have not.

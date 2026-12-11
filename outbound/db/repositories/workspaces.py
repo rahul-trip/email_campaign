@@ -7,10 +7,10 @@ work. A tenant unit of work holds ``OwnWorkspaceRepository``, which sees its own
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from outbound.db.crypto import Keyring, Sealed, associated_data
@@ -298,6 +298,19 @@ class OwnWorkspaceRepository:
         self._session.flush()
         return snapshot(row, Workspace)
 
+    def touch_used(self, now: datetime, every: timedelta) -> bool:
+        """Note that a person used the workspace, unless it was noted less than ``every`` ago.
+        One conditional UPDATE: no read first, and ``updated_at`` is left alone."""
+        stmt = (
+            update(WorkspaceRow)
+            .where(
+                WorkspaceRow.id == self._workspace_id,
+                or_(WorkspaceRow.last_used_at.is_(None), WorkspaceRow.last_used_at <= now - every),
+            )
+            .values(last_used_at=now, updated_at=WorkspaceRow.updated_at)
+        )
+        return bool(self._session.execute(stmt).rowcount)  # type: ignore[attr-defined]
+
     def set_engine(self, stop: EngineStop | None, *, by: str | None) -> Workspace:
         """Stop (``stop`` says by whom) or start this workspace's automatic work."""
         return _set_engine(self._session, self._required(), stop, by)
@@ -393,6 +406,7 @@ class CampaignRepository(ScopedRepository):
         allowed = {
             "name", "target_titles", "icp_description", "min_fit_score",
             "research_questions", "cadence_days", "mailbox_id", "icp_brief",
+            "brief_profile_stamp", "brief_refresh_dismissed",
         }  # fmt: skip
         unknown = set(changes) - allowed
         if unknown:

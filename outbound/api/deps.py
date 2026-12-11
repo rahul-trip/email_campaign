@@ -20,6 +20,7 @@ from fastapi import Depends, Request
 
 from outbound.api.auth import session_token
 from outbound.api.errors import ApiError
+from outbound.api.last_used import note_use, stale
 from outbound.bootstrap import Container
 from outbound.db.types import utcnow
 from outbound.domain.actors import OPERATOR
@@ -361,6 +362,9 @@ def tenant(request: Request, user: Annotated[CurrentUser, Depends(workspace_user
     bind(workspace_id=workspace_id)
     if superadmin_view:
         _audit_view(request, user, workspace_id)
+    elif not (read is not None and read.workspace_id == workspace_id and not stale(read)):
+        # a member's use (staff looking in is not use); no write when it was stamped lately
+        note_use(request.app.state.container, workspace_id)
     return Tenant(workspace_id, principal, user)
 
 

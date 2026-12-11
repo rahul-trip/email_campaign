@@ -1219,6 +1219,7 @@ class AutoDiscoveryOut(Out):
         Literal[
             "off",
             "engine_stopped",
+            "idle",
             "no_campaign",
             "setup_not_done",
             "no_credits",
@@ -1425,6 +1426,8 @@ class CampaignOut(Out):
     status: Literal["active", "paused", "archived"] = "active"
     brief_gaps: list[str] = []  # what the brief leaves out that weakens discovery and scoring
     title_warnings: list[str] = []  # wanted "job titles" that are not jobs
+    # The profile changed after the brief was drafted, and the suggestion is not dismissed.
+    brief_profile_changed: bool = False
 
 
 class CampaignIn(In):
