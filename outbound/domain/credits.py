@@ -37,7 +37,15 @@ WELCOME_ACTION = "welcome_credits_granted"
 
 # The flat price of a lead, in whole AI credits (ADR 0045). A lead pays each part at most once.
 RESEARCHED_CREDITS = 4  # research done, whatever it found
-REACHED_CREDITS = 6  # its first email draft or LinkedIn message: 10 in all
+REACHED_CREDITS = 6  # its first email draft or LinkedIn message
+
+
+def lead_price() -> tuple[int, int, int]:
+    """(researched, reached part, total) in whole credits, read when called so one change of the
+    two constants moves every screen and message (decision 112)."""
+    return RESEARCHED_CREDITS, REACHED_CREDITS, RESEARCHED_CREDITS + REACHED_CREDITS
+
+
 PART_CREDITS: dict[LeadChargePart, int] = {
     LeadChargePart.RESEARCHED: RESEARCHED_CREDITS,
     LeadChargePart.REACHED: REACHED_CREDITS,

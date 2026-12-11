@@ -4211,6 +4211,11 @@
     "discovery"
    ],
    "grants": [],
+   "lead_price": {
+    "reached": 6,
+    "researched": 4,
+    "total": 10
+   },
    "mailboxes": 1,
    "period_end": "<time>",
    "period_start": "<time>",

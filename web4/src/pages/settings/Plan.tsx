@@ -57,6 +57,7 @@ function Plan({ usage, canAsk }: { usage: Usage; canAsk: boolean }) {
   const record = words.record.toLowerCase();
   const records = words.records.toLowerCase();
   const groups = usage.breakdown ?? [];
+  const price = usage.lead_price;
   const groupLabel = (g: Schemas["CreditGroupOut"]): string =>
     g.group === "reached" ? `Reached ${count(g.leads, record, records)}` : g.group === "researched" ? `Researched ${count(g.leads, record, records)}` : "Earlier per-call charges";
   const groupHint: { [group: string]: string } = {
@@ -116,7 +117,7 @@ function Plan({ usage, canAsk }: { usage: Usage; canAsk: boolean }) {
         </div>
 
         <p className="mt-2 text-small text-muted">
-          {A(record)} costs 10 credits when it is reached, 4 when researched but not reached. Screened-out ones cost nothing; retries and rewrites are included. A started step may finish a little past the allowance. Cap spending per {record} in{" "}
+          {A(record)} costs {price.total} credits when it is reached, {price.researched} when researched but not reached. Screened-out ones cost nothing; retries and rewrites are included. A started step may finish a little past the allowance. Cap spending per {record} in{" "}
           <Link to="/settings" search={{ tab: "limits" }} className="font-semibold text-ink underline underline-offset-4 hover:text-primary">
             Sending limits
           </Link>

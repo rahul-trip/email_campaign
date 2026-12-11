@@ -249,13 +249,13 @@ def build(app: FastAPI, base_url: str) -> MCPServer:
             title=f"Outbound guide: {topic}",
             description=text.splitlines()[0].lstrip("# "),
             mime_type="text/markdown",
-        )(_reader(text))
+        )(_reader(topic))
     return server
 
 
-def _reader(text: str) -> Callable[[], str]:
+def _reader(topic: str) -> Callable[[], str]:
     def read() -> str:
-        return text
+        return guide.topic_text(topic)
 
     return read
 

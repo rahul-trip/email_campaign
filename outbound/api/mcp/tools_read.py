@@ -1182,7 +1182,7 @@ def register(server: MCPServer, access: Access) -> None:
         and step-by-step recipes for common requests. Read `start` once per conversation if
         anything about the data is unclear."""
         with access.account("get_guide"):
-            return {"topic": topic, "text": guide.TOPICS[topic], "topics": list(guide.TOPICS)}
+            return {"topic": topic, "text": guide.topic_text(topic), "topics": list(guide.TOPICS)}
 
     @tool(server, READ_ONLY)
     def web_app_only(
