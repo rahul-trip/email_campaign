@@ -119,7 +119,8 @@ def render() -> str:
             f"| `{found.name}` | {found.title or ''} | {names} | {_cell(found.description or '')} |"
         )
     parts.append("\n## The guide (`get_guide`, resources `outbound://guide/<topic>`)\n")
-    for topic, text in guide.TOPICS.items():
+    for topic in guide.TOPICS:
+        text = guide.topic_text(topic)
         parts.append(f"<!-- topic: {topic} -->\n")
         parts.append(
             text.replace("\n# ", "\n### ").replace("\n## ", "\n#### ").replace("# ", "### ", 1)

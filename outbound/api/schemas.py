@@ -1909,6 +1909,14 @@ class CreditGroupOut(Out):
     leads: int  # leads in the group; 0 for earlier per-call charges
 
 
+class LeadPriceOut(Out):
+    """The flat price of a lead in whole AI credits (ADR 0045): what screens and messages state."""
+
+    researched: int  # research done, whatever it found
+    reached: int  # the part added when it first gets an email draft or LinkedIn message
+    total: int  # researched + reached
+
+
 class UsageOut(Out):
     plan_code: str
     plan_name: str
@@ -1927,6 +1935,7 @@ class UsageOut(Out):
     features: list[str]
     announcement: str
     breakdown: list[CreditGroupOut] = []  # where this period's credits went
+    lead_price: LeadPriceOut
 
 
 class RequestCreditsIn(In):

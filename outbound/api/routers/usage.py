@@ -12,11 +12,13 @@ from outbound.api.schemas import (
     CreditGroupOut,
     CreditsOut,
     GrantOut,
+    LeadPriceOut,
     RequestCreditsIn,
     ResumedOut,
     UsageOut,
 )
 from outbound.domain import activity as act
+from outbound.domain.credits import lead_price
 from outbound.domain.enums import ActivityCategory
 from outbound.domain.permissions import Permission as P
 
@@ -29,6 +31,7 @@ WORK = [Depends(require(P.LEADS_WRITE))]
 def usage(svc: Svc) -> UsageOut:
     report = svc.usage.report()
     quota = report.quota
+    researched, reached, total = lead_price()
     return UsageOut(
         plan_code=quota.plan.code,
         plan_name=quota.plan.name,
@@ -62,6 +65,7 @@ def usage(svc: Svc) -> UsageOut:
             f for f in quota.entitlements.features if f != "directory_bypass" or is_staff(svc)
         ),
         announcement=report.announcement,
+        lead_price=LeadPriceOut(researched=researched, reached=reached, total=total),
         breakdown=[
             CreditGroupOut(group=g.group.value, credits_milli=g.credits_milli, leads=g.leads)
             for g in report.breakdown

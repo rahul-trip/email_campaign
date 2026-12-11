@@ -10,6 +10,8 @@ that every tool named here exists.
 
 from __future__ import annotations
 
+from outbound.domain.credits import lead_price
+
 START = """\
 # Outbound: start here
 
@@ -144,7 +146,7 @@ bounces, the Sent sync) goes on. Starting or stopping it is done in the web app
 
 ## AI credits
 Each workspace has a monthly allowance by plan (Free, Starter, Pro) plus grants. A lead costs a
-flat price: 10 credits for a lead that reaches an email or LinkedIn message; 4 for a lead that
+flat price: @TOTAL@ credits for a lead that reaches an email or LinkedIn message; @RESEARCHED@ for a lead that
 was researched but could not be reached; nothing for companies screened out before they become
 leads. Each part is paid once per lead: retries, finding the email again, more people and
 rewrites are included. Searching, setup and drafting the brief are free. When credits run short,
@@ -258,8 +260,8 @@ overview `blockers` (what stops anything reaching anyone, such as no mailbox: sa
 ## Credits (`outbound_get_usage`, briefing → `credits`)
 - `credits`: `used`, `left`, `allowance`, `over_allowance` (whole AI credits; `unlimited` when
   there is no cap), `period`, `renews`, `on_renewal`. `plan`. `plan_limits`: what the plan
-  allows (seats, mailboxes, active campaigns), not how many there are. A lead costs 10 credits
-  once it reaches an email or LinkedIn message, 4 if it was researched but not reached;
+  allows (seats, mailboxes, active campaigns), not how many there are. A lead costs @TOTAL@ credits
+  once it reaches an email or LinkedIn message, @RESEARCHED@ if it was researched but not reached;
   approving, sending and searching cost nothing. `where_credits_went`: this period's credits
   by group (leads reached, leads researched but not reached, earlier per-call charges), adding
   up to `used`. `waiting_for_credits`: leads waiting, by step. `waiting_targets`:
@@ -464,6 +466,7 @@ Use these when the person is new or unsure. One short sentence each; never the r
 - **Hot-lead list (triage):** every hot lead with the one thing to do next.
 """
 
+# The topics as written; ``@TOTAL@`` and ``@RESEARCHED@`` stand for the lead price (decision 112).
 TOPICS: dict[str, str] = {
     "start": START,
     "concepts": CONCEPTS,
@@ -473,3 +476,9 @@ TOPICS: dict[str, str] = {
     "pages": PAGES,
     "words": WORDS,
 }
+
+
+def topic_text(topic: str) -> str:
+    """A topic with the lead price filled in from ``domain/credits.py::lead_price``."""
+    researched, _, total = lead_price()
+    return TOPICS[topic].replace("@TOTAL@", str(total)).replace("@RESEARCHED@", str(researched))

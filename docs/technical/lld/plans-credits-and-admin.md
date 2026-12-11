@@ -8,6 +8,8 @@ applies_to: Phase 6d
 
 # Plans, credits and admin
 
+> **Lead price (decision 112):** `outbound/domain/credits.py::lead_price` is the one place the price is read; `GET /api/usage` exposes it as `lead_price`, `web4/src/pages/settings/Plan.tsx` and the MCP wording (`api/mcp/present.py::credit_group_names`, `guide.py::topic_text`) build from it. `docs/USER_MANUAL.md` still states 4 and 10 by hand; update it with the constants.
+
 **Code:** `outbound/domain/credits.py`, `outbound/domain/entitlements.py`, `outbound/domain/platform_settings.py`, `outbound/metering/metered.py::Meter.record`, `outbound/metering/quota.py`, `outbound/db/repositories/plans.py`, `outbound/services/admin.py`, `outbound/api/routers/admin.py` (guard call sites in `outbound/runner/guards.py`) · **Layer:** domain → db → metering → runner → services → api · **Tests:** `tests/domain/test_entitlements.py`, `tests/db/test_plans.py`, `tests/db/test_quota.py`, `tests/db/test_credits.py`, `tests/db/test_resume.py`, `tests/db/test_metered.py`, `tests/api/test_admin.py`, `tests/api/test_usage.py`
 
 ## Purpose

@@ -82,7 +82,7 @@ See [mailboxes and OAuth](../lld/mailboxes-and-oauth.md).
 
 | Method and path | Auth | Permission | Calls |
 |---|---|---|---|
-| `GET /api/usage` | login | `SETTINGS_READ` | `UsageOut`: the plan, `credits {monthly, granted, allowance, used_milli, remaining_milli}` (AI credits; `_milli` in thousandths), grants, waiting work, access, and `breakdown: list[CreditGroupOut {group: reached|researched|per_call, credits_milli, leads}]`, where this period's credits went, adding up to `used_milli` (ADR 0045; [plans, credits and admin](../lld/plans-credits-and-admin.md)) |
+| `GET /api/usage` | login | `SETTINGS_READ` | `UsageOut`: the plan, `credits {monthly, granted, allowance, used_milli, remaining_milli}` (AI credits; `_milli` in thousandths), grants, waiting work, access, and `breakdown: list[CreditGroupOut {group: reached|researched|per_call, credits_milli, leads}]`, where this period's credits went, adding up to `used_milli`, and `lead_price {researched, reached, total}` in whole credits (decision 112: the one place the flat price is read from; web4 and the MCP wording use it) (ADR 0045; [plans, credits and admin](../lld/plans-credits-and-admin.md)) |
 | `POST /api/usage/request-credits` | login + CSRF | `SETTINGS_WRITE` | `RequestCreditsIn {amount?, note}` (AI credits wanted; one of the two required). Sends a notice to platform staff |
 | `POST /api/companies/resume`, `/api/companies/{company_id}/resume`, `/api/targets/resume` | login + CSRF | `LEADS_WRITE` | Retries work that was waiting on credit |
 | `GET /api/setup` | login | `SETTINGS_READ` | What a new workspace still has to do (onboarding checklist). A job seeker's answer also has `track` (`engineering`\|`corporate`); a seller's has no such field |

@@ -194,3 +194,27 @@ def test_admin_credentials_are_unaffected_by_an_unrelated_workspaces_limits(
         p.commit()
     add_leads(api, 7)  # this workspace has no plan row: unlimited
     assert ADMIN and api.get("/api/usage").json()["plan_code"] == "unlimited"
+
+
+def test_the_lead_price_comes_from_the_constants_and_moves_with_them(
+    api: Api, free: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from outbound.api.mcp import guide, present
+    from outbound.domain import credits
+
+    assert api.get("/api/usage").json()["lead_price"] == {
+        "researched": 4,
+        "reached": 6,
+        "total": 10,
+    }
+    monkeypatch.setattr(credits, "RESEARCHED_CREDITS", 5)
+    monkeypatch.setattr(credits, "REACHED_CREDITS", 9)
+    assert api.get("/api/usage").json()["lead_price"] == {
+        "researched": 5,
+        "reached": 9,
+        "total": 14,
+    }
+    assert "14 credits each" in present.credit_group_names()["reached"]
+    assert "5 credits each" in present.credit_group_names()["researched"]
+    assert "14 credits" in guide.topic_text("concepts")
+    assert "@TOTAL@" not in guide.topic_text("fields")

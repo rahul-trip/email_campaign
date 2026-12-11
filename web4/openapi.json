@@ -8254,6 +8254,30 @@
         "title": "LeadOutcome",
         "type": "string"
       },
+      "LeadPriceOut": {
+        "description": "The flat price of a lead in whole AI credits (ADR 0045): what screens and messages state.",
+        "properties": {
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          },
+          "researched": {
+            "title": "Researched",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "researched",
+          "reached",
+          "total"
+        ],
+        "title": "LeadPriceOut",
+        "type": "object"
+      },
       "LeadSummaryOut": {
         "properties": {
           "contact_name": {
@@ -16151,6 +16175,9 @@
             "title": "Grants",
             "type": "array"
           },
+          "lead_price": {
+            "$ref": "#/components/schemas/LeadPriceOut"
+          },
           "mailboxes": {
             "anyOf": [
               {
@@ -16219,7 +16246,8 @@
           "mailboxes",
           "active_campaigns",
           "features",
-          "announcement"
+          "announcement",
+          "lead_price"
         ],
         "title": "UsageOut",
         "type": "object"

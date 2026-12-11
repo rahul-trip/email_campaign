@@ -7554,6 +7554,18 @@ export interface components {
          * @enum {string}
          */
         LeadOutcome: "replied" | "interview" | "not_here" | "no" | "meeting" | "not_now";
+        /**
+         * LeadPriceOut
+         * @description The flat price of a lead in whole AI credits (ADR 0045): what screens and messages state.
+         */
+        LeadPriceOut: {
+            /** Reached */
+            reached: number;
+            /** Researched */
+            researched: number;
+            /** Total */
+            total: number;
+        };
         /** LeadSummaryOut */
         LeadSummaryOut: {
             /** Contact Name */
@@ -10214,6 +10226,7 @@ export interface components {
             features: string[];
             /** Grants */
             grants: components["schemas"]["GrantOut"][];
+            lead_price: components["schemas"]["LeadPriceOut"];
             /** Mailboxes */
             mailboxes: number | null;
             /**

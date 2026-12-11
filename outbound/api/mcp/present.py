@@ -17,6 +17,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+from outbound.domain.credits import lead_price
 from outbound.domain.enums import Track, WorkspaceKind
 from outbound.domain.ranking import is_hiring_role
 from outbound.domain.vendor_words import (
@@ -574,18 +575,20 @@ def credits(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-CREDIT_GROUPS = {
-    "reached": "Leads reached (an email or LinkedIn message), 10 credits each",
-    "researched": "Leads researched but not reached, 4 credits each",
-    "per_call": "Earlier per-call charges, before per-lead pricing",
-}
+def credit_group_names() -> dict[str, str]:
+    researched, _, total = lead_price()
+    return {
+        "reached": f"Leads reached (an email or LinkedIn message), {total} credits each",
+        "researched": f"Leads researched but not reached, {researched} credits each",
+        "per_call": "Earlier per-call charges, before per-lead pricing",
+    }
 
 
 def credit_groups(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Where this period's credits went, in words; the groups add up to ``used``."""
     return [
         {
-            "what": CREDIT_GROUPS.get(r.get("group") or "", r.get("group")),
+            "what": credit_group_names().get(r.get("group") or "", r.get("group")),
             "credits": round((r.get("credits_milli") or 0) / 1000, 1),
             **({"leads": r["leads"]} if r.get("leads") else {}),
         }
@@ -1106,8 +1109,9 @@ def report(kind: str, raw: dict[str, Any]) -> dict[str, Any]:
             "outside_runs_means": "LinkedIn writing, finding people, brief drafting and email "
             "rewrites: work that belongs to no run, so run totals plus this equal the total",
             "per_lead_charges": credits_of(raw.get("lead_charges") or 0),
-            "per_lead_charges_means": "the flat price of leads: 10 credits a lead reached, 4 one "
-            "researched but not reached",
+            "per_lead_charges_means": "the flat price of leads: "
+            f"{lead_price()[2]} credits a lead reached, {lead_price()[0]} one researched but "
+            "not reached",
             "paid_calls": raw.get("paid_calls"),
         }
     if kind == "quality":
