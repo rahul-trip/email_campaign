@@ -54,6 +54,7 @@ from outbound.domain.timezones import MAX_ZONE_LENGTH, canonical_overlap, canoni
 from outbound.domain.track import track_of, with_track
 from outbound.domain.words import say
 from outbound.providers.ports import LlmClient
+from outbound.services import defaults
 from outbound.services.brief import draft
 from outbound.services.candidate import is_job_seeker
 from outbound.services.dns_check import (
@@ -563,20 +564,23 @@ class SettingsService:
         drafted = draft(self._llm, campaign=campaign, profile=profile, kind=kind, own=own)
         with self._uow(self._workspace_id) as uow:
             # the size classes a person chose are theirs: a redraft keeps them
-            old = Brief.from_json(uow.campaigns.get(campaign_id).icp_brief)
+            current = uow.campaigns.get(campaign_id)
+            old = Brief.from_json(current.icp_brief)
             brief = replace(
                 drafted.brief,
                 size_classes=old.size_classes or drafted.brief.size_classes,
                 remote=old.remote,
             )
-            updated = uow.campaigns.update(
-                campaign_id,
-                {
-                    "icp_brief": brief.to_json(),
-                    "brief_profile_stamp": profile_stamp(profile),
-                    "brief_refresh_dismissed": None,
-                },
-            )
+            changes: dict[str, Any] = {
+                "icp_brief": brief.to_json(),
+                "brief_profile_stamp": profile_stamp(profile),
+                "brief_refresh_dismissed": None,
+            }
+            # The starting campaign is still called "default": name it from the profile.
+            name = defaults.campaign_name(current.name, kind, profile)
+            if name and uow.campaigns.by_name(name) is None:
+                changes["name"] = name
+            updated = uow.campaigns.update(campaign_id, changes)
             uow.candidates.discard_stale(campaign_id)
             self._record_change(
                 uow,

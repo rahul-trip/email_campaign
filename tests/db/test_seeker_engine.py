@@ -1159,3 +1159,38 @@ def test_a_profile_change_flags_a_drafted_brief_for_both_kinds(
         uow.own_workspace.set_sender_profile({**workspace.sender_profile, "name": "Someone Else"})
         uow.commit()
     assert service.profile_stamp() != stamp
+
+
+@pytest.mark.parametrize(
+    ("kind", "profile", "named"),
+    [
+        (SEEKER, {**SEEKER_PROFILE, "roles_sought": ["Product Manager", "Product Owner"]},
+         "Product Manager or Product Owner"),
+        (WorkspaceKind.SELLER, {**PROFILE, "company_name": "Brightlane"}, "Brightlane outreach"),
+    ],
+)  # fmt: skip
+def test_drafting_the_brief_names_a_campaign_still_called_default(
+    factory: UnitOfWorkFactory,
+    platform: PlatformUnitOfWorkFactory,
+    kind: WorkspaceKind,
+    profile: dict[str, Any],
+    named: str,
+) -> None:
+    ws = make(factory, platform, kind, profile=profile)
+    cid = campaign_id(factory, ws)
+    SettingsService(factory, ws, llm=KindLlm()).regenerate_brief(cid)
+    with factory(ws) as uow:
+        assert uow.campaigns.get(cid).name == named
+
+
+def test_drafting_the_brief_keeps_a_name_a_person_gave(
+    factory: UnitOfWorkFactory, platform: PlatformUnitOfWorkFactory
+) -> None:
+    ws = make(factory, platform, SEEKER)
+    cid = campaign_id(factory, ws)
+    with factory(ws) as uow:
+        uow.campaigns.update(cid, {"name": "Fintech search"})
+        uow.commit()
+    SettingsService(factory, ws, llm=KindLlm()).regenerate_brief(cid)
+    with factory(ws) as uow:
+        assert uow.campaigns.get(cid).name == "Fintech search"

@@ -706,7 +706,14 @@ class Discoverer:
         self.avoided = Avoided.from_profile(profile)
         # Websites seen before, as leads or as candidates (a key with a dot is a website).
         known_sites = known_domains | {k for k in known_keys if "." in k} | self.avoided.domains
-        mine = [e.data for e in reversed(earlier) if e.data.get("campaign") == campaign.name]
+
+        # By id (a campaign may be renamed), or by name for searches remembered before ids were.
+        def ours(d: dict[str, Any]) -> bool:
+            if "campaign_id" in d:
+                return bool(d["campaign_id"] == campaign.id)
+            return bool(d.get("campaign") == campaign.name)
+
+        mine = [e.data for e in reversed(earlier) if ours(e.data)]
         # Article searches already run, oldest first, and every page they read.
         used = [str(d.get("query", "")) for d in mine if d.get("source", ARTICLES) == ARTICLES]
         used = used[-HISTORY:]
@@ -1176,7 +1183,8 @@ class Discoverer:
         with self.uow(self.workspace_id) as uow:
             uow.events.append(
                 EntityType.WORKSPACE, self.workspace_id, "discovery_query", SYSTEM,
-                {"query": query, "campaign": campaign.name, "run_id": run_id, "source": source,
+                {"query": query, "campaign": campaign.name, "campaign_id": campaign.id,
+                 "run_id": run_id, "source": source,
                  "angle": angle, "pages": list(pages), "found": found},
             )  # fmt: skip
             uow.commit()
