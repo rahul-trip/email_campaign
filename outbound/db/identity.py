@@ -728,6 +728,15 @@ class AuditRepository:
         )
         self._session.flush()
 
+    def exists(self, action: str, target_type: str, target_id: str) -> bool:
+        """Whether a row with this action and target was ever written (rows outlive deletions)."""
+        stmt = select(AuditRow.id).where(
+            AuditRow.action == action,
+            AuditRow.target_type == target_type,
+            AuditRow.target_id == target_id,
+        )
+        return self._session.scalars(stmt.limit(1)).first() is not None
+
     def recent(
         self,
         *,

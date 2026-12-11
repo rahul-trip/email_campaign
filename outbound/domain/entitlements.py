@@ -44,7 +44,7 @@ class Plan:
     access_days: int | None = 30  # how long a new customer's access lasts; None: no end
 
 
-FREE = Plan("free", "Free", monthly_credits=100, seats=1, mailboxes=1, active_campaigns=1)
+FREE = Plan("free", "Free", monthly_credits=50, seats=1, mailboxes=1, active_campaigns=1)
 STARTER = Plan(
     "starter",
     "Starter",

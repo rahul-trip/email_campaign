@@ -52,7 +52,7 @@ def test_there_are_three_plans_free_starter_and_pro_each_with_more_ai_credits() 
 
 def test_the_free_plan_gives_ai_credits_seats_mailboxes_and_discovery() -> None:
     ent = effective_entitlements(FREE, [], NOW)
-    assert ent.monthly_credits == 100
+    assert ent.monthly_credits == 50
     assert (ent.seats, ent.mailboxes, ent.active_campaigns) == (1, 1, 1)
     assert ent.has("discovery") and not ent.has("directory_bypass")
 
@@ -78,7 +78,7 @@ def test_an_expired_or_revoked_override_no_longer_applies() -> None:
     revoked = override("seats", 50, revoked_at=NOW - timedelta(days=1))
     live = override("mailboxes", 4, expires_at=NOW + timedelta(days=1))
     ent = effective_entitlements(FREE, [expired, revoked, live], NOW)
-    assert (ent.monthly_credits, ent.seats, ent.mailboxes) == (100, 1, 4)
+    assert (ent.monthly_credits, ent.seats, ent.mailboxes) == (50, 1, 4)
 
 
 def test_features_are_switched_on_and_off_per_customer() -> None:
@@ -100,10 +100,10 @@ def test_unknown_and_old_per_step_override_keys_are_ignored_not_trusted() -> Non
 
 def test_credits_left_are_the_monthly_credits_plus_active_grants_minus_use() -> None:
     ent = effective_entitlements(FREE, [], NOW)
-    assert available(ent, [], milli(30), NOW) == milli(70)
-    assert available(ent, [], milli(100), NOW) == 0
-    assert available(ent, [], milli(130), NOW) == 0  # a finished step may overdraw; never negative
-    assert available(ent, [grant(500)], milli(100), NOW) == milli(500)
+    assert available(ent, [], milli(30), NOW) == milli(20)
+    assert available(ent, [], milli(50), NOW) == 0
+    assert available(ent, [], milli(80), NOW) == 0  # a finished step may overdraw; never negative
+    assert available(ent, [grant(500)], milli(100), NOW) == milli(450)
 
 
 def test_a_grant_counts_only_while_active() -> None:
@@ -114,7 +114,7 @@ def test_a_grant_counts_only_while_active() -> None:
         grant(100, revoked_at=NOW - timedelta(days=1)),  # taken back
         grant(1),  # never expires
     ]
-    assert available(ent, grants, 0, NOW) == milli(100 + 10 + 1)
+    assert available(ent, grants, 0, NOW) == milli(50 + 10 + 1)
 
 
 def test_an_unlimited_plan_has_no_number() -> None:
@@ -126,13 +126,11 @@ def test_the_quota_says_whether_credits_are_left_and_when_it_is_near_the_end() -
     assignment = PlanAssignment("free", EARLIER)
     fresh = compute_quota(assignment, FREE, [], [], 0, WorkspaceStatus.ACTIVE, NOW)
     assert fresh.has_credits() and not fresh.near_limit
-    assert fresh.credits.allowance == 100 and fresh.credits.remaining_milli == milli(100)
-    near = compute_quota(assignment, FREE, [], [], milli(85), WorkspaceStatus.ACTIVE, NOW)
+    assert fresh.credits.allowance == 50 and fresh.credits.remaining_milli == milli(50)
+    near = compute_quota(assignment, FREE, [], [], milli(45), WorkspaceStatus.ACTIVE, NOW)
     assert near.has_credits() and near.near_limit
-    spent = compute_quota(
-        assignment, FREE, [], [grant(20)], milli(120), WorkspaceStatus.ACTIVE, NOW
-    )
-    assert not spent.has_credits() and spent.credits.allowance == 120
+    spent = compute_quota(assignment, FREE, [], [grant(20)], milli(70), WorkspaceStatus.ACTIVE, NOW)
+    assert not spent.has_credits() and spent.credits.allowance == 70
     endless = compute_quota(
         assignment, UNLIMITED, [], [], milli(10**6), WorkspaceStatus.ACTIVE, NOW
     )

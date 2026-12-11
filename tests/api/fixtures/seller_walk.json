@@ -3737,7 +3737,7 @@
    "last_search": "<time>",
    "next_search": "<time>",
    "per_day": 4,
-   "reason": "recent_run",
+   "reason": "no_credits",
    "review_limit": 50,
    "waiting_for_review": 2
   },
@@ -4200,10 +4200,10 @@
     }
    ],
    "credits": {
-    "allowance": 100,
+    "allowance": 50,
     "granted": 0,
-    "monthly": 100,
-    "remaining_milli": 48000,
+    "monthly": 50,
+    "remaining_milli": 0,
     "used_milli": 52000
    },
    "engine": true,
