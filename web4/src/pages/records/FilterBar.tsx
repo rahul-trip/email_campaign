@@ -137,6 +137,8 @@ export function FilterBar({
       </SelectPill>
       {toggle("hot", mode === "job" ? "Best matches" : "Hot", !!query.hot, counts?.hot, "None is a strong match right now")}
       {(mode === "job" || query.matching_roles) && toggle("roles", "Matching roles", !!query.matching_roles, counts?.matching_roles, "None has a matching open role")}
+      {/* Only from a campaign's "See its …" link: shown while on, pressed again to take it off. */}
+      {labelOf("campaign") && <FilterPill label={labelOf("campaign")!} selected onToggle={() => set(CLEAR.campaign)} />}
       <FilterPill label="Added this week" selected={query.added_days === 7} onToggle={() => set(query.added_days === 7 ? CLEAR.added : { ...CLEAR.added, added: 7 })} />
       <FilterMenu
         groups={[
