@@ -116,4 +116,6 @@ def skip_draft(linkedin_id: str, svc: Svc) -> LinkedInDraftOut:
 
 @router.post("/linkedin/{linkedin_id}/restore", response_model=LinkedInDraftOut, dependencies=WRITE)
 def restore_draft(linkedin_id: str, svc: Svc) -> LinkedInDraftOut:
-    return _out(svc.linkedin.restore(linkedin_id))
+    restored = svc.linkedin.restore(linkedin_id)
+    record_activity(svc, act.LINKEDIN_DRAFT_RESTORED, ActivityCategory.OUTREACH)
+    return _out(restored)

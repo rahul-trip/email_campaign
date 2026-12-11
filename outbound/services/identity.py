@@ -763,6 +763,13 @@ class IdentityService:
                 target_type="email", data={"role": role.value},
             )  # fmt: skip
             ids.commit()
+        self.activity.record(
+            act.MEMBER_INVITED,
+            ActivityCategory.ACCOUNT,
+            user_id=by,
+            workspace_id=workspace_id,
+            properties={"role": role},
+        )
         self._send_invite(workspace_id, address, token, by=by, role=role)
         return invitation
 
@@ -797,6 +804,9 @@ class IdentityService:
             token, token_hash = new_token()
             ids.tokens.replace_hash(invitation.id, token_hash, utcnow() + INVITE_TTL)
             ids.commit()
+        self.activity.record(
+            act.INVITATION_RESENT, ActivityCategory.ACCOUNT, user_id=by, workspace_id=workspace_id,
+        )  # fmt: skip
         self._send_invite(
             workspace_id, invitation.email, token, by=by, role=invitation.role or None
         )
@@ -809,6 +819,9 @@ class IdentityService:
             ids.tokens.revoke(invitation.id)
             ids.audit.record("invitation_revoked", actor_user_id=by, workspace_id=workspace_id)
             ids.commit()
+        self.activity.record(
+            act.INVITATION_REVOKED, ActivityCategory.ACCOUNT, user_id=by, workspace_id=workspace_id,
+        )  # fmt: skip
 
     def invitation(self, token: str) -> InvitationView:
         with self._identity() as ids:
@@ -958,6 +971,13 @@ class IdentityService:
                 target_id=user_id, data={"from": current.role.value, "to": role.value},
             )  # fmt: skip
             ids.commit()
+        self.activity.record(
+            act.MEMBER_ROLE_CHANGED,
+            ActivityCategory.ACCOUNT,
+            user_id=by,
+            workspace_id=workspace_id,
+            properties={"role": role},
+        )
         return changed
 
     def remove(self, workspace_id: str, user_id: str, *, by: str | None) -> None:
@@ -973,6 +993,9 @@ class IdentityService:
                 target_type="user", target_id=user_id,
             )  # fmt: skip
             ids.commit()
+        self.activity.record(
+            act.MEMBER_REMOVED, ActivityCategory.ACCOUNT, user_id=by, workspace_id=workspace_id,
+        )  # fmt: skip
 
     @staticmethod
     def _keep_an_admin(ids: IdentityUnitOfWork, workspace_id: str) -> None:
@@ -1231,6 +1254,10 @@ class IdentityService:
                 },
             )  # fmt: skip
             ids.commit()
+        self.activity.record(
+            act.WORKSPACE_REQUESTED, ActivityCategory.ACCOUNT, user_id=current.user.id,
+            properties={"kind": kind} if kind else None,
+        )  # fmt: skip
         log.info("workspace_requested", user_id=current.user.id)
 
     def my_workspace_request(self, current: CurrentUser) -> dict[str, Any] | None:
@@ -1316,6 +1343,9 @@ class IdentityService:
                 target_type="join_request", target_id=request.id,
             )  # fmt: skip
             ids.commit()
+        self.activity.record(
+            act.JOIN_REQUESTED, ActivityCategory.ACCOUNT, user_id=user_id, workspace_id=found.id
+        )
         return MyJoinRequest(request, found.name)
 
     def decide_join(
@@ -1354,6 +1384,10 @@ class IdentityService:
                 data={"role": role.value} if approve else {},
             )  # fmt: skip
             ids.commit()
+        self.activity.record(
+            act.JOIN_REQUEST_APPROVED if approve else act.JOIN_REQUEST_REJECTED,
+            ActivityCategory.ACCOUNT, user_id=by, workspace_id=workspace_id,
+        )  # fmt: skip
         if approve:
             self.activity.record(
                 act.WORKSPACE_JOINED, ActivityCategory.ACCOUNT, user_id=request.user_id,
@@ -1369,6 +1403,9 @@ class IdentityService:
         with self._identity() as ids:
             ids.audit.record("join_code_changed", actor_user_id=by, workspace_id=workspace_id)
             ids.commit()
+        self.activity.record(
+            act.JOIN_CODE_CHANGED, ActivityCategory.ACCOUNT, user_id=by, workspace_id=workspace_id,
+        )  # fmt: skip
         return code or ""
 
     def my_join_requests(self, current: CurrentUser) -> list[MyJoinRequest]:

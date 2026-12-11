@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from outbound.api.deps import Services, record_activity, require, services
+from outbound.api.deps import Services, record_activity, record_audit, require, services
 from outbound.api.disclosure import company_out, email_out, is_staff, journey_out
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
@@ -312,7 +312,9 @@ def undo_rule_out(
     company_id: str, body: RuleOutUndoIn, svc: Annotated[Services, Depends(services)]
 ) -> RuleOutOut:
     """Remove a rule-out added from this lead."""
-    return RuleOutOut.model_validate(svc.settings.remove_rule_out(company_id, body.text))
+    removed = RuleOutOut.model_validate(svc.settings.remove_rule_out(company_id, body.text))
+    record_activity(svc, act.RULE_OUT_UNDONE, ActivityCategory.DISCOVERY)
+    return removed
 
 
 @router.put(
@@ -399,7 +401,9 @@ def retry(company_id: str, svc: Annotated[Services, Depends(services)]) -> Compa
 def release_hold(
     company_id: str, body: ReleaseIn, svc: Annotated[Services, Depends(services)]
 ) -> CompanyOut:
-    return company_out(svc, svc.leads.release_hold(company_id, resume_to=body.resume_to))
+    released = svc.leads.release_hold(company_id, resume_to=body.resume_to)
+    record_activity(svc, act.LEAD_HOLD_RELEASED, ActivityCategory.DISCOVERY, count=1)
+    return company_out(svc, released)
 
 
 @router.post(
@@ -408,7 +412,9 @@ def release_hold(
     dependencies=[Depends(require(P.LEADS_WRITE))],
 )
 def research_again(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
-    return company_out(svc, svc.leads.research_again(company_id))
+    again = svc.leads.research_again(company_id)
+    record_activity(svc, act.LEAD_RESEARCHED_AGAIN, ActivityCategory.DISCOVERY)
+    return company_out(svc, again)
 
 
 @router.get(
@@ -466,7 +472,9 @@ def signals_list(
 def read_open_roles(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
     """Read a job seeker's company's open roles again now, from the job board research found
     (refused within ten minutes of the last read). A seller's company is "not found"."""
-    return company_out(svc, svc.open_roles.refresh(company_id))
+    refreshed = svc.open_roles.refresh(company_id)
+    record_activity(svc, act.OPEN_ROLES_REFRESHED, ActivityCategory.DISCOVERY)
+    return company_out(svc, refreshed)
 
 
 @router.post(
@@ -475,7 +483,9 @@ def read_open_roles(company_id: str, svc: Annotated[Services, Depends(services)]
     dependencies=[Depends(require(P.LEADS_WRITE))],
 )
 def requalify(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
-    return company_out(svc, svc.leads.requalify(company_id))
+    requalified = svc.leads.requalify(company_id)
+    record_activity(svc, act.LEAD_REQUALIFIED, ActivityCategory.DISCOVERY)
+    return company_out(svc, requalified)
 
 
 @router.post(
@@ -486,7 +496,10 @@ def requalify(company_id: str, svc: Annotated[Services, Depends(services)]) -> C
 def skip_policy(
     company_id: str, body: PolicySkipIn, svc: Annotated[Services, Depends(services)]
 ) -> CompanyOut:
-    return company_out(svc, svc.leads.skip_policy(company_id, body.from_stage, body.reason))
+    skipped = svc.leads.skip_policy(company_id, body.from_stage, body.reason)
+    record_activity(svc, act.POLICY_SKIPPED, ActivityCategory.OUTREACH)
+    record_audit(svc, "policy_skipped", target_type="company", target_id=company_id)
+    return company_out(svc, skipped)
 
 
 @router.delete(
@@ -495,7 +508,10 @@ def skip_policy(
     dependencies=[Depends(require(P.COMPLIANCE_WRITE))],
 )
 def revoke_policy_skip(company_id: str, svc: Annotated[Services, Depends(services)]) -> CompanyOut:
-    return company_out(svc, svc.leads.revoke_policy_skip(company_id))
+    revoked = svc.leads.revoke_policy_skip(company_id)
+    record_activity(svc, act.POLICY_SKIP_REVOKED, ActivityCategory.OUTREACH)
+    record_audit(svc, "policy_skip_revoked", target_type="company", target_id=company_id)
+    return company_out(svc, revoked)
 
 
 @router.post(
@@ -519,6 +535,7 @@ def retry_many(body: RetryManyIn, svc: Annotated[Services, Depends(services)]) -
 def release_many(body: RetryManyIn, svc: Annotated[Services, Depends(services)]) -> RetryManyOut:
     """Release leads held only by your own choice (messaged on LinkedIn), in one run now."""
     released, skipped = svc.leads.release_many(body.company_ids)
+    record_activity(svc, act.LEAD_HOLD_RELEASED, ActivityCategory.DISCOVERY, count=released)
     run = svc.runs.queue(RunRequest()) if released else None
     return RetryManyOut(queued_run_id=run.id if run else None, retried=released, skipped=skipped)
 
@@ -533,13 +550,17 @@ def find_email_again(
 ) -> FindEmailAgainOut:
     """Look again for the email of each lead held on a catch-all address, in one run."""
     asked, skipped = svc.leads.retry_email_for_companies(body.company_ids)
+    record_activity(svc, act.EMAIL_SEARCH_AGAIN, ActivityCategory.DISCOVERY, count=asked)
     run = svc.runs.queue(RunRequest()) if asked else None
     return FindEmailAgainOut(queued_run_id=run.id if run else None, asked=asked, skipped=skipped)
 
 
 @router.post("/companies/release-policy-holds", dependencies=[Depends(require(P.COMPLIANCE_WRITE))])
 def release_policy_holds(svc: Annotated[Services, Depends(services)]) -> dict[str, int]:
-    return {"released": svc.leads.release_policy_holds()}
+    released = svc.leads.release_policy_holds()
+    record_activity(svc, act.POLICY_HOLDS_RELEASED, ActivityCategory.OUTREACH, count=released)
+    record_audit(svc, "policy_holds_released", count=released)
+    return {"released": released}
 
 
 @router.post(
@@ -550,7 +571,10 @@ def release_policy_holds(svc: Annotated[Services, Depends(services)]) -> dict[st
 def change_recipient(
     company_id: str, body: RecipientIn, svc: Annotated[Services, Depends(services)]
 ) -> CompanyOut:
-    return company_out(svc, svc.leads.change_recipient(company_id, body.contact_id))
+    changed = svc.leads.change_recipient(company_id, body.contact_id)
+    record_activity(svc, act.RECIPIENT_CHANGED, ActivityCategory.DISCOVERY)
+    record_audit(svc, "recipient_changed", target_type="company", target_id=company_id)
+    return company_out(svc, changed)
 
 
 @router.post(
@@ -570,6 +594,7 @@ def add_person(
         consent_basis=body.consent_basis,
         consent_evidence=body.consent_evidence,
     )
+    record_activity(svc, act.PERSON_ADDED, ActivityCategory.DISCOVERY)
     return ContactOut.model_validate(
         {**added.contact.__dict__, "emails": [email_out(svc, e) for e in added.emails]}
     )
@@ -590,6 +615,7 @@ def edit_person(
         email=body.email,
         linkedin_url=body.linkedin_url,
     )
+    record_activity(svc, act.PERSON_EDITED, ActivityCategory.DISCOVERY)
     return ContactOut.model_validate(
         {**updated.contact.__dict__, "emails": [email_out(svc, e) for e in updated.emails]}
     )
@@ -604,9 +630,14 @@ def edit_person(
 def consent(
     contact_id: str, body: ConsentIn, svc: Annotated[Services, Depends(services)]
 ) -> ConsentOut:
-    return ConsentOut.model_validate(
+    recorded = ConsentOut.model_validate(
         svc.leads.record_consent(contact_id, body.basis, body.evidence)
     )
+    record_activity(svc, act.CONSENT_RECORDED, ActivityCategory.OUTREACH, kind=str(body.basis))
+    record_audit(
+        svc, "consent_recorded", target_type="contact", target_id=contact_id, kind=str(body.basis)
+    )
+    return recorded
 
 
 @router.delete(
@@ -614,6 +645,7 @@ def consent(
 )
 def remove_person(contact_id: str, svc: Annotated[Services, Depends(services)]) -> None:
     svc.leads.remove_person(contact_id)
+    record_activity(svc, act.PERSON_REMOVED, ActivityCategory.DISCOVERY)
 
 
 @router.post(
@@ -623,6 +655,7 @@ def remove_person(contact_id: str, svc: Annotated[Services, Depends(services)]) 
 )
 def confirm_person(contact_id: str, svc: Annotated[Services, Depends(services)]) -> ContactOut:
     confirmed = svc.leads.confirm_person(contact_id)
+    record_activity(svc, act.PERSON_CONFIRMED, ActivityCategory.DISCOVERY)
     return ContactOut.model_validate(
         {
             **confirmed.contact.__dict__,
@@ -640,6 +673,8 @@ def skip_email_verification(
     email_id: str, body: SkipCheckIn, svc: Annotated[Services, Depends(services)]
 ) -> ContactOut:
     person = svc.leads.skip_email_verification(email_id, body.reason)
+    record_activity(svc, act.EMAIL_VERIFICATION_SKIPPED, ActivityCategory.OUTREACH)
+    record_audit(svc, "email_verification_skipped", target_type="contact_email", target_id=email_id)
     return ContactOut.model_validate(
         {**person.contact.__dict__, "emails": [email_out(svc, e) for e in person.emails]}
     )
@@ -654,6 +689,10 @@ def restore_email_verification(
     email_id: str, svc: Annotated[Services, Depends(services)]
 ) -> ContactOut:
     person = svc.leads.restore_email_verification(email_id)
+    record_activity(svc, act.EMAIL_VERIFICATION_RESTORED, ActivityCategory.OUTREACH)
+    record_audit(
+        svc, "email_verification_restored", target_type="contact_email", target_id=email_id
+    )
     return ContactOut.model_validate(
         {**person.contact.__dict__, "emails": [email_out(svc, e) for e in person.emails]}
     )
@@ -693,6 +732,7 @@ def directory_report(
 ) -> None:
     _staff_only(svc)
     svc.directory.report(company_id, body.field, body.reason)
+    record_activity(svc, act.DIRECTORY_REPORTED, ActivityCategory.DISCOVERY)
 
 
 @router.put(
@@ -705,6 +745,7 @@ def directory_skip(
 ) -> DirectoryBadgeOut:
     _staff_only(svc)
     svc.directory.skip(company_id, body.skip)
+    record_activity(svc, act.DIRECTORY_SKIPPED, ActivityCategory.DISCOVERY, mode=str(body.skip))
     return directory_badge(company_id, svc)
 
 
@@ -718,6 +759,7 @@ def not_here(
 ) -> ContactOut:
     """Say this person does not work at the lead: kept, greyed out, never written to."""
     moved = svc.leads.mark_not_here(contact_id, note=body.note)
+    record_activity(svc, act.PERSON_NOT_HERE, ActivityCategory.DISCOVERY)
     return ContactOut.model_validate(
         {**moved.contact.__dict__, "emails": [email_out(svc, e) for e in moved.emails]}
     )
@@ -730,7 +772,9 @@ def not_here(
 )
 def check_people(company_id: str, svc: Annotated[Services, Depends(services)]) -> PeopleCheckOut:
     """Look again at who works here: set aside people whose profile says otherwise."""
-    return PeopleCheckOut.model_validate(svc.leads.check_people(company_id).__dict__)
+    checked = svc.leads.check_people(company_id)
+    record_activity(svc, act.PEOPLE_CHECKED, ActivityCategory.DISCOVERY)
+    return PeopleCheckOut.model_validate(checked.__dict__)
 
 
 @router.post(
@@ -750,6 +794,9 @@ def find_people(
     result = svc.people.find(company_id, body.roles, Reach(body.reach))
     if result.error:
         raise LeadError(result.error)
+    record_activity(
+        svc, act.PEOPLE_SEARCH_STARTED, ActivityCategory.DISCOVERY, count=1, found=result.found
+    )
     run = svc.runs.queue(RunRequest()) if result.email_asked else None
     return PeopleFoundOut(
         found=result.found,
@@ -773,6 +820,7 @@ def find_people_many(
     """The same search for up to 20 leads at once. Each lead costs AI credits; a lead whose
     search fails is reported on its own row and the rest go on."""
     results = svc.people.find_many(body.company_ids, body.roles, Reach(body.reach))
+    record_activity(svc, act.PEOPLE_SEARCH_STARTED, ActivityCategory.DISCOVERY, count=len(results))
     run = svc.runs.queue(RunRequest()) if any(r.email_asked for r in results) else None
     return FindPeopleManyOut(
         leads=[
@@ -797,7 +845,9 @@ def find_people_many(
 )
 def find_linkedin(contact_id: str, svc: Annotated[Services, Depends(services)]) -> LinkedInOut:
     """One search for this person's LinkedIn profile; saved only when it clearly fits."""
-    return LinkedInOut(url=svc.leads.find_linkedin(contact_id))
+    found = svc.leads.find_linkedin(contact_id)
+    record_activity(svc, act.LINKEDIN_LOOKUP_STARTED, ActivityCategory.DISCOVERY)
+    return LinkedInOut(url=found)
 
 
 @router.post(
@@ -808,5 +858,6 @@ def find_linkedin(contact_id: str, svc: Annotated[Services, Depends(services)]) 
 def retry_email(contact_id: str, svc: Annotated[Services, Depends(services)]) -> RetryEmailOut:
     """Look for this person's email again, with fresh vendor answers, in a run queued now."""
     svc.leads.retry_email(contact_id)
+    record_activity(svc, act.EMAIL_SEARCH_AGAIN, ActivityCategory.DISCOVERY, count=1)
     run = svc.runs.queue(RunRequest())
     return RetryEmailOut(queued_run_id=run.id)

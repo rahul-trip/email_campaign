@@ -120,6 +120,31 @@ def record_activity(
     )  # fmt: skip
 
 
+def record_audit(
+    svc: Services,
+    action: str,
+    *,
+    target_type: str | None = None,
+    target_id: str | None = None,
+    **data: Any,
+) -> None:
+    """Write one audit row for a workspace action that has already committed (best-effort;
+    never raises). Pass ids, counts and field names only: no emails, names, domains or text."""
+    try:
+        with svc.container.identity() as ids:
+            ids.audit.record(
+                action,
+                actor_user_id=svc.user_id,
+                workspace_id=svc.workspace_id,
+                target_type=target_type,
+                target_id=target_id,
+                data={**data, "channel": str(svc.channel)},
+            )
+            ids.commit()
+    except Exception:
+        log.exception("audit_record_failed", action=action)
+
+
 def build_services(
     container: Container,
     workspace_id: str,

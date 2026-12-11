@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from outbound.api.deps import Services, Tenant, require, services
+from outbound.api.deps import Services, Tenant, record_activity, require, services
 from outbound.api.disclosure import is_staff
 from outbound.api.schemas import (
     CreditGroupOut,
@@ -16,6 +16,8 @@ from outbound.api.schemas import (
     ResumedOut,
     UsageOut,
 )
+from outbound.domain import activity as act
+from outbound.domain.enums import ActivityCategory
 from outbound.domain.permissions import Permission as P
 
 router = APIRouter(prefix="/api", tags=["usage"])
@@ -82,6 +84,9 @@ def request_credits(
 def resume_all(ctx: Annotated[Tenant, Depends(require(P.LEADS_WRITE))], svc: Svc) -> ResumedOut:
     """Let every waiting lead and row continue, as far as the credits go."""
     released = svc.resume.release_all(actor=ctx.actor)
+    record_activity(
+        svc, act.LEADS_RESUMED, ActivityCategory.DISCOVERY, count=released.leads + released.rows
+    )
     return ResumedOut(leads=released.leads, rows=released.rows)
 
 
@@ -90,10 +95,13 @@ def resume_one(
     company_id: str, ctx: Annotated[Tenant, Depends(require(P.LEADS_WRITE))], svc: Svc
 ) -> ResumedOut:
     svc.resume.resume_lead(company_id, actor=ctx.actor)
+    record_activity(svc, act.LEADS_RESUMED, ActivityCategory.DISCOVERY, count=1)
     return ResumedOut(leads=1, rows=0)
 
 
 @router.post("/targets/resume", response_model=ResumedOut)
 def resume_rows(ctx: Annotated[Tenant, Depends(require(P.LEADS_WRITE))], svc: Svc) -> ResumedOut:
     """Add the manual rows that waited for credits."""
-    return ResumedOut(leads=0, rows=svc.intake.release_waiting(actor=ctx.actor))
+    rows = svc.intake.release_waiting(actor=ctx.actor)
+    record_activity(svc, act.LEADS_RESUMED, ActivityCategory.DISCOVERY, count=rows)
+    return ResumedOut(leads=0, rows=rows)

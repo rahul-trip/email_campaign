@@ -132,6 +132,7 @@ The login throttle (5 failures in 60 s from one address) answers 429 and logs no
 
 | Event | Level | Fields | Means |
 |---|---|---|---|
+| `audit_record_failed` | ERROR | `action` | A workspace route's audit row could not be written; the action itself stands |
 | `mcp_tool_called` | INFO | `tool`, `workspace_id`, `outcome` (`ok`, `refused`, `failed`), `duration_ms`, `user_id` | A chat app called a tool; never its arguments |
 | `mcp_tool_error` | ERROR | `tool`, `error_type` | A tool hit a bug; the app was told only that something went wrong |
 | `mcp_token_refused` | INFO | — | A bearer token at `/mcp` was unknown, revoked, expired, a refresh token, or its person is disabled |

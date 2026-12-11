@@ -12,7 +12,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
-from outbound.api.deps import Services, Tenant, identity, record_activity, require, services
+from outbound.api.deps import (
+    Services,
+    Tenant,
+    identity,
+    record_activity,
+    record_audit,
+    require,
+    services,
+)
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     McpAppOut,
@@ -52,6 +60,7 @@ def rotate_webhook_secret(svc: Svc) -> WebhookSecretOut:
     """A new secret, shown this once. Senders using the old one are refused from now on."""
     secret = svc.webhook.rotate_secret()
     record_activity(svc, act.WEBHOOK_SECRET_ROTATED, ActivityCategory.INTEGRATIONS)
+    record_audit(svc, "webhook_secret_rotated")
     return WebhookSecretOut(path=_path(svc), secret=secret)
 
 

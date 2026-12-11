@@ -12,6 +12,7 @@ from datetime import datetime
 from types import TracebackType
 from typing import Any, Self
 
+import structlog
 from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -709,6 +710,10 @@ class AuditRepository:
         note: str | None = None,
         data: dict[str, Any] | None = None,
     ) -> None:
+        row_data = dict(data or {})
+        request_id = structlog.contextvars.get_contextvars().get("request_id")
+        if request_id and "request_id" not in row_data:
+            row_data["request_id"] = str(request_id)
         self._session.add(
             AuditRow(
                 action=action,
@@ -717,7 +722,7 @@ class AuditRepository:
                 target_type=target_type,
                 target_id=target_id,
                 note=note,
-                data=data or {},
+                data=row_data,
                 created_at=utcnow(),
             )
         )

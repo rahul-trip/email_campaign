@@ -265,6 +265,7 @@ def fill_from_findings(
     values = svc.drafts.fill_from_findings(body.choices, body.include)
     if values is None:
         raise ApiError(409, "no_findings", "There is nothing found to fill from. Draft again.")
+    record_activity(svc, act.SETUP_FILLED_FROM_FINDINGS, ActivityCategory.ONBOARDING)
     return FindingsFillOut(fields=values)
 
 
@@ -276,6 +277,7 @@ def fill_from_findings(
 def campaign_draft(svc: Annotated[Services, Depends(services)]) -> CampaignDraftOut:
     """Suggest job titles, an ideal customer and questions from the saved profile. Saves nothing."""
     found = svc.drafts.campaign()
+    record_activity(svc, act.CAMPAIGN_DRAFTED, ActivityCategory.ONBOARDING)
     return CampaignDraftOut(
         drafted=found.drafted,
         reason=found.reason,

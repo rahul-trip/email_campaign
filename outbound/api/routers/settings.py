@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Depends
 from fastapi.responses import JSONResponse
 
-from outbound.api.deps import Services, record_activity, require, services
+from outbound.api.deps import Services, record_activity, record_audit, require, services
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     BriefOwnAnswersIn,
@@ -148,9 +148,11 @@ def restore_profile_version(
     version_id: str, svc: Annotated[Services, Depends(services)]
 ) -> ProfileVersionOut:
     """Put an earlier version back; what is there now is kept as a version first."""
-    return ProfileVersionOut.model_validate(
+    restored = ProfileVersionOut.model_validate(
         svc.settings.restore_profile_version(version_id), from_attributes=True
     )
+    record_activity(svc, act.PROFILE_VERSION_RESTORED, ActivityCategory.ONBOARDING)
+    return restored
 
 
 @router.patch("/seeker-preferences", dependencies=[Depends(require(P.PROFILE_WRITE))])
@@ -193,7 +195,16 @@ def update_workspace_settings(
     ):
         if changes.get(name, "") is None:
             changes.pop(name)
-    return svc.settings.update_workspace_settings(changes)
+    saved = svc.settings.update_workspace_settings(changes)
+    fields = sorted(changes)
+    record_activity(svc, act.WORKSPACE_SETTINGS_CHANGED, ActivityCategory.ACCOUNT, fields=fields)
+    record_audit(
+        svc,
+        "workspace_settings_changed",
+        fields=fields,
+        values={k: v for k, v in changes.items() if isinstance(v, bool | int)},
+    )
+    return saved
 
 
 @router.get(
@@ -238,7 +249,9 @@ def update_campaign(
 )
 def activate_campaign(campaign_id: str, svc: Annotated[Services, Depends(services)]) -> CampaignOut:
     """Switch this campaign on; the active one is paused and its leads wait."""
-    return _shown(svc, svc.settings.activate_campaign(campaign_id))
+    activated = svc.settings.activate_campaign(campaign_id)
+    record_activity(svc, act.CAMPAIGN_ACTIVATED, ActivityCategory.DISCOVERY)
+    return _shown(svc, activated)
 
 
 @router.post(
@@ -247,7 +260,9 @@ def activate_campaign(campaign_id: str, svc: Annotated[Services, Depends(service
     dependencies=[Depends(require(P.CAMPAIGNS_WRITE))],
 )
 def pause_campaign(campaign_id: str, svc: Annotated[Services, Depends(services)]) -> CampaignOut:
-    return _shown(svc, svc.settings.pause_campaign(campaign_id))
+    paused = svc.settings.pause_campaign(campaign_id)
+    record_activity(svc, act.CAMPAIGN_PAUSED, ActivityCategory.DISCOVERY)
+    return _shown(svc, paused)
 
 
 @router.post(
@@ -302,6 +317,8 @@ def save_policy(
         footer_template=body.footer_template,
         reviewer=body.reviewed_by,
     )
+    record_activity(svc, act.COUNTRY_POLICY_SAVED, ActivityCategory.ACCOUNT)
+    record_audit(svc, "country_policy_saved", target_type="country", target_id=country_code)
     return PolicyOut.model_validate(saved)
 
 
@@ -310,6 +327,8 @@ def save_policy(
 )
 def delete_policy(country_code: str, svc: Annotated[Services, Depends(services)]) -> None:
     svc.settings.delete_policy(country_code)
+    record_activity(svc, act.COUNTRY_POLICY_REMOVED, ActivityCategory.ACCOUNT)
+    record_audit(svc, "country_policy_removed", target_type="country", target_id=country_code)
 
 
 @router.get(
@@ -325,9 +344,14 @@ def suppressions(svc: Annotated[Services, Depends(services)]) -> list[Suppressio
     "/suppressions", status_code=201, dependencies=[Depends(require(P.SUPPRESSIONS_WRITE))]
 )
 def suppress(body: SuppressionIn, svc: Annotated[Services, Depends(services)]) -> dict[str, bool]:
-    return {"added": svc.settings.suppress(body.kind, body.value, body.reason)}
+    added = svc.settings.suppress(body.kind, body.value, body.reason)
+    record_activity(svc, act.SUPPRESSION_ADDED, ActivityCategory.ACCOUNT, kind=str(body.kind))
+    record_audit(svc, "suppression_added", kind=str(body.kind))
+    return {"added": added}
 
 
 @router.post("/mailboxes/{mailbox_id}/dns-check", dependencies=[Depends(require(P.MAILBOXES_OWN))])
 def dns_check(mailbox_id: str, svc: Annotated[Services, Depends(services)]) -> dict[str, object]:
-    return svc.settings.dns_check(mailbox_id)
+    checked = svc.settings.dns_check(mailbox_id)
+    record_activity(svc, act.DNS_CHECKED, ActivityCategory.INTEGRATIONS)
+    return checked
