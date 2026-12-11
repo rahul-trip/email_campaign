@@ -175,3 +175,23 @@ def test_a_real_trader_or_generator_still_scores_high() -> None:
         {"M1": said("met", "trades power on EPEX"), "M2": said("met", "Europe's trading arm")},
     )
     assert result.score == 80
+
+
+def test_merge_rechecked_changes_only_what_a_read_page_settles() -> None:
+    from outbound.domain.qualification import merge_rechecked
+
+    first = {
+        "M1": {"verdict": "met", "evidence": "a", "source": "https://x.co"},
+        "M2": {"verdict": "unknown", "evidence": "", "source": ""},
+        "M3": {"verdict": "not_met", "evidence": "b", "source": ""},
+    }
+    second = {
+        "M1": {"verdict": "unknown", "evidence": "", "source": ""},
+        "M2": {"verdict": "met", "evidence": "c", "source": "https://x.co/c"},
+        "M3": {"verdict": "met", "evidence": "d", "source": "https://x.co/never-read"},
+        "M9": {"verdict": "met", "evidence": "e", "source": "https://x.co/c"},
+    }
+    merged, changed = merge_rechecked(first, second, {"https://x.co", "https://x.co/c"})
+    assert changed == ["M2"]
+    assert merged["M1"] == first["M1"] and merged["M3"] == first["M3"]
+    assert merged["M2"]["verdict"] == "met" and "M9" not in merged

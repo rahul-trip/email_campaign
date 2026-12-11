@@ -22,7 +22,7 @@ nothing is known about fails.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -237,3 +237,34 @@ def qualify(
         now = "be hiring" if kind is WorkspaceKind.JOB_SEEKER else "buy now"
         parts.append(f"signs they may {now}: " + ", ".join(signals))
     return Qualification(score, "; ".join(parts), False, items)
+
+
+def merge_rechecked(
+    first: Mapping[str, Any], second: Mapping[str, Any], read: Collection[str]
+) -> tuple[dict[str, Any], list[str]]:
+    """The first answers, with those a second look at more pages settles. A criterion changes
+    only when the second answer is met or not met, has evidence, and names a page that was
+    read (its source is one of `read`); an unknown or unsupported answer never replaces the
+    first. Returns the merged answers and the ids that changed."""
+    merged = dict(first)
+    changed: list[str] = []
+    for cid, new in second.items():
+        if not isinstance(new, Mapping) or cid not in first:
+            continue
+        if new.get("verdict") not in (Verdict.MET, Verdict.NOT_MET):
+            continue
+        if not _text(new.get("evidence")) or str(new.get("source") or "") not in read:
+            continue
+        old = first[cid]
+        old_verdict = old.get("verdict") if isinstance(old, Mapping) else None
+        old_evidence = _text(old.get("evidence")) if isinstance(old, Mapping) else ""
+        old_source = str(old.get("source") or "") if isinstance(old, Mapping) else ""
+        if (
+            old_verdict == new.get("verdict")
+            and old_evidence == _text(new.get("evidence"))
+            and old_source == new.get("source")
+        ):
+            continue
+        merged[cid] = dict(new)
+        changed.append(cid)
+    return merged, changed

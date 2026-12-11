@@ -26,6 +26,7 @@ export function ScoreCard({ company, minimum, readOnly, canRuleOut, judgedAt }: 
   const score = company.fit_score;
   const blocked = blockedByRule(company);
   const parts = partsOf(company.research, score);
+  const recheck = recheckLine(company.research);
   const override = async () => {
     const done = await run("requalify", () => ok(client.POST("/api/companies/{company_id}/requalify", { params: { path: { company_id: company.id } } })), {
       done: `Qualified by you. It goes on to find people and write.`,
@@ -39,11 +40,12 @@ export function ScoreCard({ company, minimum, readOnly, canRuleOut, judgedAt }: 
         <h2 id="score" className="text-title font-semibold text-ink">
           {words.score} <span className="tnum text-primary-on-soft">{score ?? "—"}</span>
         </h2>
-        {(parts || judgedAt) && (
+        {(parts || judgedAt || recheck) && (
           <span className="tnum text-small text-ink-2">
             {parts}
             {parts && judgedAt && " · "}
             {judgedAt && `Checked ${ago(judgedAt)}`}
+            {recheck && `${judgedAt || parts ? " · " : ""}${recheck}`}
           </span>
         )}
       </div>
@@ -141,6 +143,17 @@ function Evidence({ criteria, domain, weights }: { criteria: Criterion[]; domain
     </ul>
   );
 }
+
+type Recheck = { pages?: string[]; score_before?: number };
+
+/** "Fact-checked against 5 more pages · was 78", when a strong lead's score was worked out again. */
+const recheckLine = (research: Company["research"]): string => {
+  const r = (research?.qualification as { recheck?: Recheck } | undefined)?.recheck;
+  if (!r) return "";
+  const n = r.pages?.length ?? 0;
+  const was = typeof r.score_before === "number" ? ` · was ${r.score_before}` : "";
+  return `Fact-checked against ${n} more page${n === 1 ? "" : "s"}${was}`;
+};
 
 type RawCriterion = { kind?: string; weight?: number; verdict?: string };
 

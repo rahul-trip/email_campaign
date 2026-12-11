@@ -125,3 +125,91 @@ def test_a_job_seeker_reads_careers_and_engineering_pages_not_pricing() -> None:
     assert len(srch.extracted) == 2
     assert srch.extracted[1] == [f"{HOME}/engineering"]  # /careers was already asked
     assert "Runs Rust services." in out.research["hooks"]
+
+
+# ------------------------------------------------------------------ the fact check after it
+
+from outbound.domain.brief import Brief  # noqa: E402
+
+CHECK_BRIEF = Brief.from_json(
+    {
+        "must_haves": [
+            {"text": "operates on the power grid", "weight": 3},
+            {"text": "has wind farm customers", "weight": 1},
+        ],
+        "buying_signals": ["hiring data scientists"],
+        "disqualifiers": ["sells forecasting software"],
+    }
+)
+CUSTOMERS = f"{HOME}/customers"
+
+
+def answer(cid: str, verdict: str, evidence: str = "", source: str = "") -> dict[str, str]:
+    return {"id": cid, "verdict": verdict, "evidence": evidence, "source": source}
+
+
+FIRST = [
+    answer("M1", "met", "runs the Leeds grid", HOME),
+    answer("M2", "unknown"),
+    answer("S1", "met", "two data scientist roles"),
+    answer("D1", "not_met"),
+]
+
+
+def checked(second: list[dict[str, str]], first_score_pages: bool = True) -> Any:
+    def qualify(user: str) -> dict[str, Any]:
+        wide = f"[{CUSTOMERS}]" in user
+        return {"criteria": second if wide else FIRST, "why_now": "", "risks": []}
+
+    llm = FakeLlm({"qualify": qualify, "deep": REPLY})
+    out, llm, _ = run(0, llm=llm, brief=CHECK_BRIEF)
+    return out, llm
+
+
+def test_a_hot_lead_is_rechecked_and_a_deep_page_upgrades_a_criterion() -> None:
+    out, llm = checked(
+        [answer("M2", "met", "Globex Power runs Acme forecasts on 40 wind farms", CUSTOMERS)]
+    )
+    assert llm.calls.count("qualify") == 2 and llm.calls.count("deep") == 1
+    q = out.research["qualification"]
+    assert out.fit_score == q["score"] == 90
+    assert q["recheck"] == {"pages": sorted(EXTRA), "score_before": 80, "changed": ["M2"]}
+    m2 = next(c for c in q["criteria"] if c["id"] == "M2")
+    assert m2["source"] == CUSTOMERS
+
+
+def test_an_unknown_or_unsupported_second_answer_changes_nothing() -> None:
+    out, _ = checked(
+        [
+            answer("M1", "unknown"),
+            answer("M2", "met", "invented customers", ""),
+            answer("S1", "not_met", "nothing"),
+        ]
+    )
+    assert out.fit_score == 80
+    assert out.research["qualification"]["recheck"]["changed"] == []
+
+
+def test_a_rule_out_found_on_a_deep_page_gives_zero() -> None:
+    out, _ = checked(
+        [answer("D1", "met", "Globex Power runs Acme forecasts on 40 wind farms", CUSTOMERS)]
+    )
+    assert out.fit_score == 0
+    assert out.research["qualification"]["ruled_out"] is True
+
+
+def test_a_cold_lead_is_not_rechecked() -> None:
+    llm = FakeLlm(
+        {
+            "qualify": {
+                "criteria": [answer("M1", "met", "runs the Leeds grid", HOME)],
+                "why_now": "",
+                "risks": [],
+            },
+            "deep": REPLY,
+        }
+    )
+    out, llm, _ = run(0, llm=llm, brief=CHECK_BRIEF)
+    assert out.fit_score is not None and out.fit_score < DEEP_READ_MIN_FIT
+    assert llm.calls.count("qualify") == 1 and "deep" not in llm.calls
+    assert "recheck" not in out.research["qualification"]
