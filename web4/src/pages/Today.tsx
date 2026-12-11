@@ -59,7 +59,6 @@ export function Today() {
         <Activity />
         {job && <PlansDue />}
         <LinkedInReady />
-        <ChatAppsNudge />
       </div>
       <div className="min-w-0 space-y-4">
         {!job && <PlansDue />}
@@ -67,6 +66,8 @@ export function Today() {
         {job && !firstDay && <NumberCard />}
         <NeedsYouCard />
         {!firstDay && <Pipeline />}
+        {/* The quiet foot of the side column: a suggestion never outranks the day's work. */}
+        <ChatAppsNudge />
       </div>
     </div>
   );

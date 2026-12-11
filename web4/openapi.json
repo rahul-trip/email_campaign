@@ -9879,6 +9879,32 @@
         "title": "NotificationsOut",
         "type": "object"
       },
+      "NudgeClickIn": {
+        "additionalProperties": false,
+        "description": "Which suggestion to connect a chat app was clicked; nothing else is sent or kept.",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/NudgeSource"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "NudgeClickIn",
+        "type": "object"
+      },
+      "NudgeSource": {
+        "description": "Where a person clicked a suggestion to connect a chat app (``nudge_clicked``).",
+        "enum": [
+          "desk_card",
+          "network_hint",
+          "account_menu",
+          "settings_tab",
+          "onboarding"
+        ],
+        "title": "NudgeSource",
+        "type": "string"
+      },
       "OAuthFinishIn": {
         "additionalProperties": false,
         "properties": {
@@ -17406,6 +17432,41 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/activity/nudge": {
+      "post": {
+        "description": "Note that a suggestion to connect a chat app was clicked, and where. Every member may\nreport it; staff looking in are not counted. Never fails the click.",
+        "operationId": "nudge_clicked_api_activity_nudge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NudgeClickIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nudge Clicked",
+        "tags": [
+          "activity"
+        ]
+      }
+    },
     "/api/admin/activity": {
       "get": {
         "description": "What people did across every workspace, newest first (staff are left out unless asked).",

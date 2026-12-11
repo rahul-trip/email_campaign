@@ -139,6 +139,35 @@ def test_approving_a_draft_records_it_with_the_role_and_no_text(
     assert "Open for a call" not in str(approved["properties"])
 
 
+def test_a_chat_app_suggestion_click_is_recorded_with_its_source_only(
+    api: Api, app: FastAPI, ws: str
+) -> None:
+    assert api.post("/api/activity/nudge", json={"source": "desk_card"}).status_code == 204
+    add_user(app, MEMBER, ws, role=MembershipRole.MEMBER)
+    member = sign_in(app, MEMBER, ws)
+    assert member.post("/api/activity/nudge", json={"source": "network_hint"}).status_code == 204
+    clicks = named(app, "nudge_clicked")
+    assert sorted(c["properties"]["source"] for c in clicks) == ["desk_card", "network_hint"]
+    for click in clicks:
+        assert click["workspace_id"] == ws and click["category"] == "integrations"
+        assert set(click["properties"]) == {"source"}
+        assert "customer.example" not in str(click["properties"])
+
+
+def test_a_suggestion_click_from_an_unknown_place_is_refused(api: Api, app: FastAPI) -> None:
+    assert api.post("/api/activity/nudge", json={"source": "banner"}).status_code == 422
+    extra = api.post("/api/activity/nudge", json={"source": "desk_card", "email": "x@y.example"})
+    assert extra.status_code == 422
+    assert not named(app, "nudge_clicked")
+
+
+def test_staff_looking_in_are_not_counted_as_clicking(app: FastAPI, ws: str) -> None:
+    add_user(app, "super@platform.example", platform_role=PlatformRole.SUPERADMIN)
+    viewer = sign_in(app, "super@platform.example", ws)
+    assert viewer.post("/api/activity/nudge", json={"source": "onboarding"}).status_code == 204
+    assert not named(app, "nudge_clicked")
+
+
 @pytest.fixture
 def mcp_client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app) as client:

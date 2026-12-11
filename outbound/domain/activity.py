@@ -131,6 +131,7 @@ class ActivityEvent(StrEnum):
     MAILBOX_DEFAULT_SET = "mailbox_default_set"
     MAILBOX_SENDER_CHANGED = "mailbox_sender_changed"
     DNS_CHECKED = "dns_checked"
+    NUDGE_CLICKED = "nudge_clicked"
 
 
 USER_SIGNED_IN: Final[str] = ActivityEvent.USER_SIGNED_IN.value
@@ -244,6 +245,18 @@ MAILBOX_RESUMED: Final[str] = ActivityEvent.MAILBOX_RESUMED.value
 MAILBOX_DEFAULT_SET: Final[str] = ActivityEvent.MAILBOX_DEFAULT_SET.value
 MAILBOX_SENDER_CHANGED: Final[str] = ActivityEvent.MAILBOX_SENDER_CHANGED.value
 DNS_CHECKED: Final[str] = ActivityEvent.DNS_CHECKED.value
+NUDGE_CLICKED: Final[str] = ActivityEvent.NUDGE_CLICKED.value
+
+
+class NudgeSource(StrEnum):
+    """Where a person clicked a suggestion to connect a chat app (``nudge_clicked``)."""
+
+    DESK_CARD = "desk_card"
+    NETWORK_HINT = "network_hint"
+    ACCOUNT_MENU = "account_menu"
+    SETTINGS_TAB = "settings_tab"
+    ONBOARDING = "onboarding"
+
 
 SAFE_PROP_KEYS: Final[frozenset[str]] = frozenset(
     {
@@ -266,6 +279,7 @@ SAFE_PROP_KEYS: Final[frozenset[str]] = frozenset(
         "edited",
         "read_only",
         "opt_in",
+        "source",
     }
 )
 

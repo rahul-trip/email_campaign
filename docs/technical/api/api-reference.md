@@ -124,6 +124,7 @@ A seller's workspace gets `409` or `404` here.
 | `POST /api/integrations/mcp/tokens` | login + CSRF | `INTEGRATIONS_MANAGE` | Makes a personal token (`name`, `expires_in_days` 1–365 or none, `read_only`), returned this once; at most 20 live per person. Tokens and apps in `McpOut` carry `read_only` |
 | `DELETE /api/integrations/mcp/tokens/{token_id}` | login + CSRF | `INTEGRATIONS_MANAGE` | Revokes one of the person's own tokens; someone else's is `404` |
 | `DELETE /api/integrations/mcp/apps/{client_id}` | login + CSRF | `INTEGRATIONS_MANAGE` | Disconnects a chat app: every token it holds for the person; `404` if it holds none |
+| `POST /api/activity/nudge` | login + CSRF | `SETTINGS_READ` | `NudgeClickIn {source}` → `204`. A click on a suggestion to connect a chat app (`routers/activity.py::nudge_clicked`). `source` is one of `domain/activity.py::NudgeSource` (`desk_card`, `network_hint`, `account_menu`, `settings_tab`, `onboarding`); anything else, or any other field, is `422`. Activity `nudge_clicked` with the one property `source`, best-effort; a superadmin looking in is not recorded |
 
 ## Engine
 

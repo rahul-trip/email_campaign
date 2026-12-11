@@ -4,6 +4,27 @@
  */
 
 export interface paths {
+    "/api/activity/nudge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nudge Clicked
+         * @description Note that a suggestion to connect a chat app was clicked, and where. Every member may
+         *     report it; staff looking in are not counted. Never fails the click.
+         */
+        post: operations["nudge_clicked_api_activity_nudge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/activity": {
         parameters: {
             query?: never;
@@ -8079,6 +8100,19 @@ export interface components {
             /** Unread */
             unread: number;
         };
+        /**
+         * NudgeClickIn
+         * @description Which suggestion to connect a chat app was clicked; nothing else is sent or kept.
+         */
+        NudgeClickIn: {
+            source: components["schemas"]["NudgeSource"];
+        };
+        /**
+         * NudgeSource
+         * @description Where a person clicked a suggestion to connect a chat app (``nudge_clicked``).
+         * @enum {string}
+         */
+        NudgeSource: "desk_card" | "network_hint" | "account_menu" | "settings_tab" | "onboarding";
         /** OAuthFinishIn */
         OAuthFinishIn: {
             /** Code */
@@ -10617,6 +10651,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    nudge_clicked_api_activity_nudge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NudgeClickIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     activity_api_admin_activity_get: {
         parameters: {
             query?: {
