@@ -214,7 +214,7 @@ export function SignIn() {
         )}
         <p className="text-small text-muted">
           New here? Accounts are by invitation.{" "}
-          <a href="https://thehumanfriend.com/#contact" className="font-semibold text-ink underline underline-offset-2">
+          <a href={mode ? `/request-invite?kind=${mode}` : "/request-invite"} className="font-semibold text-ink underline underline-offset-2">
             Ask for one
           </a>
         </p>

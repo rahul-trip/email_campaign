@@ -7,7 +7,7 @@ import { ChevronRight, KeyRound, SquarePlus } from "lucide-react";
 import type { ReactNode } from "react";
 import { inWorkspace, rememberWorkspace, type Me, type MyWorkspace } from "../../app/session";
 import { buttonClass } from "../../ui/core";
-import { ASK_FOR_INVITATION } from "../public/shared";
+import { CONTACT_US } from "../public/shared";
 import { GetStartedFrame, KindBadge } from "./Frame";
 
 const ROLE = { admin: "Admin", member: "Member" } as const;
@@ -107,7 +107,7 @@ export function ChooseWorkspace({ me }: { me: Me }) {
 
       <p className="mx-auto mt-10 text-center text-body text-ink-2">
         Accounts are invite-only. Need help?{" "}
-        <a href={ASK_FOR_INVITATION} className="font-medium text-primary underline-offset-2 hover:underline">
+        <a href={CONTACT_US} className="font-medium text-primary underline-offset-2 hover:underline">
           Write to us
         </a>
         .

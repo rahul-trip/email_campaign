@@ -28,6 +28,14 @@ export function Landing({ mode }: { mode: Mode }) {
     };
   }, [mode]);
   const signIn = `/sign-in?intent=${mode}`;
+  // The request page pre-selects the use this landing is about.
+  const request = `${ASK_FOR_INVITATION}?kind=${mode}`;
+  const invited = (
+    <>
+      Accounts are by invitation during the alpha. Already invited?{" "}
+      <a href={signIn} className="font-semibold text-primary underline-offset-2 hover:underline">Sign in</a>.
+    </>
+  );
   return (
     <div className="min-h-screen bg-bg text-ink">
       <a href="#hero" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">
@@ -46,11 +54,10 @@ export function Landing({ mode }: { mode: Mode }) {
             <a href="#how" className={link}>How it works</a>
             <a href="#chat-apps" className={link}>Chat apps</a>
             <a href="#safety" className={link}>Safety</a>
-            <a href={signIn} className={link}>Sign in</a>
           </nav>
           <div className="ml-auto flex items-center gap-4">
             <a href={c.switchTo} className={`${quiet} hidden xl:inline`}>{c.switchText}</a>
-            <a href={signIn} className={buttonClass("primary")}>{c.cta}</a>
+            <a href={signIn} className={buttonClass("secondary")}>Sign in</a>
           </div>
         </div>
       </header>
@@ -62,13 +69,10 @@ export function Landing({ mode }: { mode: Mode }) {
               <h1 className="text-page font-semibold text-ink md:text-display">{c.headline}</h1>
               <p className="mt-4 text-lead text-ink-2">{c.lead}</p>
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <a href={signIn} className={buttonClass("primary")}>{c.cta}</a>
+                <a href={request} className={buttonClass("primary")}>{c.cta}</a>
                 <a href="#preview" className={buttonClass("tertiary")}>{c.sampleLink} {mode === "job" ? <ArrowRight className="size-4" aria-hidden /> : <ArrowDown className="size-4" aria-hidden />}</a>
               </div>
-              <p className="mt-4 text-small text-muted">
-                Accounts are by invitation during the alpha.{" "}
-                <a href={ASK_FOR_INVITATION} className="font-semibold text-primary underline-offset-2 hover:underline">Ask for an invitation</a>.
-              </p>
+              <p className="mt-4 text-small text-muted">{invited}</p>
               <p className="mt-3 xl:hidden">
                 <a href={c.switchTo} className={quiet}>{c.switchText}</a>
               </p>
@@ -127,11 +131,8 @@ export function Landing({ mode }: { mode: Mode }) {
 
         <section className="border-t border-line bg-bg-tint">
           <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-14 text-center lg:px-6">
-            <a href={signIn} className={buttonClass("primary")}>{c.cta}</a>
-            <p className="text-small text-muted">
-              Accounts are by invitation during the alpha.{" "}
-              <a href={ASK_FOR_INVITATION} className="font-semibold text-primary underline-offset-2 hover:underline">Ask for an invitation</a>.
-            </p>
+            <a href={request} className={buttonClass("primary")}>{c.cta}</a>
+            <p className="text-small text-muted">{invited}</p>
           </div>
         </section>
       </main>
