@@ -911,7 +911,13 @@ def _vendors(service: VendorService) -> VendorsOut:
     catalog, keys = service.models()
     return VendorsOut(
         models=[
-            LlmModelOut(**asdict(m), key=keys.get(m.code, "")) for m in catalog.models.values()
+            LlmModelOut(
+                **{k: v for k, v in asdict(m).items() if not k.endswith("_micro_usd")},
+                input_usd=m.input_micro_usd / 1_000_000,
+                output_usd=m.output_micro_usd / 1_000_000,
+                key=keys.get(m.code, ""),
+            )
+            for m in catalog.models.values()
         ],
         default_model=catalog.default_model,
         writer_model=catalog.writer_model,
@@ -1024,8 +1030,13 @@ def choose_models(body: ChooseModelsIn, staff: KeyHolder, service: Vendors) -> V
 def save_model(code: str, body: LlmModelIn, staff: KeyHolder, service: Vendors) -> VendorsOut:
     """Add a model, or change one; the key is kept unless a new one (or "") is sent. A copy
     names the model whose stored key it uses (`key_from`)."""
-    fields = body.model_dump(exclude={"api_key", "key_from"})
-    model = LlmModel(code=code.strip(), **{**fields, "base_url": body.base_url.strip()})
+    fields = body.model_dump(exclude={"api_key", "key_from", "input_usd", "output_usd"})
+    model = LlmModel(
+        code=code.strip(),
+        **{**fields, "base_url": body.base_url.strip()},
+        input_micro_usd=round(body.input_usd * 1_000_000),
+        output_micro_usd=round(body.output_usd * 1_000_000),
+    )
     service.save_model(model, api_key=body.api_key, key_from=body.key_from, by=staff.user.id)
     return _vendors(service)
 

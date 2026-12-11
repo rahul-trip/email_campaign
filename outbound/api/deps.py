@@ -218,7 +218,14 @@ class ServicesSource(Protocol):
 
 
 LiveVendors = Callable[
-    [], tuple[SearchProvider | None, LlmClient | None, LlmClient | None, LlmClient | None]
+    [],
+    tuple[
+        SearchProvider | None,
+        LlmClient | None,
+        LlmClient | None,
+        LlmClient | None,
+        dict[str, tuple[int, int]],  # what each model costs us (ADR 0065)
+    ],
 ]
 
 
@@ -251,8 +258,8 @@ class ServicesFactory:
         )
 
         container = self.container
-        search, writer, drafter, briefer = (
-            self.live() if self.live else (self.search, self.writer, None, None)
+        search, writer, drafter, briefer, prices = (
+            self.live() if self.live else (self.search, self.writer, None, None, {})
         )
         # One meter for all four vendors, and no read to prove the workspace exists: the
         # request's sign-in (``tenant``) has just proved it. Each meter used to read the
@@ -263,11 +270,13 @@ class ServicesFactory:
             workspace_id,
             search=meter_search(container, workspace_id, search, meter=meter) if search else None,
             mailboxes=mailboxes_for(container, workspace_id),
-            writer=meter_writer(container, workspace_id, writer, meter=meter) if writer else None,
-            drafter=meter_writer(container, workspace_id, drafter, meter=meter)
+            writer=meter_writer(container, workspace_id, writer, meter=meter, prices=prices)
+            if writer
+            else None,
+            drafter=meter_writer(container, workspace_id, drafter, meter=meter, prices=prices)
             if drafter
             else None,
-            briefer=meter_writer(container, workspace_id, briefer, meter=meter)
+            briefer=meter_writer(container, workspace_id, briefer, meter=meter, prices=prices)
             if briefer
             else None,
             code_host=meter_code_host(container, workspace_id, meter=meter),

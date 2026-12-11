@@ -2404,8 +2404,8 @@ class LlmModelOut(Out):
     temperature: float | None
     max_tokens: int
     reasoning_effort: str
-    input_credits: float  # AI credits per million input tokens
-    output_credits: float
+    input_usd: float  # what a million input tokens cost us, in dollars
+    output_usd: float
     key: str  # masked, or "" when it has none (it then uses the Language model vendor's key)
 
 
@@ -2419,8 +2419,9 @@ class LlmModelIn(In):
     temperature: float | None = Field(default=0.7, ge=0, le=2)  # None: send none
     max_tokens: int = Field(default=4_000, ge=16, le=200_000)
     reasoning_effort: Literal["", "low", "medium", "high"] = ""
-    input_credits: float = Field(default=0, ge=0, le=1_000_000)
-    output_credits: float = Field(default=0, ge=0, le=1_000_000)
+    # What a million tokens cost us, in dollars (stored as whole micro-USD, ADR 0065).
+    input_usd: float = Field(default=0, ge=0, le=10_000)
+    output_usd: float = Field(default=0, ge=0, le=10_000)
     # None keeps the stored key; "" removes it; anything else replaces it. Never echoed back.
     api_key: str | None = Field(default=None, max_length=2_000)
     # A copy: use this model's stored key (never sent to the browser). Only with no api_key, and
@@ -2462,7 +2463,7 @@ class VendorsOut(Out):
     vendors: list[VendorOut]
     free_services: list[FreeServiceOut] = []
     llm: dict[str, str | int | float]
-    llm_charges: list[LlmChargeOut]  # what each model's calls use, in AI credits
+    llm_charges: list[LlmChargeOut]  # legacy: charges in AI credits; nothing bills from them
     models: list[LlmModelOut]
     default_model: str
     writer_model: str

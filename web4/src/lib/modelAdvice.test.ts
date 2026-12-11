@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { suggest, usedBy, warnings, type AdvModel, type Choices } from "./modelAdvice.ts";
 
-const m = (code: string, o: Partial<AdvModel> = {}): AdvModel => ({ code, label: code, max_tokens: 4000, reasoning_effort: "", input_credits: 10, output_credits: 10, ...o });
+const m = (code: string, o: Partial<AdvModel> = {}): AdvModel => ({ code, label: code, max_tokens: 4000, reasoning_effort: "", input_usd: 10, output_usd: 10, ...o });
 const none: Choices = { default: "", writer: "", extract: "", draft: "", screening: "", planning: "", brief: "" };
 
 test("the cheapest low-effort model with enough tokens is suggested, never the default", () => {
-  const models = [m("big", { input_credits: 1, output_credits: 1 }), m("a", { input_credits: 5, output_credits: 5 }), m("b", { input_credits: 2, output_credits: 2, reasoning_effort: "high" }), m("c", { input_credits: 3, output_credits: 3, reasoning_effort: "low" })];
+  const models = [m("big", { input_usd: 1, output_usd: 1 }), m("a", { input_usd: 5, output_usd: 5 }), m("b", { input_usd: 2, output_usd: 2, reasoning_effort: "high" }), m("c", { input_usd: 3, output_usd: 3, reasoning_effort: "low" })];
   assert.equal(suggest("screening", models, "big")?.code, "c");
   assert.match(suggest("screening", models, "big")!.reason, /cheapest/);
 });
 
 test("unpriced models rank last; none fitting gives null; strong slots get none", () => {
-  assert.equal(suggest("planning", [m("x", { input_credits: 0, output_credits: 0 }), m("y")], "")?.code, "y");
+  assert.equal(suggest("planning", [m("x", { input_usd: 0, output_usd: 0 }), m("y")], "")?.code, "y");
   assert.equal(suggest("screening", [m("t", { max_tokens: 500 })], ""), null);
   assert.equal(suggest("writer", [m("y")], ""), null);
 });

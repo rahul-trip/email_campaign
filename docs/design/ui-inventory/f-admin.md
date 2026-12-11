@@ -818,7 +818,7 @@ Opened by "Change monthly" (Limits tab) and each "Edit" (Allowances).
      |---|---|
      | Model | the label, with pills "default" (good), "writes emails, notes, profiles and public pages" (muted) and "reads sites and news" (muted); the model id in mono; "temperature N · max N tokens · reasoning X"; a test result |
      | Provider and address | the provider code with spaces, and the base URL truncated, or "the provider's own address" |
-     | AI credits per million tokens | "N in · N out", or "not set" |
+     | Price per million tokens (USD) | "$N in · $N out", or "price not set" |
      | Key | the masked key, or "the Language model key" |
      | (actions) | the buttons below |
 
@@ -889,7 +889,7 @@ Opened by "Change monthly" (Limits tab) and each "Edit" (Allowances).
   - "Stored encrypted and never shown again. Empty: the Language model vendor key above is used."
 - **Remove its own key (use the Language model vendor key)**: a checkbox, shown when editing a model that has its own key.
 - **Temperature** (0 to 2), **Max tokens** ("Reasoning models need room"), and **Reasoning effort** (a select: none / low / medium / high; "Only for models that think").
-- **AI credits per million input tokens** ("What it reads") and **AI credits per million output tokens** ("What it writes").
+- **Price per million input tokens (USD)** ("What it reads") and **Price per million output tokens (USD)** ("What it writes"), in dollars.
 - The footnote "These two are kept for reference: customers pay per lead, so model calls use no AI credits."
 - **Footer:** Cancel, and **Save model** (disabled until it is ready).
 

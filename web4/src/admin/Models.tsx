@@ -17,7 +17,8 @@ import { Dialog, Gate, Pill, Problem, Saved, Section, Table, Td, Th } from "./ki
 type Listing = Schemas["VendorsOut"];
 type Model = Schemas["LlmModelOut"];
 type ModelIn = Schemas["LlmModelIn"];
-type Charge = Schemas["LlmChargeOut"];
+/** A price per million tokens, in dollars: "$4", "$0.00098". */
+const usd = (dollars: number) => `$${Number(dollars.toPrecision(4))}`;
 
 const PROVIDER_LABEL: Record<string, string> = {
   openai_compatible: "OpenAI-compatible (DeepInfra, Groq, Together, OpenRouter, vLLM)",
@@ -183,7 +184,7 @@ function Body({ data }: { data: Listing }) {
                       <div className="text-label text-muted">{m.temperature == null ? "no temperature" : `temperature ${m.temperature}`}</div>
                       <div className="mt-1 flex flex-wrap gap-1.5 text-label" data-chips={m.code}>
                         {[
-                          m.input_credits || m.output_credits ? `${m.input_credits} in · ${m.output_credits} out per million` : "price not set",
+                          m.input_usd || m.output_usd ? `${usd(m.input_usd)} in · ${usd(m.output_usd)} out per million tokens` : "price not set",
                           m.reasoning_effort ? `reasoning ${m.reasoning_effort}` : "no reasoning effort",
                           `max ${m.max_tokens.toLocaleString()} tokens`,
                           used.length ? `used for: ${used.join(", ")}` : "not used",
@@ -242,7 +243,6 @@ function Body({ data }: { data: Listing }) {
 function fromCurrent(data: Listing): Partial<Model> {
   const llm = data.llm;
   const model = String(llm.llm_model ?? "");
-  const charge = data.llm_charges.find((c) => c.model === model);
   return {
     code: model.split("/").pop()?.toLowerCase().replace(/[^a-z0-9._-]/g, "-") ?? "",
     label: model,
@@ -251,8 +251,8 @@ function fromCurrent(data: Listing): Partial<Model> {
     base_url: String(llm.llm_base_url ?? ""),
     temperature: Number(llm.llm_temperature ?? 0.7),
     max_tokens: Number(llm.llm_max_tokens ?? 4000),
-    input_credits: charge?.per_million_input ?? 0,
-    output_credits: charge?.per_million_output ?? 0,
+    input_usd: 0,
+    output_usd: 0,
   };
 }
 
@@ -277,8 +277,8 @@ function ModelDialog({ model, copyOf, start, providers, taken, onClose, onDone }
   const [temperature, setTemperature] = useState(from.temperature == null ? "" : String(from.temperature));
   const [maxTokens, setMaxTokens] = useState(String(from.max_tokens ?? 4000));
   const [effort, setEffort] = useState(from.reasoning_effort ?? "");
-  const [input, setInput] = useState(String(from.input_credits ?? ""));
-  const [output, setOutput] = useState(String(from.output_credits ?? ""));
+  const [input, setInput] = useState(from.input_usd ? String(from.input_usd) : "");
+  const [output, setOutput] = useState(from.output_usd ? String(from.output_usd) : "");
   const preset = providers.find((p) => p.code === provider);
   // Only the settings this provider type takes: reasoning effort goes only to OpenAI-style APIs,
   // and Gemini's and Copilot's addresses are fixed.
@@ -301,8 +301,8 @@ function ModelDialog({ model, copyOf, start, providers, taken, onClose, onDone }
         temperature: temperature.trim() === "" ? null : Number(temperature),
         max_tokens: Math.round(Number(maxTokens)),
         reasoning_effort: (takesEffort ? effort : "") as ModelIn["reasoning_effort"],
-        input_credits: Number(input || 0),
-        output_credits: Number(output || 0),
+        input_usd: Number(input || 0),
+        output_usd: Number(output || 0),
         api_key: removeKey ? "" : key.trim() ? key.trim() : null,
         key_from: reuseKey ? copyOf?.code : null,
       };
@@ -375,10 +375,10 @@ function ModelDialog({ model, copyOf, start, providers, taken, onClose, onDone }
           </Field>}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Credits per million input tokens" hint="What it reads">{(p) => <Input {...p} type="number" min={0} step="1" value={input} onChange={(e) => setInput(e.target.value)} />}</Field>
-          <Field label="Credits per million output tokens" hint="What it writes">{(p) => <Input {...p} type="number" min={0} step="1" value={output} onChange={(e) => setOutput(e.target.value)} />}</Field>
+          <Field label="Price per million input tokens (USD)" hint="What it reads: $ in">{(p) => <Input {...p} type="number" min={0} step="any" inputMode="decimal" placeholder="$ 0.00" value={input} onChange={(e) => setInput(e.target.value)} />}</Field>
+          <Field label="Price per million output tokens (USD)" hint="What it writes: $ out">{(p) => <Input {...p} type="number" min={0} step="any" inputMode="decimal" placeholder="$ 0.00" value={output} onChange={(e) => setOutput(e.target.value)} />}</Field>
         </div>
-        <p className="text-small text-muted">Kept for reference: customers pay per record, so model calls use no AI credits.</p>
+        <p className="text-small text-muted">What the provider charges us. Customers pay per record, so this never changes what they pay; it feeds the staff cost reports.</p>
         {!named && <Problem error={save.error} />}
       </Dialog>
       <ConfirmDialog open={asking} title="Remove this model's own key?" confirmLabel="Remove the key" danger busy={save.isPending} onCancel={() => setAsking(false)} onConfirm={() => save.mutate()}>
@@ -397,22 +397,9 @@ const LLM_LABELS: [string, string][] = [
   ["llm_temperature", "Temperature"],
   ["llm_max_tokens", "Max tokens"],
 ];
-type ChargeRow = { model: string; input: string; output: string };
-
-function chargeRows(llm: Record<string, string | number>, charges: Charge[]): ChargeRow[] {
-  const inUse = [llm.llm_model, llm.llm_copy_model, llm.llm_extract_model].map((v) => String(v ?? "")).filter(Boolean);
-  return [...new Set([...inUse, ...charges.map((c) => c.model)])].map((model) => {
-    const found = charges.find((c) => c.model === model);
-    return { model, input: found ? String(found.per_million_input) : "", output: found ? String(found.per_million_output) : "" };
-  });
-}
-
-/** The environment's own settings and charges for models not in the list: closed, because it is the fallback. */
+/** The environment's own settings for models not in the list: closed, because it is the fallback. */
 function Fallback({ data, onSaved, active }: { data: Listing; onSaved: (data: unknown) => void; active: boolean }) {
   const [form, setForm] = useState<Record<string, string>>(Object.fromEntries(Object.entries(data.llm).map(([k, v]) => [k, String(v)])));
-  const [rows, setRows] = useState<ChargeRow[]>(() => chargeRows(data.llm, data.llm_charges));
-  const setRow = (i: number, change: Partial<ChargeRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...change } : r)));
-  const priced = rows.filter((r) => r.model.trim() && r.input.trim() !== "" && r.output.trim() !== "");
   const save = useMutation({
     mutationFn: () =>
       ok(
@@ -425,30 +412,17 @@ function Fallback({ data, onSaved, active }: { data: Listing; onSaved: (data: un
             llm_extract_model: form.llm_extract_model,
             llm_temperature: Number(form.llm_temperature),
             llm_max_tokens: Number(form.llm_max_tokens),
-            charges: priced.map((r) => ({ model: r.model.trim(), per_million_input: Number(r.input), per_million_output: Number(r.output) })),
           },
         }),
       ),
     onSuccess: onSaved,
   });
   return (
-    <Section fold title="Environment settings and other charges" subtitle={active ? "In use now: no default model is chosen, so these settings run every call." : "Not in use now: a default model is chosen. Applies only if none is chosen."}>
+    <Section fold title="Environment settings" subtitle={active ? "In use now: no default model is chosen, so these settings run every call." : "Not in use now: a default model is chosen. Applies only if none is chosen."}>
       <div className="grid gap-3 sm:grid-cols-2">
         {LLM_LABELS.map(([name, label]) => (
           <Field key={name} label={label}>{(p) => <Input {...p} value={form[name] ?? ""} onChange={(e) => setForm({ ...form, [name]: e.target.value })} />}</Field>
         ))}
-      </div>
-      <h3 className="mt-5 text-body font-semibold text-ink">Each model&rsquo;s charge, in credits per million tokens</h3>
-      <div className="mt-2 space-y-2">
-        {rows.map((r, i) => (
-          <div key={i} className="flex flex-wrap items-end gap-2">
-            <Field label="Model" className="min-w-48 flex-1">{(p) => <Input {...p} value={r.model} onChange={(e) => setRow(i, { model: e.target.value })} className="font-mono" />}</Field>
-            <Field label="Input">{(p) => <Input {...p} type="number" min={0} value={r.input} onChange={(e) => setRow(i, { input: e.target.value })} className="w-28" />}</Field>
-            <Field label="Output">{(p) => <Input {...p} type="number" min={0} value={r.output} onChange={(e) => setRow(i, { output: e.target.value })} className="w-28" />}</Field>
-            <Button variant="tertiary" size="sm" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove the row for ${r.model || "this model"}`}>Remove row</Button>
-          </div>
-        ))}
-        <Button variant="secondary" size="sm" onClick={() => setRows([...rows, { model: "", input: "", output: "" }])}>Add a row</Button>
       </div>
       <div className="mt-4 flex items-center gap-3">
         <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>Save</Button>

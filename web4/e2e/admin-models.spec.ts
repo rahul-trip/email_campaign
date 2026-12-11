@@ -30,15 +30,15 @@ test("staff add an Anthropic model and edit every setting", { tag: ["@admin"] },
   await edit.getByLabel("Temperature").fill("0.3");
   await edit.getByLabel("Max tokens").fill("8000");
   await edit.getByLabel("Reasoning effort").selectOption("high");
-  await edit.getByLabel("Credits per million input tokens").fill("5");
-  await edit.getByLabel("Credits per million output tokens").fill("15");
+  await edit.getByLabel("Price per million input tokens (USD)").fill("5");
+  await edit.getByLabel("Price per million output tokens (USD)").fill("15");
   await edit.getByLabel("API key").fill(`${KEY} again`);
   await edit.getByRole("button", { name: "Save model" }).click();
   await expect(edit).toBeHidden();
   await expect(row).toContainText("stand-in-2");
   await expect(row).toContainText("temperature 0.3");
   await expect(row).toContainText("reasoning high");
-  await expect(row).toContainText("5 in · 15 out");
+  await expect(row).toContainText("$5 in · $15 out");
   await expect(row).toContainText("https://proxy.example/v1");
   await expect(row).not.toContainText(KEY);
 

@@ -30,8 +30,8 @@ Every workspace has one balance of **AI credits** a month. Every third-party ven
 
 | Call | AI credits (thousandths, rounded up) |
 |---|---|
-| A model call whose model has a charge (a console model's `input_credits`/`output_credits`, else `PlatformSettings.llm_charges`; `PlatformSettings.charge`) | `domain/credits.py::llm_credits`: input tokens × charge per million in + output tokens × charge per million out |
-| Any other paid call (and a model with no charge but a dollar price in `LLM_PRICES`) | `domain/credits.py::credits_for`: its cost in micro-USD ÷ `PlatformSettings.credit_value_micro_usd` (default 10,000: one credit per US cent) |
+| A model call (legacy rule, ADR 0045) | Uses **no** AI credits. Its cost to us is dollars (`provider_calls.cost_micro_usd` from the catalog's `LlmModel.input_micro_usd`/`output_micro_usd`, [ADR 0065](../adr/0065-cost-in-dollars-price-in-credits.md)); `domain/credits.py::llm_credits` and `PlatformSettings.llm_charges`/`charge` remain only until a cleanup removes them |
+| Any other paid call | `domain/credits.py::credits_for`: its cost in micro-USD ÷ `PlatformSettings.credit_value_micro_usd` (default 10,000: one credit per US cent); model calls are excluded from the per-prospect budget |
 | A cache hit, an error, a call blocked by a cap, a free vendor | 0 |
 
 `Meter.record` reads the platform settings in the same short transaction that writes the row. The dollar cost stays on the row (`cost_micro_usd`) for the platform's own books and the admin console; nothing a customer sees reads it. Calls made before migration 0029 keep `credits_milli = 0`: they are not converted.
@@ -50,7 +50,7 @@ A model with no charge set uses no credits; the Language model card in the conso
 | `entitlements.py::Override` | dataclass | One customer-specific change: `monthly_credits`, `seats`, `mailboxes`, `active_campaigns`, `max_leads_per_run`, `max_prospect_budget`, `feature.<name>` |
 | `entitlements.py::Grant` | dataclass | Extra AI credits, added to each period's allowance while active; `step` is set only on grants made before migration 0029 |
 | `entitlements.py::compute_quota(assignment, plan, overrides, grants, used_milli, status, now)` → `Quota` | function | `Quota.credits` (`CreditQuota`: monthly, granted, allowance, used and remaining milli-credits), the period, access, engine; `has_credits()`, `near_limit` |
-| `platform_settings.py::PlatformSettings` | dataclass | Adds `credit_value_micro_usd`, `vendor_caps` (AI credits a month per vendor) and `llm_charges` (model → credits per million tokens in and out) |
+| `platform_settings.py::PlatformSettings` | dataclass | Adds `credit_value_micro_usd`, `vendor_caps` (AI credits a month per vendor) and `llm_charges` (legacy: model → credits per million tokens; nothing bills from it, [ADR 0065](../adr/0065-cost-in-dollars-price-in-credits.md)); a catalog model's cost to us is `LlmModel.input_micro_usd`/`output_micro_usd` (`PlatformSettings.llm_prices()`) |
 | `metering/quota.py::quota_in`, `credit_left`, `WAIT_STEP` | functions, map | The workspace's quota now; whether any credits are left; where a lead waits before each paying stage |
 | `repositories/plans.py::UsageRepository.credits_used(start, end)` | method | The period's used milli-credits, from `provider_calls` |
 
