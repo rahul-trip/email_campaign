@@ -66,10 +66,9 @@ export function DirectoryPage() {
                   </Table>
                 )}
               </Section>
-              <DirectorySync />
-              <DirectoryBrowser />
-              <Section fold title="Look up one fact" subtitle="An address or a domain: when each source last confirmed it.">
-                <Field label="Address or domain">{(p) => <Input {...p} value={key} onChange={(e) => setKey(e.target.value)} className="w-72" />}</Field>
+              <Section title="Look up one fact" subtitle="An address or a domain: when each source last confirmed it.">
+                <Field label="Address or domain" className="max-w-md">{(p) => <Input {...p} type="search" value={key} placeholder="name@company.example or company.example" onChange={(e) => setKey(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setKey("")} />}</Field>
+                {key.trim().length > 0 && key.trim().length < 3 && <p className="mt-2 text-small text-muted">Type at least 3 characters.</p>}
                 {history.data && (
                   <ul className="mt-3 space-y-1 text-small">
                     {history.data.length === 0 && <li className="text-muted">Nothing observed.</li>}
@@ -81,6 +80,8 @@ export function DirectoryPage() {
                   </ul>
                 )}
               </Section>
+              <DirectorySync />
+              <DirectoryBrowser counts={{ people: f.emails, companies: f.companies }} />
               {f.unfolded > 0 && <p className="text-small text-muted">{f.unfolded} new observations are waiting for the next pass.</p>}
             </div>
           );

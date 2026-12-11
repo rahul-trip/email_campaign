@@ -93,32 +93,36 @@ function Body({ data }: { data: Listing }) {
       </span>
     );
   };
+  const fromSaved = { default_model: current, writer_model: writer, extract_model: reader, draft_model: drafter, screening_model: data.screening_model, planning_model: data.planning_model, brief_model: data.brief_model };
+  /** One step: what it does, the model chosen now (the select), what was saved if changed, and the advice. */
+  const slotRow = (slot: SlotKey, label: string, does: string, blank: string, onPick?: (v: string) => void) => {
+    const k = KEY[slot];
+    const changed = picks[slot] !== saved[slot];
+    const nameOf = (c: string) => models.find((m) => m.code === c)?.label ?? (c || blank);
+    return (
+      <div key={slot} className={`grid gap-2 p-3 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-4 ${changed ? "bg-surface-2" : ""}`}>
+        <div>
+          <div className="text-body font-medium text-ink">{label}</div>
+          {does && <div className="text-label text-muted">{does}</div>}
+        </div>
+        <div>
+          <Select aria-label={label} value={chosen[k]} disabled={slot !== "default" && !chosen.default_model} onChange={(e) => (onPick ? onPick(e.target.value) : setChosen({ ...chosen, [k]: e.target.value }))}>
+            {options(blank, slot === "default" || slot === "writer" || slot === "extract" ? undefined : slot)}
+          </Select>
+          {changed && <div className="mt-1 text-label text-muted">Changed from: {nameOf(saved[slot])}</div>}
+          {advice(slot)}
+        </div>
+      </div>
+    );
+  };
   return (
     <div className="space-y-4">
       {!current && <Notice title="No default chosen">The environment&rsquo;s settings are used ({fallback}). Add a model and make it the default to manage it here.</Notice>}
       <Section title="Which model does what" subtitle="Writing and research must use the same provider and address as the default. Choosing a new default clears the others.">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Field label="Default model" hint={advice("default")}>
-            {(p) => (
-              <Select {...p} value={chosen.default_model} onChange={(e) => setChosen({ default_model: e.target.value, writer_model: "", extract_model: "", draft_model: "", screening_model: "", planning_model: "", brief_model: "" })}>
-                {options("Environment settings")}
-              </Select>
-            )}
-          </Field>
-          <Field label="Writing model" hint={<>Emails, notes, profiles, public pages{advice("writer")}</>}>
-            {(p) => (
-              <Select {...p} value={chosen.writer_model} disabled={!chosen.default_model} onChange={(e) => setChosen({ ...chosen, writer_model: e.target.value })}>
-                {options("Same as the default")}
-              </Select>
-            )}
-          </Field>
-          <Field label="Research model" hint={<>Reads sites, news and people{advice("extract")}</>}>
-            {(p) => (
-              <Select {...p} value={chosen.extract_model} disabled={!chosen.default_model} onChange={(e) => setChosen({ ...chosen, extract_model: e.target.value })}>
-                {options("Same as the default")}
-              </Select>
-            )}
-          </Field>
+        <div className="divide-y divide-line rounded-md border border-line">
+          {slotRow("default", "Default model", "Every step not set below", "Environment settings", (e) => setChosen({ default_model: e, writer_model: "", extract_model: "", draft_model: "", screening_model: "", planning_model: "", brief_model: "" }))}
+          {slotRow("writer", "Writing model", "Emails, notes, profiles, public pages", "Same as the default")}
+          {slotRow("extract", "Research model", "Reads sites, news and people", "Same as the default")}
         </div>
         {([
           [WORDS.onboardingHeading, WORDS.onboardingNote, ["draft", "brief"]],
@@ -127,21 +131,15 @@ function Body({ data }: { data: Listing }) {
           <div key={heading}>
             <h3 className="mt-5 text-body font-semibold text-ink">{heading}</h3>
             <p className="mb-3 text-small text-muted">{note}</p>
-            <div className="grid gap-3 md:grid-cols-2">
-              {slots.map((slot) => (
-                <Field key={slot} label={SLOTS[slot].label} hint={advice(slot)}>
-                  {(p) => (
-                    <Select {...p} value={chosen[KEY[slot]]} disabled={!chosen.default_model} onChange={(e) => setChosen({ ...chosen, [KEY[slot]]: e.target.value })}>
-                      {options("Same as the default", slot)}
-                    </Select>
-                  )}
-                </Field>
-              ))}
+            <div className="divide-y divide-line rounded-md border border-line">
+              {slots.map((slot) => slotRow(slot, SLOTS[slot].label, "", "Same as the default"))}
             </div>
           </div>
         ))}
-        <div className="mt-4 flex items-center gap-3">
+        <div className={`mt-4 flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 ${dirty ? "border-primary bg-surface-2" : "border-transparent"}`}>
+          {dirty && <span role="status" className="text-small font-medium text-ink">Unsaved changes</span>}
           <Button variant="primary" busy={choose.isPending} disabled={!dirty} onClick={() => choose.mutate()}>Save choices</Button>
+          {dirty && <Button variant="secondary" disabled={choose.isPending} onClick={() => setChosen(fromSaved)}>Discard</Button>}
           <Saved show={choose.isSuccess && !dirty}>Saved. Used from the next call.</Saved>
         </div>
         <Problem error={choose.error} className="mt-2" />
@@ -163,7 +161,6 @@ function Body({ data }: { data: Listing }) {
               <tr>
                 <Th>Model</Th>
                 <Th>Provider and address</Th>
-                <Th>Credits per million tokens</Th>
                 <Th>Key</Th>
                 <Th><span className="sr-only">Actions</span></Th>
               </tr>
@@ -200,7 +197,6 @@ function Body({ data }: { data: Listing }) {
                       {m.provider.replaceAll("_", " ")}
                       <div className="max-w-56 truncate font-mono text-label text-muted" title={m.base_url}>{m.base_url || "the provider's own address"}</div>
                     </Td>
-                    <Td className="tnum text-small">{m.input_credits || m.output_credits ? `${m.input_credits} in · ${m.output_credits} out` : <span className="text-muted">Not set</span>}</Td>
                     <Td className="text-small">{m.key ? <span className="font-mono">{m.key}</span> : <span className="text-muted">Shared key</span>}</Td>
                     <Td className="text-right whitespace-nowrap">
                       <Button variant="tertiary" size="sm" busy={test.isPending && test.variables === m.code} onClick={() => test.mutate(m.code)} title="One tiny real call to the model">Test</Button>
@@ -209,6 +205,7 @@ function Body({ data }: { data: Listing }) {
                       <Button variant="tertiary" size="sm" disabled={inUse} title={inUse ? "In use: choose another first" : undefined} onClick={() => setRemoving(m)}>
                         <span className={inUse ? undefined : "text-error"}>Remove</span>
                       </Button>
+                      {inUse && <div className="text-label text-muted">In use: choose another first</div>}
                     </Td>
                   </tr>
                 );
@@ -218,7 +215,7 @@ function Body({ data }: { data: Listing }) {
         )}
         <Problem error={test.error} className="mt-3" />
       </Section>
-      <Fallback data={data} onSaved={save} />
+      <Fallback data={data} onSaved={save} active={!current} />
       {editing && (
         <ModelDialog
           model={typeof editing === "object" && !("copyOf" in editing) ? editing : null}
@@ -411,7 +408,7 @@ function chargeRows(llm: Record<string, string | number>, charges: Charge[]): Ch
 }
 
 /** The environment's own settings and charges for models not in the list: closed, because it is the fallback. */
-function Fallback({ data, onSaved }: { data: Listing; onSaved: (data: unknown) => void }) {
+function Fallback({ data, onSaved, active }: { data: Listing; onSaved: (data: unknown) => void; active: boolean }) {
   const [form, setForm] = useState<Record<string, string>>(Object.fromEntries(Object.entries(data.llm).map(([k, v]) => [k, String(v)])));
   const [rows, setRows] = useState<ChargeRow[]>(() => chargeRows(data.llm, data.llm_charges));
   const setRow = (i: number, change: Partial<ChargeRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...change } : r)));
@@ -435,7 +432,7 @@ function Fallback({ data, onSaved }: { data: Listing; onSaved: (data: unknown) =
     onSuccess: onSaved,
   });
   return (
-    <Section fold title="Environment settings and other charges" subtitle="Used only while no default model is chosen above, and for charges of models not in the list.">
+    <Section fold title="Environment settings and other charges" subtitle={active ? "In use now: no default model is chosen, so these settings run every call." : "Not in use now: a default model is chosen. Applies only if none is chosen."}>
       <div className="grid gap-3 sm:grid-cols-2">
         {LLM_LABELS.map(([name, label]) => (
           <Field key={name} label={label}>{(p) => <Input {...p} value={form[name] ?? ""} onChange={(e) => setForm({ ...form, [name]: e.target.value })} />}</Field>
