@@ -130,35 +130,6 @@
         "title": "ActivityCustomerOut",
         "type": "object"
       },
-      "ActivityDayOut": {
-        "properties": {
-          "day": {
-            "title": "Day",
-            "type": "string"
-          },
-          "kind": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WorkspaceKind"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "people": {
-            "title": "People",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "day",
-          "kind",
-          "people"
-        ],
-        "title": "ActivityDayOut",
-        "type": "object"
-      },
       "ActivityFacetsOut": {
         "properties": {
           "channels": {
@@ -200,29 +171,6 @@
           "channels"
         ],
         "title": "ActivityFacetsOut",
-        "type": "object"
-      },
-      "ActivityFunnelStepOut": {
-        "properties": {
-          "count": {
-            "title": "Count",
-            "type": "integer"
-          },
-          "step": {
-            "title": "Step",
-            "type": "string"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
-          }
-        },
-        "required": [
-          "step",
-          "count",
-          "unit"
-        ],
-        "title": "ActivityFunnelStepOut",
         "type": "object"
       },
       "ActivityInsightsOut": {
@@ -310,39 +258,6 @@
           "sources"
         ],
         "title": "ActivityInsightsOut",
-        "type": "object"
-      },
-      "ActivityKpisOut": {
-        "properties": {
-          "active_people": {
-            "title": "Active People",
-            "type": "integer"
-          },
-          "drafts_approved": {
-            "title": "Drafts Approved",
-            "type": "integer"
-          },
-          "mcp_calls": {
-            "title": "Mcp Calls",
-            "type": "integer"
-          },
-          "new_signups": {
-            "title": "New Signups",
-            "type": "integer"
-          },
-          "onboarding_finished": {
-            "title": "Onboarding Finished",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "active_people",
-          "new_signups",
-          "onboarding_finished",
-          "drafts_approved",
-          "mcp_calls"
-        ],
-        "title": "ActivityKpisOut",
         "type": "object"
       },
       "ActivityOut": {
@@ -765,84 +680,6 @@
           "activated"
         ],
         "title": "ActivitySourceOut",
-        "type": "object"
-      },
-      "ActivityStageOut": {
-        "properties": {
-          "people": {
-            "title": "People",
-            "type": "integer"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          }
-        },
-        "required": [
-          "stage",
-          "people"
-        ],
-        "title": "ActivityStageOut",
-        "type": "object"
-      },
-      "ActivitySummaryOut": {
-        "properties": {
-          "daily": {
-            "items": {
-              "$ref": "#/components/schemas/ActivityDayOut"
-            },
-            "title": "Daily",
-            "type": "array"
-          },
-          "funnel": {
-            "items": {
-              "$ref": "#/components/schemas/ActivityFunnelStepOut"
-            },
-            "title": "Funnel",
-            "type": "array"
-          },
-          "kpis": {
-            "$ref": "#/components/schemas/ActivityKpisOut"
-          },
-          "lifecycle": {
-            "items": {
-              "$ref": "#/components/schemas/ActivityStageOut"
-            },
-            "title": "Lifecycle",
-            "type": "array"
-          },
-          "previous": {
-            "$ref": "#/components/schemas/ActivityKpisOut"
-          },
-          "since": {
-            "format": "date-time",
-            "title": "Since",
-            "type": "string"
-          },
-          "sources": {
-            "items": {
-              "$ref": "#/components/schemas/ActivitySourceOut"
-            },
-            "title": "Sources",
-            "type": "array"
-          },
-          "until": {
-            "format": "date-time",
-            "title": "Until",
-            "type": "string"
-          }
-        },
-        "required": [
-          "since",
-          "until",
-          "kpis",
-          "previous",
-          "daily",
-          "funnel",
-          "lifecycle",
-          "sources"
-        ],
-        "title": "ActivitySummaryOut",
         "type": "object"
       },
       "AdminCreditsOut": {
@@ -18387,100 +18224,6 @@
           }
         },
         "summary": "Activity Page",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/activity/summary": {
-      "get": {
-        "description": "Figures for the activity page: KPIs against the previous period, daily active people,\nthe onboarding funnel, lifecycle stages and where people came from. Staff are left out.",
-        "operationId": "activity_summary_api_admin_activity_summary_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "since",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date-time",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Since"
-            }
-          },
-          {
-            "in": "query",
-            "name": "until",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date-time",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Until"
-            }
-          },
-          {
-            "in": "query",
-            "name": "kind",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/WorkspaceKind"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Kind"
-            }
-          },
-          {
-            "in": "query",
-            "name": "marketing_only",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Marketing Only",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActivitySummaryOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Activity Summary",
         "tags": [
           "admin"
         ]

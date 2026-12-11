@@ -217,33 +217,3 @@ def test_deleting_an_account_detaches_its_activity(app: FastAPI, ws: str) -> Non
     ids.delete_account(user_id, by=user_id, password=PASSWORD)
     assert events(app, user_id=user_id) == []
     assert any(e["event"] == "account_deleted" and e["user_id"] is None for e in events(app))
-
-
-def test_staff_see_an_activity_summary_without_staff(
-    app: FastAPI, api: Api, staff: Api, ws: str
-) -> None:
-    _, mid = seed_review(app.state.container.uow, ws)
-    api.post(f"/api/review/{mid}/approve", json={"acknowledge_flag": True})
-    summary = staff.get("/api/admin/activity/summary")
-    assert summary.status_code == 200, summary.text
-    body = summary.json()
-    assert body["kpis"]["active_people"] == 1  # the admin; staff signed in too but are left out
-    assert body["kpis"]["drafts_approved"] == 1
-    assert body["previous"]["drafts_approved"] == 0
-    assert "seller" in {d["kind"] for d in body["daily"]}
-    assert None not in {d["kind"] for d in body["daily"]}  # sign-ins carry no kind
-    steps = {s["step"]: s["count"] for s in body["funnel"]}
-    assert steps["first_draft_approved"] == 1
-    assert {s["stage"]: s["people"] for s in body["lifecycle"]}.get("activated") == 1
-    assert all(s["source"] for s in body["sources"])
-    assert (
-        staff.get("/api/admin/activity/summary?kind=job_seeker").json()["kpis"]["active_people"]
-        == 0
-    )
-    opted = staff.get("/api/admin/activity/summary?marketing_only=true").json()
-    assert opted["kpis"]["active_people"] == 0
-
-
-def test_only_staff_read_the_activity_summary(app: FastAPI, api: Api, ws: str) -> None:
-    assert api.get("/api/admin/activity/summary").status_code == 403
-    assert TestClient(app).get("/api/admin/activity/summary").status_code in (401, 403)
