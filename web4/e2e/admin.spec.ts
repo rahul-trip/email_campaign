@@ -156,3 +156,19 @@ test("customers: grouped by access, searched as you type, narrowed by quick filt
   await expect(quiet).toHaveAttribute("aria-pressed", "false");
   await expect(page).not.toHaveURL(/show=/);
 });
+
+test("users: grouped with staff apart, searched as you type, narrowed by quick filters", { tag: ["@admin"] }, async ({ page }) => {
+  await signInStaff(page);
+  await page.goto("/admin/users", { waitUntil: "networkidle" });
+  await expect(page.getByRole("rowgroup", { name: "Platform staff" }).getByText("staff@e2e.example")).toBeVisible();
+  await page.keyboard.press("/");
+  await expect(page.getByRole("searchbox", { name: "Search users" })).toBeFocused();
+  await page.keyboard.type("operator@e2e.example");
+  await expect(page.getByRole("status").filter({ hasText: /^1 of \d+$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Clear all" }).click();
+  const staff = page.getByRole("group", { name: "Show only" }).getByRole("button", { name: /^Platform staff/ });
+  await staff.click();
+  await expect(staff).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/show=staff/);
+  await expect(page.getByRole("rowgroup", { name: "Active" })).toHaveCount(0);
+});

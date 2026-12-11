@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { ChevronDown, Search, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { Button, Empty, PageHeader } from "../ui/core";
-import { Field, Input } from "../ui/form";
+import { ChipToggle, Field, Input } from "../ui/form";
+import { cx } from "../lib/cx";
+import { DICTIONARY } from "../mode/dictionary";
 import { ConfirmDialog } from "../ui/overlay";
-import { Gate, KindBadge, Pill, Problem, READ_ONLY, SearchField, Section, SortTh, Table, Td, Th, When, useSort, useStaff } from "./kit";
+import { Gate, KindBadge, Pill, Problem, READ_ONLY, Section, SortTh, Table, Td, Th, When, useSort, useStaff } from "./kit";
 import { useParam } from "./nav";
 
 type Role = "admin" | "superadmin" | null;
@@ -64,13 +67,63 @@ function InviteToOutbound() {
   );
 }
 
+type User = Schemas["AdminUserOut"];
+type GroupKey = "stuck" | "never" | "staff" | "active" | "disabled";
+const DAY = 86_400_000;
+const lastSeen = (u: User) => (u.last_login_at ? new Date(u.last_login_at).getTime() : 0);
+
+/** The groups in the order staff should look at them. */
+const GROUPS: { key: GroupKey; title: string; hint: string; tone: "error" | "attention" | "good" | "muted"; order: (a: User, b: User) => number; folded?: boolean }[] = [
+  { key: "stuck", title: "No workspace", hint: "Signed up but in no workspace: help them start one or join one.", tone: "attention", order: (a, b) => lastSeen(b) - lastSeen(a) },
+  { key: "never", title: "Never signed in", hint: "Has an account but has not signed in yet.", tone: "attention", order: (a, b) => a.email.localeCompare(b.email) },
+  { key: "staff", title: "Platform staff", hint: "Can open this console.", tone: "muted", order: (a, b) => (a.platform_role ?? "").localeCompare(b.platform_role ?? "") || a.email.localeCompare(b.email) },
+  { key: "active", title: "Active", hint: "Most recently signed in first.", tone: "good", order: (a, b) => lastSeen(b) - lastSeen(a) },
+  { key: "disabled", title: "Disabled", hint: "Cannot sign in until enabled.", tone: "error", order: (a, b) => a.email.localeCompare(b.email), folded: true },
+];
+
+function groupOf(u: User): GroupKey {
+  if (u.status !== "active") return "disabled";
+  if (u.platform_role) return "staff";
+  if (u.workspaces.length === 0) return "stuck";
+  return u.last_login_at ? "active" : "never";
+}
+
+/** One click each, combined with "and"; each shows how many it would leave. */
+const QUICK: { key: string; label: string; test: (u: User) => boolean }[] = [
+  { key: "job", label: DICTIONARY.job.name, test: (u) => (u.workspace_kinds ?? []).includes("job_seeker") },
+  { key: "seller", label: DICTIONARY.customer.name, test: (u) => (u.workspace_kinds ?? []).includes("seller") },
+  { key: "quiet", label: "Quiet 30+ days", test: (u) => u.status === "active" && Date.now() - lastSeen(u) > 30 * DAY },
+  { key: "staff", label: "Platform staff", test: (u) => Boolean(u.platform_role) },
+];
+
 export function UsersPage() {
   const { me, isSuper } = useStaff();
   const queryClient = useQueryClient();
   const [q, setQ] = useParam("q");
+  const [text, setText] = useState(q);
+  const [show, setShow] = useParam("show");
+  const [opened, setOpened] = useState<Partial<Record<GroupKey, boolean>>>({});
+  // The search answers as you type; the address follows a moment later so a link keeps it.
+  useEffect(() => setText(q), [q]);
+  useEffect(() => {
+    if (text === q) return;
+    const t = window.setTimeout(() => setQ(text), 300);
+    return () => window.clearTimeout(t);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName));
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        document.querySelector<HTMLInputElement>("input[data-user-search]")?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const sorter = useSort<Schemas["AdminUserOut"]>({ person: (u) => (u.name || u.email).toLowerCase(), workspaces: (u) => u.workspaces.length, role: (u) => u.platform_role ?? "", last: (u) => (u.last_login_at ? new Date(u.last_login_at).getTime() : 0), status: (u) => u.status });
   const [asking, setAsking] = useState<Asking | null>(null);
-  const users = useQuery({ queryKey: ["admin", "users", q], queryFn: () => ok(client.GET("/api/admin/users", { params: { query: { q: q || undefined } } })) });
+  const users = useQuery({ queryKey: ["admin", "users", "all"], queryFn: () => ok(client.GET("/api/admin/users", { params: { query: {} } })) });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
   const path = (id: string) => ({ params: { path: { user_id: id } } });
   const closeAnd = () => {
@@ -86,17 +139,60 @@ export function UsersPage() {
     onSuccess: closeAnd,
   });
   const email = asking?.email ?? "";
+  const picked = show ? show.split(",").filter((k) => QUICK.some((f) => f.key === k)) : [];
+  const toggle = (key: string) => setShow((picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key]).join(","));
+  const needle = text.trim().toLowerCase();
+  const base = (users.data ?? []).filter((u) => !needle || `${u.name} ${u.email} ${u.workspaces.join(" ")}`.toLowerCase().includes(needle));
+  const passes = (u: User, keys: string[]) => keys.every((k) => QUICK.find((f) => f.key === k)!.test(u));
+  const shown = base.filter((u) => passes(u, picked));
+  const filtered = Boolean(needle || picked.length);
+  const total = users.data?.length ?? 0;
+  const clear = () => {
+    setText("");
+    setQ("");
+    setShow("");
+  };
   return (
     <>
       <PageHeader title="Users" subtitle="Everyone with an account. Disabling signs them out everywhere at once." />
       <InviteToOutbound />
-      <SearchField label="Search users" className="mb-4 w-72" placeholder="Name or email" />
+      <div className="card mb-4 space-y-3 p-3">
+        <Field label="Search users">
+          {(p) => (
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+              <Input {...p} data-user-search type="search" value={text} placeholder="Name, email or workspace" title="Press / to search from anywhere on the page" className="pr-9 pl-9" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setText("")} />
+              <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded border border-line bg-surface-2 px-1.5 font-mono text-label text-muted">/</kbd>
+            </div>
+          )}
+        </Field>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Show only">
+          <span className="text-small text-muted">Show only</span>
+          {QUICK.map((f) => {
+            const on = picked.includes(f.key);
+            const count = base.filter((u) => passes(u, on ? picked : [...picked, f.key])).length;
+            return (
+              <ChipToggle key={f.key} picked={on} disabled={!on && count === 0} onToggle={() => toggle(f.key)}>
+                {f.label} <span className="tnum text-muted">{count}</span>
+              </ChipToggle>
+            );
+          })}
+          <span role="status" className="ml-auto text-small text-muted">
+            {users.data && (filtered ? `${shown.length} of ${total}` : `${total} ${total === 1 ? "person" : "people"}`)}
+          </span>
+          {filtered && (
+            <Button variant="tertiary" size="sm" onClick={clear}>
+              <X className="size-4" aria-hidden /> Clear all
+            </Button>
+          )}
+        </div>
+      </div>
       <Problem error={enable.error ?? signOut.error} className="mb-3" />
       {!isSuper && <p id="super-only" className="mb-3 text-small text-muted">{READ_ONLY}. Delete and role changes are off for you.</p>}
       <Gate query={users} rows={5}>
-        {(all) =>
-          all.length === 0 ? (
-            <Empty title="No one matches" action={q ? <Button variant="secondary" onClick={() => setQ("")}>Clear the search</Button> : undefined} />
+        {() =>
+          shown.length === 0 ? (
+            <Empty title="No one matches" action={filtered ? <Button variant="secondary" onClick={clear}>Clear all</Button> : undefined} />
           ) : (
             <Table>
               <thead>
@@ -109,8 +205,25 @@ export function UsersPage() {
                   <Th><span className="sr-only">Actions</span></Th>
                 </tr>
               </thead>
-              <tbody>
-                {sorter.apply(all).map((u) => {
+              {GROUPS.map((g) => {
+                const members = shown.filter((u) => groupOf(u) === g.key);
+                if (members.length === 0) return null;
+                // A search or filter opens a folded group: what was asked for is never hidden.
+                const open = opened[g.key] ?? (!g.folded || filtered);
+                const ordered = sorter.sort ? sorter.apply(members) : [...members].sort(g.order);
+                return (
+              <tbody key={g.key} aria-label={g.title}>
+                <tr className="bg-surface-2">
+                  <th scope="rowgroup" colSpan={6} className="border-b border-line px-3 py-2 text-left font-normal">
+                    <button type="button" aria-expanded={open} onClick={() => setOpened({ ...opened, [g.key]: !open })} className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg text-left">
+                      <ChevronDown className={cx("size-4 shrink-0 text-muted transition-transform duration-150", !open && "-rotate-90")} aria-hidden />
+                      <Pill tone={g.tone}>{g.title}</Pill>
+                      <span className="tnum text-small font-semibold text-ink">{members.length}</span>
+                      <span className="text-small text-muted">{g.hint}</span>
+                    </button>
+                  </th>
+                </tr>
+                {open && ordered.map((u) => {
                   const self = u.id === me?.user.id;
                   return (
                     <tr key={u.id}>
@@ -144,7 +257,7 @@ export function UsersPage() {
                           <span title={isSuper ? undefined : READ_ONLY}>{u.platform_role ? ROLE_WORD[u.platform_role] : "None"}</span>
                         )}
                       </Td>
-                      <Td label="Last signed in" className="text-muted"><When iso={u.last_login_at} time /></Td>
+                      <Td label="Last signed in" className="whitespace-nowrap text-muted"><When iso={u.last_login_at} time /></Td>
                       <Td label="Status">{u.status === "active" ? <Pill tone="good">Active</Pill> : <Pill tone="error">Disabled</Pill>}</Td>
                       <Td className="text-right whitespace-nowrap">
                         <Button variant="tertiary" size="sm" busy={signOut.isPending && signOut.variables === u.id} onClick={() => signOut.mutate(u.id)}>Sign out everywhere</Button>
@@ -165,6 +278,8 @@ export function UsersPage() {
                   );
                 })}
               </tbody>
+                );
+              })}
             </Table>
           )
         }
