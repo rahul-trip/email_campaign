@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from outbound.db.errors import NotFound
 from outbound.db.identity import IdentityUnitOfWorkFactory
@@ -24,8 +25,11 @@ from outbound.db.repositories.reports import WritingStats
 from outbound.db.repositories.workspaces import MailboxView
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
+from outbound.domain import activity_catalogue as catalogue
+from outbound.domain import activity_insights as ai
 from outbound.domain import audit as audit_catalogue
 from outbound.domain.activity import (
+    AT_RISK_DAYS,
     CAMPAIGN_CREATED,
     CANDIDATE_SOURCE_ADDED,
     DRAFT_APPROVED,
@@ -1361,6 +1365,206 @@ class AdminService:
             )  # fmt: skip
         return out.getvalue()
 
+    def activity_page(
+        self,
+        *,
+        group: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
+        q: str | None = None,
+        **filters: Any,
+    ) -> dict[str, Any]:
+        """One page of the activity log with its total and a count per group chip. The counts
+        leave out the group filter itself, so every chip shows what it would add."""
+        events: frozenset[str] | None = None
+        or_unknown: frozenset[str] | None = None
+        if group:
+            events = catalogue.events_in_group(group)
+            if group == "other":
+                or_unknown = frozenset(catalogue.CATALOGUE)
+        with self._platform() as p:
+            rows, total = p.activity.search(
+                q=q, events=events, or_unknown=or_unknown, offset=offset, limit=limit, **filters
+            )
+            by_event = p.activity.group_counts(q=q, **filters)
+        counts: dict[str, int] = {key: 0 for key, _ in catalogue.GROUPS}
+        for name, n in by_event.items():
+            counts[catalogue.entry(name).group] += n
+        items = []
+        for r in rows:
+            kind = catalogue.entry(r["event"])
+            labelled = [
+                {"key": k, "label": catalogue.prop_label(k), "value": str(v)}
+                for k, v in (r["properties"] or {}).items()
+            ]
+            items.append({**r, "label": kind.label, "group": kind.group,
+                          "properties_labelled": labelled})  # fmt: skip
+        return {"items": items, "total": total, "offset": offset, "limit": limit, "counts": counts}
+
+    def activity_facets(self) -> dict[str, Any]:
+        with self._platform() as p:
+            people = p.activity.people_with_activity()
+            customers = [
+                {"id": w.id, "name": w.name}
+                for w in sorted(p.workspaces.all(), key=lambda w: w.name.lower())
+                if w.status is not WorkspaceStatus.DELETED
+            ]
+        return {
+            "people": people,
+            "customers": customers,
+            "groups": [[key, label] for key, label in catalogue.GROUPS],
+            "channels": [c.value for c in ActivityChannel],
+        }
+
+    def activity_insights(
+        self, *, days: int = 30, kind: WorkspaceKind | None = None, tz: str = "UTC"
+    ) -> dict[str, Any]:
+        """The staff Activity page's figures for the last ``days`` days against the days before.
+        Staff are always left out; days, weekdays and hours are in ``tz``."""
+        zone = ZoneInfo(tz)
+        now = self._now()
+        prev_start, start, end = ai.window_bounds(now, days, zone)
+        this_week = ai.week_start(ai.local(now, zone).date())
+        oldest = this_week - timedelta(weeks=ai.COHORTS - 1)
+        cohort_start = datetime(oldest.year, oldest.month, oldest.day, tzinfo=zone).astimezone(UTC)
+        read_since = min(prev_start - timedelta(days=6), cohort_start - timedelta(days=1))
+        counted = (RUN_STARTED, DRAFT_APPROVED, PROOF_PAGE_PUBLISHED, MCP_TOOL_CALLED)
+        with self._identity() as ids:
+            users = [u for u in ids.users.all() if u.platform_role is None]
+            firsts = {
+                u.id: min(ms, key=lambda m: m.created_at, default=None)
+                for u in users
+                for ms in [ids.memberships.for_user(u.id)]
+            }
+        with self._platform() as p:
+            workspaces = {w.id: w for w in p.workspaces.all()}
+            raw = p.activity.hits(read_since, end)
+            first_approved = p.activity.first_by_workspace(DRAFT_APPROVED)
+            last_now = p.activity.last_by_workspace()
+            last_before = p.activity.last_by_workspace(until=start)
+            stats = p.activity.per_user(counted, since=start, until=end)
+
+        def kind_of(user_id: str) -> WorkspaceKind | None:
+            first = firsts.get(user_id)
+            place = workspaces.get(first.workspace_id) if first else None
+            return place.kind if place else None
+
+        people = [u for u in users if kind is None or kind_of(u.id) is kind]
+        allowed = {u.id for u in people}
+        hits = [ai.Hit(at, uid, wid, ev, ch) for at, uid, wid, ev, ch in raw if uid in allowed]
+        live = [
+            w
+            for w in workspaces.values()
+            if w.status is not WorkspaceStatus.DELETED and (kind is None or w.kind is kind)
+        ]
+        sets = ai.day_sets(hits, zone)
+        features = {key: catalogue.events_for_feature(key) for key, _ in catalogue.FEATURES}
+
+        def quiet(as_of: datetime, last: dict[str, datetime]) -> int:
+            limit = timedelta(days=AT_RISK_DAYS)
+            n = 0
+            for w in live:
+                if w.created_at is None or ai.aware(w.created_at) >= as_of:
+                    continue
+                seen = last.get(w.id)
+                if seen is None:
+                    n += as_of - ai.aware(w.created_at) >= limit
+                else:
+                    n += as_of - ai.aware(seen) >= limit
+            return n
+
+        def figures(a: datetime, b: datetime, last: dict[str, datetime]) -> dict[str, Any]:
+            rows = ai.trend(ai.days_between(a, b - timedelta(microseconds=1), zone), sets)
+            approvals = [
+                (ai.aware(at) - ai.aware(w.created_at)).total_seconds()
+                for w in live
+                if w.created_at is not None and (at := first_approved.get(w.id)) is not None
+                and a <= ai.aware(at) < b
+            ]  # fmt: skip
+            mid = ai.median(approvals)
+            return {
+                "active_people": len(ai.people_of(ai.in_window(hits, a, b))),
+                "new_signups": sum(1 for u in people if a <= ai.aware(u.created_at) < b),
+                "stickiness_pct": ai.stickiness_pct(rows),
+                "median_seconds_to_first_approval": round(mid) if mid is not None else None,
+                "quiet_customers": quiet(b, last),
+            }
+
+        here = ai.in_window(hits, start, end)
+        before = ai.in_window(hits, prev_start, start)
+        days_now = ai.days_between(start, end, zone)
+        trend = ai.trend(days_now, sets)
+        adoption = [
+            {"feature": key, "label": label,
+             "pct": ai.adoption_pct(here, features[key]),
+             "previous_pct": ai.adoption_pct(before, features[key])}
+            for key, label in catalogue.FEATURES
+        ]  # fmt: skip
+        retention = ai.retention({u.id: u.created_at for u in people}, hits, now, zone)
+        joined = [u for u in people if start <= ai.aware(u.created_at) < end]
+        signups = []
+        for u in joined:
+            first = firsts.get(u.id)
+            signups.append(
+                ai.Signup(
+                    u.id, u.created_at,
+                    first.workspace_id if first else None,
+                    first.created_at if first else None,
+                )
+            )  # fmt: skip
+        steps = ai.time_to_value(signups, hits)
+        feature_labels = dict(catalogue.FEATURES)
+        by_person = {u.id: u for u in people}
+        counts = ai.active_days(here, zone)
+        engaged = []
+        for uid in sorted(counts, key=lambda i: (-counts[i], by_person[i].email))[:5]:
+            top = ai.top_feature([h for h in here if h.user_id == uid], features)
+            first = firsts.get(uid)
+            place = workspaces.get(first.workspace_id) if first else None
+            engaged.append({
+                "user_id": uid, "name": by_person[uid].name, "email": by_person[uid].email,
+                "workspace_id": place.id if place else None,
+                "workspace_name": place.name if place else None,
+                "active_days": counts[uid],
+                "top_feature_label": feature_labels.get(top) if top else None,
+            })  # fmt: skip
+        quiet_rows = []
+        for w in live:
+            seen = last_now.get(w.id)
+            if seen is not None and now - ai.aware(seen) >= timedelta(days=7):
+                quiet_rows.append((ai.aware(seen), w))
+        quiet_rows.sort(key=lambda r: r[0])
+        log.info("activity_insights_read", days=days, kind=str(kind), people=len(people))
+        return {
+            "kpis": figures(start, end, last_now),
+            "previous": figures(prev_start, start, last_before),
+            "trend": [{"day": r.day, "daily": r.daily, "weekly": r.weekly} for r in trend],
+            "heatmap": ai.heatmap(here, zone),
+            "adoption": adoption,
+            "retention": [
+                {"week_start": c.week_start, "users": c.users, "weeks": c.weeks} for c in retention
+            ],
+            "time_to_value": {
+                "steps": [
+                    {"step": s.step, "label": s.label, "reached": s.reached, "pct": s.pct,
+                     "median_seconds": s.median_seconds}
+                    for s in steps
+                ],
+                "biggest_drop": ai.biggest_drop(steps),
+            },
+            "channels": [
+                {"day": d, "web": web, "chat_apps": chat}
+                for d, web, chat in ai.channel_days(days_now, here, zone)
+            ],
+            "engaged": engaged,
+            "going_quiet": [
+                {"workspace_id": w.id, "name": w.name, "slug": w.slug, "last_active_at": seen,
+                 "days_quiet": (now - seen).days}
+                for seen, w in quiet_rows[:10]
+            ],
+            "sources": _signup_sources(joined, stats, start, end, end),
+        }  # fmt: skip
+
     def activity_summary(
         self,
         *,
@@ -1426,29 +1630,10 @@ class AdminService:
              "count": figure(now_reach, DRAFT_APPROVED, "workspaces"), "unit": "workspaces"},
         ]  # fmt: skip
         stages: dict[str, int] = {}
-        sources: dict[tuple[str, str, str], list[int]] = {}
         for user, _ms in people:
-            seen = stats.get(user.id, {})
-            stage = lifecycle_stage(
-                onboarding_completed_at=seen.get("onboarding_completed_at"),
-                runs_started=seen.get(RUN_STARTED, 0),
-                drafts_approved=seen.get(DRAFT_APPROVED, 0),
-                proof_pages_published=seen.get(PROOF_PAGE_PUBLISHED, 0),
-                last_active_at=seen.get("last_active_at"),
-                remaining_credits_milli=None,
-                now=end,
-            )
+            stage = _stage_of(stats.get(user.id, {}), end)
             stages[stage] = stages.get(stage, 0) + 1
-            if start <= user.created_at < end:
-                touch = user.attribution or {}
-                key = (
-                    touch.get("utm_source") or "direct",
-                    touch.get("utm_medium") or "",
-                    touch.get("utm_campaign") or "",
-                )
-                row = sources.setdefault(key, [0, 0])
-                row[0] += 1
-                row[1] += stage in ("activated", "power_user")
+        sources = _signup_sources([u for u, _ in people], stats, start, end, end)
         return {
             "since": start,
             "until": end,
@@ -1457,10 +1642,7 @@ class AdminService:
             "daily": [{"day": d, "kind": k, "people": n} for d, k, n in sorted(daily, key=str)],
             "funnel": funnel,
             "lifecycle": [{"stage": s, "people": n} for s, n in sorted(stages.items())],
-            "sources": [
-                {"source": s, "medium": m, "campaign": c, "signups": n, "activated": a}
-                for (s, m, c), (n, a) in sorted(sources.items(), key=lambda i: -i[1][0])[:20]
-            ],
+            "sources": sources,
         }
 
     # ------------------------------------------------------------------ building the rows
@@ -1528,6 +1710,46 @@ class AdminService:
             assignment, plan, p.plans.overrides(workspace.id), p.plans.grants(workspace.id),
             p.plans.credits_used(workspace.id, start, end), workspace.status, now,
         )  # fmt: skip
+
+
+def _stage_of(seen: dict[str, Any], now: datetime) -> str:
+    """A person's lifecycle stage from their ``per_user`` counts."""
+    return lifecycle_stage(
+        onboarding_completed_at=seen.get("onboarding_completed_at"),
+        runs_started=seen.get(RUN_STARTED, 0),
+        drafts_approved=seen.get(DRAFT_APPROVED, 0),
+        proof_pages_published=seen.get(PROOF_PAGE_PUBLISHED, 0),
+        last_active_at=seen.get("last_active_at"),
+        remaining_credits_milli=None,
+        now=now,
+    )
+
+
+def _signup_sources(
+    users: list[User],
+    stats: dict[str, dict[str, Any]],
+    start: datetime,
+    end: datetime,
+    now: datetime,
+) -> list[dict[str, Any]]:
+    """Where the people who signed up in the window came from, and how many got activated."""
+    sources: dict[tuple[str, str, str], list[int]] = {}
+    for user in users:
+        if not start <= user.created_at < end:
+            continue
+        touch = user.attribution or {}
+        key = (
+            touch.get("utm_source") or "direct",
+            touch.get("utm_medium") or "",
+            touch.get("utm_campaign") or "",
+        )
+        row = sources.setdefault(key, [0, 0])
+        row[0] += 1
+        row[1] += _stage_of(stats.get(user.id, {}), now) in ("activated", "power_user")
+    return [
+        {"source": s, "medium": m, "campaign": c, "signups": n, "activated": a}
+        for (s, m, c), (n, a) in sorted(sources.items(), key=lambda i: -i[1][0])[:20]
+    ]
 
 
 def _until_exclusive(until: str | datetime | None) -> datetime | None:

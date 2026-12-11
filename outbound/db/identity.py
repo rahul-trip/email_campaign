@@ -1221,6 +1221,204 @@ class UserActivityRepository:
             ) in rows
         ]
 
+    # -- the staff activity page: one filter set for the list, the total and the chip counts
+
+    def _filtered(
+        self,
+        *,
+        q: str | None,
+        events: frozenset[str] | None,
+        or_unknown: frozenset[str] | None,
+        workspace_id: str | None,
+        user_id: str | None,
+        kind: WorkspaceKind | None,
+        category: ActivityCategory | None,
+        event: str | None,
+        channel: ActivityChannel | None,
+        since: datetime | None,
+        until: datetime | None,
+        exclude_staff: bool,
+    ) -> Any:
+        """``select(row, email, name, opt-in, role, attribution, workspace name, slug)`` with
+        every filter given applied. ``or_unknown``: also match any event not in this set."""
+        stmt = (
+            select(
+                UserActivityRow,
+                UserRow.email,
+                UserRow.name,
+                UserRow.marketing_opt_in,
+                UserRow.platform_role,
+                UserRow.attribution,
+                WorkspaceRow.name,
+                WorkspaceRow.slug,
+            )
+            .outerjoin(UserRow, UserRow.id == UserActivityRow.user_id)
+            .outerjoin(WorkspaceRow, WorkspaceRow.id == UserActivityRow.workspace_id)
+        )
+        if q and q.strip():
+            needle = q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            like = f"%{needle}%"
+            stmt = stmt.where(
+                or_(
+                    func.lower(UserActivityRow.event).like(like, escape="\\"),
+                    func.lower(func.coalesce(UserRow.email, "")).like(like, escape="\\"),
+                    func.lower(func.coalesce(UserRow.name, "")).like(like, escape="\\"),
+                    func.lower(func.coalesce(WorkspaceRow.name, "")).like(like, escape="\\"),
+                )
+            )
+        if events is not None:
+            cond: Any = UserActivityRow.event.in_(sorted(events))
+            if or_unknown is not None:
+                cond = or_(cond, UserActivityRow.event.not_in(sorted(or_unknown)))
+            stmt = stmt.where(cond)
+        if workspace_id is not None:
+            stmt = stmt.where(UserActivityRow.workspace_id == workspace_id)
+        if user_id is not None:
+            stmt = stmt.where(UserActivityRow.user_id == user_id)
+        if kind is not None:
+            stmt = stmt.where(UserActivityRow.workspace_kind == WorkspaceKind(kind))
+        if category is not None:
+            stmt = stmt.where(UserActivityRow.category == ActivityCategory(category))
+        if event is not None:
+            stmt = stmt.where(UserActivityRow.event == str(event))
+        if channel is not None:
+            stmt = stmt.where(UserActivityRow.channel == ActivityChannel(channel))
+        if since is not None:
+            stmt = stmt.where(UserActivityRow.occurred_at >= since)
+        if until is not None:
+            stmt = stmt.where(UserActivityRow.occurred_at < until)
+        if exclude_staff:
+            stmt = stmt.where(
+                UserRow.platform_role.is_(None),
+                or_(
+                    UserActivityRow.actor_role.is_(None),
+                    UserActivityRow.actor_role.not_in(("superadmin", "platform_admin", "staff")),
+                ),
+            )
+        return stmt
+
+    def search(
+        self,
+        *,
+        q: str | None = None,
+        events: frozenset[str] | None = None,
+        or_unknown: frozenset[str] | None = None,
+        workspace_id: str | None = None,
+        user_id: str | None = None,
+        kind: WorkspaceKind | None = None,
+        category: ActivityCategory | None = None,
+        event: str | None = None,
+        channel: ActivityChannel | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        exclude_staff: bool = True,
+        offset: int = 0,
+        limit: int = 50,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """A page of rows, newest first (same shape as ``recent``), and how many match."""
+        stmt = self._filtered(
+            q=q, events=events, or_unknown=or_unknown, workspace_id=workspace_id, user_id=user_id,
+            kind=kind, category=category, event=event, channel=channel, since=since,
+            until=until, exclude_staff=exclude_staff,
+        )  # fmt: skip
+        total = self._session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+        page = stmt.order_by(UserActivityRow.occurred_at.desc(), UserActivityRow.id.desc())
+        rows = [
+            {
+                "id": a.id, "occurred_at": a.occurred_at, "user_id": a.user_id,
+                "workspace_id": a.workspace_id, "workspace_kind": a.workspace_kind,
+                "actor_role": a.actor_role, "category": a.category, "event": a.event,
+                "channel": a.channel, "properties": a.properties or {},
+                "user_email": email, "user_name": name, "marketing_opt_in": bool(opt_in),
+                "platform_role": role, "attribution": attribution,
+                "workspace_name": ws_name, "workspace_slug": slug,
+            }
+            for a, email, name, opt_in, role, attribution, ws_name, slug in self._session.execute(
+                page.offset(offset).limit(limit)
+            )
+        ]  # fmt: skip
+        return rows, int(total)
+
+    def group_counts(
+        self,
+        *,
+        q: str | None = None,
+        workspace_id: str | None = None,
+        user_id: str | None = None,
+        kind: WorkspaceKind | None = None,
+        category: ActivityCategory | None = None,
+        event: str | None = None,
+        channel: ActivityChannel | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        exclude_staff: bool = True,
+    ) -> dict[str, int]:
+        """Rows per event under the filters (the caller groups them into chips)."""
+        sub = self._filtered(
+            q=q, events=None, or_unknown=None, workspace_id=workspace_id, user_id=user_id,
+            kind=kind, category=category, event=event, channel=channel, since=since,
+            until=until, exclude_staff=exclude_staff,
+        ).subquery()  # fmt: skip
+        rows = self._session.execute(select(sub.c.event, func.count()).group_by(sub.c.event))
+        return {name: int(n) for name, n in rows}
+
+    def people_with_activity(self) -> list[dict[str, str]]:
+        """Customers who have any activity (id, name, email); staff left out."""
+        stmt = (
+            select(UserRow.id, UserRow.name, UserRow.email)
+            .where(
+                UserRow.platform_role.is_(None),
+                UserRow.id.in_(select(UserActivityRow.user_id).distinct()),
+            )
+            .order_by(UserRow.name, UserRow.email)
+        )
+        return [
+            {"id": uid, "name": name or "", "email": email}
+            for uid, name, email in self._session.execute(stmt)
+        ]
+
+    def hits(
+        self, since: datetime, until: datetime
+    ) -> list[tuple[datetime, str, str | None, str, str]]:
+        """(time, person, workspace, event, channel) of each customer-person row in the window."""
+        stmt = self._people(
+            select(
+                UserActivityRow.occurred_at,
+                UserActivityRow.user_id,
+                UserActivityRow.workspace_id,
+                UserActivityRow.event,
+                UserActivityRow.channel,
+            ),
+            None,
+            False,
+        ).where(UserActivityRow.occurred_at >= since, UserActivityRow.occurred_at < until)
+        return [
+            (at, str(uid), wid, str(ev), str(ch))
+            for at, uid, wid, ev, ch in self._session.execute(stmt)
+        ]
+
+    def first_by_workspace(self, event: str) -> dict[str, datetime]:
+        """When each workspace first did ``event`` (customer people only)."""
+        stmt = self._people(
+            select(UserActivityRow.workspace_id, func.min(UserActivityRow.occurred_at)),
+            None,
+            False,
+        ).where(UserActivityRow.event == event, UserActivityRow.workspace_id.is_not(None))
+        grouped = stmt.group_by(UserActivityRow.workspace_id)
+        return {str(w): at for w, at in self._session.execute(grouped)}
+
+    def last_by_workspace(self, until: datetime | None = None) -> dict[str, datetime]:
+        """When each workspace's customer people last did anything (before ``until``)."""
+        stmt = self._people(
+            select(UserActivityRow.workspace_id, func.max(UserActivityRow.occurred_at)),
+            None,
+            False,
+        ).where(UserActivityRow.workspace_id.is_not(None))
+        if until is not None:
+            stmt = stmt.where(UserActivityRow.occurred_at < until)
+        grouped = stmt.group_by(UserActivityRow.workspace_id)
+        return {str(w): at for w, at in self._session.execute(grouped)}
+
     def per_user(
         self,
         events: tuple[str, ...],

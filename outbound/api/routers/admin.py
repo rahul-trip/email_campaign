@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
@@ -19,7 +20,10 @@ from outbound.api.deps import identity, require_platform
 from outbound.api.errors import ApiError
 from outbound.api.schemas import (
     AccessStateOut,
+    ActivityFacetsOut,
+    ActivityInsightsOut,
     ActivityOut,
+    ActivityPageOut,
     ActivitySummaryOut,
     AdminCreditsOut,
     AdminMailboxOut,
@@ -863,6 +867,48 @@ def activity(
 ) -> list[ActivityOut]:
     """What people did across every workspace, newest first (staff are left out unless asked)."""
     return [ActivityOut.model_validate(r) for r in service.activity(limit=limit, **filters)]
+
+
+@router.get("/activity/page", response_model=ActivityPageOut)
+def activity_page(
+    _: Reader,
+    service: Admin,
+    filters: ActivityFilters,
+    group: str | None = Query(default=None, max_length=40),
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> ActivityPageOut:
+    """A page of the activity log, the total, and a count per group chip (the counts leave out
+    the group filter itself). Search runs in the database."""
+    found = service.activity_page(group=group, offset=offset, limit=limit, **filters)
+    return ActivityPageOut.model_validate(found)
+
+
+@router.get("/activity/facets", response_model=ActivityFacetsOut)
+def activity_facets(_: Reader, service: Admin) -> ActivityFacetsOut:
+    return ActivityFacetsOut.model_validate(service.activity_facets())
+
+
+@router.get("/activity/insights", response_model=ActivityInsightsOut)
+def activity_insights(
+    _: Reader,
+    service: Admin,
+    days: int = 30,
+    kind: WorkspaceKind | None = None,
+    tz: Annotated[str, Query(max_length=64)] = "UTC",
+) -> ActivityInsightsOut:
+    """The Activity page's figures: KPIs against the previous window, trend, heatmap, adoption,
+    retention, time to first value, channels, engaged people and quiet customers. Staff are
+    left out; days and hours are in ``tz`` (an IANA zone name)."""
+    if days not in (7, 30, 90):
+        raise ApiError(422, "invalid_days", "Choose 7, 30 or 90 days.")
+    try:
+        ZoneInfo(tz)
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        raise ApiError(422, "unknown_time_zone", "Unknown time zone") from None
+    return ActivityInsightsOut.model_validate(
+        service.activity_insights(days=days, kind=kind, tz=tz)
+    )
 
 
 @router.get("/activity/summary", response_model=ActivitySummaryOut)

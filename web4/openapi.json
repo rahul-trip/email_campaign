@@ -112,6 +112,24 @@
         "title": "ActivityChannel",
         "type": "string"
       },
+      "ActivityCustomerOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ActivityCustomerOut",
+        "type": "object"
+      },
       "ActivityDayOut": {
         "properties": {
           "day": {
@@ -141,6 +159,49 @@
         "title": "ActivityDayOut",
         "type": "object"
       },
+      "ActivityFacetsOut": {
+        "properties": {
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityCustomerOut"
+            },
+            "title": "Customers",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityPersonOut"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "people",
+          "customers",
+          "groups",
+          "channels"
+        ],
+        "title": "ActivityFacetsOut",
+        "type": "object"
+      },
       "ActivityFunnelStepOut": {
         "properties": {
           "count": {
@@ -162,6 +223,93 @@
           "unit"
         ],
         "title": "ActivityFunnelStepOut",
+        "type": "object"
+      },
+      "ActivityInsightsOut": {
+        "properties": {
+          "adoption": {
+            "items": {
+              "$ref": "#/components/schemas/InsightAdoptionOut"
+            },
+            "title": "Adoption",
+            "type": "array"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/InsightChannelOut"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "engaged": {
+            "items": {
+              "$ref": "#/components/schemas/InsightEngagedOut"
+            },
+            "title": "Engaged",
+            "type": "array"
+          },
+          "going_quiet": {
+            "items": {
+              "$ref": "#/components/schemas/InsightQuietOut"
+            },
+            "title": "Going Quiet",
+            "type": "array"
+          },
+          "heatmap": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Heatmap",
+            "type": "array"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/InsightKpisOut"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/InsightKpisOut"
+          },
+          "retention": {
+            "items": {
+              "$ref": "#/components/schemas/InsightCohortOut"
+            },
+            "title": "Retention",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ActivitySourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "time_to_value": {
+            "$ref": "#/components/schemas/InsightTimeToValueOut"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/InsightTrendOut"
+            },
+            "title": "Trend",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kpis",
+          "previous",
+          "trend",
+          "heatmap",
+          "adoption",
+          "retention",
+          "time_to_value",
+          "channels",
+          "engaged",
+          "going_quiet",
+          "sources"
+        ],
+        "title": "ActivityInsightsOut",
         "type": "object"
       },
       "ActivityKpisOut": {
@@ -338,6 +486,252 @@
           "properties"
         ],
         "title": "ActivityOut",
+        "type": "object"
+      },
+      "ActivityPageOut": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityRowOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit",
+          "counts"
+        ],
+        "title": "ActivityPageOut",
+        "type": "object"
+      },
+      "ActivityPersonOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "title": "ActivityPersonOut",
+        "type": "object"
+      },
+      "ActivityPropertyOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value"
+        ],
+        "title": "ActivityPropertyOut",
+        "type": "object"
+      },
+      "ActivityRowOut": {
+        "properties": {
+          "actor_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Role"
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "marketing_opt_in": {
+            "title": "Marketing Opt In",
+            "type": "boolean"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "title": "Properties",
+            "type": "object"
+          },
+          "properties_labelled": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityPropertyOut"
+            },
+            "title": "Properties Labelled",
+            "type": "array"
+          },
+          "user_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Email"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "workspace_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workspace_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Name"
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "user_id",
+          "user_email",
+          "user_name",
+          "marketing_opt_in",
+          "attribution",
+          "workspace_id",
+          "workspace_name",
+          "workspace_kind",
+          "actor_role",
+          "category",
+          "event",
+          "channel",
+          "properties",
+          "label",
+          "group",
+          "properties_labelled"
+        ],
+        "title": "ActivityRowOut",
         "type": "object"
       },
       "ActivitySourceOut": {
@@ -6891,6 +7285,319 @@
           "text"
         ],
         "title": "IncidentOut",
+        "type": "object"
+      },
+      "InsightAdoptionOut": {
+        "properties": {
+          "feature": {
+            "title": "Feature",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "pct": {
+            "title": "Pct",
+            "type": "integer"
+          },
+          "previous_pct": {
+            "title": "Previous Pct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feature",
+          "label",
+          "pct",
+          "previous_pct"
+        ],
+        "title": "InsightAdoptionOut",
+        "type": "object"
+      },
+      "InsightChannelOut": {
+        "properties": {
+          "chat_apps": {
+            "title": "Chat Apps",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "web": {
+            "title": "Web",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "web",
+          "chat_apps"
+        ],
+        "title": "InsightChannelOut",
+        "type": "object"
+      },
+      "InsightCohortOut": {
+        "properties": {
+          "users": {
+            "title": "Users",
+            "type": "integer"
+          },
+          "week_start": {
+            "title": "Week Start",
+            "type": "string"
+          },
+          "weeks": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "week_start",
+          "users",
+          "weeks"
+        ],
+        "title": "InsightCohortOut",
+        "type": "object"
+      },
+      "InsightEngagedOut": {
+        "properties": {
+          "active_days": {
+            "title": "Active Days",
+            "type": "integer"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "top_feature_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Feature Label"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "workspace_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Name"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "email",
+          "workspace_id",
+          "workspace_name",
+          "active_days",
+          "top_feature_label"
+        ],
+        "title": "InsightEngagedOut",
+        "type": "object"
+      },
+      "InsightKpisOut": {
+        "properties": {
+          "active_people": {
+            "title": "Active People",
+            "type": "integer"
+          },
+          "median_seconds_to_first_approval": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Seconds To First Approval"
+          },
+          "new_signups": {
+            "title": "New Signups",
+            "type": "integer"
+          },
+          "quiet_customers": {
+            "title": "Quiet Customers",
+            "type": "integer"
+          },
+          "stickiness_pct": {
+            "title": "Stickiness Pct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_people",
+          "new_signups",
+          "stickiness_pct",
+          "median_seconds_to_first_approval",
+          "quiet_customers"
+        ],
+        "title": "InsightKpisOut",
+        "type": "object"
+      },
+      "InsightQuietOut": {
+        "properties": {
+          "days_quiet": {
+            "title": "Days Quiet",
+            "type": "integer"
+          },
+          "last_active_at": {
+            "format": "date-time",
+            "title": "Last Active At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "name",
+          "slug",
+          "last_active_at",
+          "days_quiet"
+        ],
+        "title": "InsightQuietOut",
+        "type": "object"
+      },
+      "InsightStepOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "median_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Seconds"
+          },
+          "pct": {
+            "title": "Pct",
+            "type": "integer"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "label",
+          "reached",
+          "pct",
+          "median_seconds"
+        ],
+        "title": "InsightStepOut",
+        "type": "object"
+      },
+      "InsightTimeToValueOut": {
+        "properties": {
+          "biggest_drop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Biggest Drop"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/InsightStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps",
+          "biggest_drop"
+        ],
+        "title": "InsightTimeToValueOut",
+        "type": "object"
+      },
+      "InsightTrendOut": {
+        "properties": {
+          "daily": {
+            "title": "Daily",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "weekly": {
+            "title": "Weekly",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "daily",
+          "weekly"
+        ],
+        "title": "InsightTrendOut",
         "type": "object"
       },
       "IntakeOut": {
@@ -17328,6 +18035,330 @@
           }
         },
         "summary": "Audience Csv",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/activity/facets": {
+      "get": {
+        "operationId": "activity_facets_api_admin_activity_facets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityFacetsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Activity Facets",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/activity/insights": {
+      "get": {
+        "description": "The Activity page's figures: KPIs against the previous window, trend, heatmap, adoption,\nretention, time to first value, channels, engaged people and quiet customers. Staff are\nleft out; days and hours are in ``tz`` (an IANA zone name).",
+        "operationId": "activity_insights_api_admin_activity_insights_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkspaceKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityInsightsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activity Insights",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/activity/page": {
+      "get": {
+        "description": "A page of the activity log, the total, and a count per group chip (the counts leave out\nthe group filter itself). Search runs in the database.",
+        "operationId": "activity_page_api_admin_activity_page_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkspaceKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityCategory"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityChannel"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_staff",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Staff",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activity Page",
         "tags": [
           "admin"
         ]
