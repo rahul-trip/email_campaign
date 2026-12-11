@@ -3,13 +3,13 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 
 type Navigate = (options: { search: (previous: Record<string, unknown>) => Record<string, unknown>; replace?: boolean }) => void;
 
-/** The page's filters live in the address, so a link reopens the same view. `patch` changes several at once. */
+/** The page's filters live in the address, so a link reopens the same view. `patch` changes several at once; digits are kept as numbers so the address reads `idays=7`, not `idays=%227%22`. */
 export function useUrl(): [(key: string, fallback?: string) => string, (changes: Record<string, string>) => void] {
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const navigate = useNavigate() as unknown as Navigate;
   const get = (key: string, fallback = "") => (search[key] === undefined || search[key] === null ? fallback : String(search[key]));
   const patch = (changes: Record<string, string>) =>
-    navigate({ search: (previous) => ({ ...previous, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, v || undefined])) }), replace: true });
+    navigate({ search: (previous) => ({ ...previous, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, v === "" ? undefined : /^\d+$/.test(v) ? Number(v) : v])) }), replace: true });
   return [get, patch];
 }
 

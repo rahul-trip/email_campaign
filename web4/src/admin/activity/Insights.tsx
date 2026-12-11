@@ -89,7 +89,7 @@ function Cards({ d, days }: { d: Insights; days: number }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <ChartCard className="lg:col-span-2" title="Engagement trend" aside="People per day and per week">
         {any(trend.map((r) => r.daily)) ? (
-          <LinesChart data={trend} series={[{ key: "daily", label: "Daily active people", color: "var(--chart-1)" }, { key: "weekly", label: "Weekly active people", color: "var(--chart-2)" }]} label={`Daily and weekly active people over ${days} days`} />
+          <LinesChart data={trend} series={[{ key: "daily", label: "Daily active people", color: "var(--chart-1)" }, { key: "weekly", label: "Weekly active people", color: "var(--chart-2)" }]} label={`Daily and weekly active people over ${days} days`} whole />
         ) : <Quiet>No activity in this period.</Quiet>}
       </ChartCard>
 
@@ -142,7 +142,7 @@ function Cards({ d, days }: { d: Insights; days: number }) {
 
       <ChartCard title="Web vs chat apps" aside="People per day">
         {any(channels.flatMap((r) => [r.web, r.chat])) ? (
-          <StackedChart data={channels} series={[{ key: "web", label: "Web app", color: "var(--chart-1)" }, { key: "chat", label: "Chat app", color: "var(--chart-2)" }]} label={`People per day using the web app and chat apps over ${days} days`} />
+          <StackedChart data={channels} series={[{ key: "web", label: "Web app", color: "var(--chart-1)" }, { key: "chat", label: "Chat app", color: "var(--chart-2)" }]} label={`People per day using the web app and chat apps over ${days} days`} whole />
         ) : <Quiet>No activity in this period.</Quiet>}
       </ChartCard>
 

@@ -27,7 +27,7 @@ test("staff read the activity insights and filter the events", { tag: ["@admin"]
   const refetch = page.waitForRequest((r) => r.url().includes("/api/admin/activity/insights") && r.url().includes("days=7") && r.url().includes("tz="));
   await page.getByRole("radiogroup", { name: "Insights period" }).getByRole("radio", { name: "7 days" }).click();
   await refetch;
-  await expect(page).toHaveURL(/idays=.*7/);
+  await expect(page).toHaveURL(/idays=7(&|$)/);
   await expect(page.getByRole("radiogroup", { name: "Events period" }).getByRole("radio", { name: "7 days" })).toHaveAttribute("aria-checked", "true");
 
   // Events: a chip filters the rows and shows its count.

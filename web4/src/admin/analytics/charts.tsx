@@ -188,6 +188,7 @@ export function StackedChart({
   fmt = (n: number) => n.toLocaleString(),
   label,
   height,
+  whole = false,
 }: {
   data: Row[];
   series: Series[];
@@ -195,6 +196,8 @@ export function StackedChart({
   fmt?: (n: number, key: string) => string;
   label: string;
   height?: number;
+  /** Counts of whole things (people): no 0.25 ticks. */
+  whole?: boolean;
 }) {
   const [off, toggle] = useToggle();
   const shown = series.filter((s) => !off.has(s.key));
@@ -208,7 +211,7 @@ export function StackedChart({
   const axes = [
     <CartesianGrid key="grid" stroke="var(--line)" vertical={false} />,
     <XAxis key="x" dataKey="day" tick={TICK} tickFormatter={dayLabel} interval={ticks(zoom.shown)} {...AXIS} tickLine={false} />,
-    <YAxis key="y" tick={TICK} width={44} axisLine={false} tickLine={false} tickFormatter={(n: number) => (n >= 1000 ? `${n / 1000}k` : String(n))} />,
+    <YAxis key="y" tick={TICK} width={44} axisLine={false} tickLine={false} allowDecimals={!whole} tickFormatter={(n: number) => (n >= 1000 ? `${n / 1000}k` : String(n))} />,
     <Tooltip key="tip" content={<Tip fmt={fmt} total />} cursor={{ stroke: "var(--line-strong)" }} />,
     zoom.area,
   ];
@@ -247,6 +250,7 @@ export function LinesChart({
   height,
   yMax,
   legend = true,
+  whole = false,
 }: {
   data: Row[];
   series: Series[];
@@ -257,6 +261,8 @@ export function LinesChart({
   height?: number;
   yMax?: number;
   legend?: boolean;
+  /** Counts of whole things (people): no 0.25 ticks. */
+  whole?: boolean;
 }) {
   const [off, toggle] = useToggle();
   const zoom = useZoomDrag(data);
@@ -267,7 +273,7 @@ export function LinesChart({
         <LineChart data={zoom.shown} margin={{ top: 6, right: 8, left: 0, bottom: 0 }} {...zoom.handlers}>
           <CartesianGrid stroke="var(--line)" vertical={false} />
           <XAxis dataKey="day" tick={TICK} tickFormatter={dayLabel} interval={ticks(zoom.shown)} {...AXIS} tickLine={false} />
-          <YAxis tick={TICK} width={60} axisLine={false} tickLine={false} tickFormatter={(n: number) => fmt(n, "")} domain={[0, yMax ?? "auto"]} allowDataOverflow={false} />
+          <YAxis tick={TICK} width={60} axisLine={false} tickLine={false} allowDecimals={!whole} tickFormatter={(n: number) => fmt(n, "")} domain={[0, yMax ?? "auto"]} allowDataOverflow={false} />
           <Tooltip content={<Tip fmt={fmt} />} cursor={{ stroke: "var(--line-strong)" }} />
           {threshold !== undefined && (
             <ReferenceLine
