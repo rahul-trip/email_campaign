@@ -63,7 +63,7 @@ from outbound.domain.placement import (
     profile_matches,
     role_from_snippet,
 )
-from outbound.domain.qualification import Check, checks, denies, qualify
+from outbound.domain.qualification import Check, checks, denies, merge_rechecked, qualify
 from outbound.domain.ranking import is_decision_maker, is_role
 from outbound.domain.site_pages import SEEKER_LEAD_WORDS, SELLER_LEAD_WORDS, pick_pages
 from outbound.domain.vendor_words import source_words_in
@@ -388,6 +388,7 @@ class ResearchState(TypedDict, total=False):
     fit_facts: FitFacts | None
     qualification: dict[str, Any]
     deep_text: dict[str, str]  # the extra pages of a strong lead, read after its fit is known
+    answers: dict[str, Any]  # the linked answers behind `qualification`, for the re-check
     deep_facts: list[dict[str, str]]  # {"fact", "url"}: facts from them, for the writer only
 
 
@@ -829,11 +830,60 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             }
         return out
 
+    def ask_qualify(
+        state: ResearchState,
+        criteria: list[Check],
+        early: dict[str, dict[str, str]],
+        pages: dict[str, str] | None = None,
+    ) -> tuple[QualifyFacts, dict[str, Any]]:
+        inp = state["inp"]
+        brief = inp.brief or Brief()
+        signals = state.get("signal_facts") or SignalFacts()
+        build_qualify = (
+            seeker_for(inp.wish.track).build_seeker_qualify_user_prompt
+            if inp.kind is WorkspaceKind.JOB_SEEKER
+            else prompts.build_qualify_user_prompt
+        )
+        user = build_qualify(
+            brief=brief.summary or inp.icp,
+            criteria=[
+                f"{c.id}. {c.text}" + (f" (counts {c.weight})" if c.weight > 1 else "")
+                for c in criteria
+            ],
+            company=_company(state),
+            research=_findings(state),
+            notes=inp.notes,
+            answers="\n".join(f"{q}: {a}" for q, a in signals.answers.items() if a),
+            pages=_joined(pages if pages is not None else state["page_text"]),
+            results="\n".join(
+                f"- {h['title']} ({h['url']}): {h['snippet']}"
+                for h in state.get("careers_hits") or []
+            ),
+        )
+        reply = ask(
+            deps.llm,
+            (
+                seeker_for(inp.wish.track).SEEKER_QUALIFY_SYSTEM_PROMPT
+                if inp.kind is WorkspaceKind.JOB_SEEKER
+                else prompts.QUALIFY_SYSTEM_PROMPT
+            ),
+            user,
+            QualifyFacts,
+            temperature=EXTRACTION_TEMPERATURE,
+        )
+        answers = {a.id: a.model_dump() for a in reply.criteria}
+        if inp.kind is WorkspaceKind.JOB_SEEKER:
+            answers = self_checked(state, criteria, answers, early)
+        # A disqualifier the site saw stands even if this reply forgot it.
+        answers.update({k: v for k, v in early.items() if k not in answers})
+        return reply, answers
+
     def qualify_node(state: ResearchState, criteria: list[Check]) -> ResearchState:
         inp = state["inp"]
         brief = inp.brief or Brief()
         site = state.get("site_facts") or SiteFacts()
         early = site_rulings(inp, site)
+        kept: dict[str, Any] = {}
         if early and not inp.operator_chosen:
             # The pages already rule it out: no model call is worth making.
             result, why_now, risks = (
@@ -842,48 +892,13 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
                 [],
             )
         else:
-            signals = state.get("signal_facts") or SignalFacts()
-            build_qualify = (
-                seeker_for(inp.wish.track).build_seeker_qualify_user_prompt
-                if inp.kind is WorkspaceKind.JOB_SEEKER
-                else prompts.build_qualify_user_prompt
-            )
-            user = build_qualify(
-                brief=brief.summary or inp.icp,
-                criteria=[
-                    f"{c.id}. {c.text}" + (f" (counts {c.weight})" if c.weight > 1 else "")
-                    for c in criteria
-                ],
-                company=_company(state),
-                research=_findings(state),
-                notes=inp.notes,
-                answers="\n".join(f"{q}: {a}" for q, a in signals.answers.items() if a),
-                pages=_joined(state["page_text"]),
-                results="\n".join(
-                    f"- {h['title']} ({h['url']}): {h['snippet']}"
-                    for h in state.get("careers_hits") or []
-                ),
-            )
-            reply = ask(
-                deps.llm,
-                (
-                    seeker_for(inp.wish.track).SEEKER_QUALIFY_SYSTEM_PROMPT
-                    if inp.kind is WorkspaceKind.JOB_SEEKER
-                    else prompts.QUALIFY_SYSTEM_PROMPT
-                ),
-                user,
-                QualifyFacts,
-                temperature=EXTRACTION_TEMPERATURE,
-            )
-            answers = {a.id: a.model_dump() for a in reply.criteria}
-            if inp.kind is WorkspaceKind.JOB_SEEKER:
-                answers = self_checked(state, criteria, answers, early)
-            # A disqualifier the site saw stands even if this reply forgot it.
-            answers.update({k: v for k, v in early.items() if k not in answers})
-            result = qualify(brief, linked(state, answers), inp.kind)
+            reply, answers = ask_qualify(state, criteria, early)
+            kept = linked(state, answers)
+            result = qualify(brief, kept, inp.kind)
             why_now = " ".join(reply.why_now.split())
             risks = [" ".join(r.split()) for r in reply.risks if r.strip()]
         return {
+            "answers": kept,
             "fit_facts": FitFacts(score=result.score, reason=result.reason),
             "qualification": source_words_in(
                 {**result.to_json(), "why_now": why_now, "risks": risks}
@@ -948,7 +963,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
     def deep_node(state: ResearchState) -> ResearchState:
         """More of a strong lead's own site (customers, case studies, pricing, product, news; a
         job seeker's careers, engineering, blog), read once the fit is known. The facts join the
-        hooks the writer reads; the fit is not scored again, so the score stays what it was."""
+        hooks the writer reads; the fit is then checked once more against them (`recheck`)."""
         inp = state["inp"]
         seeker = inp.kind is WorkspaceKind.JOB_SEEKER
         read = state.get("page_text") or {}
@@ -986,7 +1001,45 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             for f in reply.facts
             if f.fact.strip() and f.url.strip() in extra  # only what a page we read says
         ][:MAX_DEEP_FACTS]
-        return {"deep_text": extra, "deep_facts": facts}
+        return {"deep_text": extra, "deep_facts": facts, **recheck(state, extra)}
+
+    def recheck(state: ResearchState, extra: dict[str, str]) -> ResearchState:
+        """The fit criteria asked once more over every page read, the deep ones first; only an
+        answer that cites a page read changes (`merge_rechecked`), then the score is worked out
+        again in code. Once per run: nothing here leads back to the deep read."""
+        inp = state["inp"]
+        criteria = _criteria(inp)
+        first = state.get("answers")
+        if not criteria or not first or not state.get("qualification"):
+            return {}
+        pages = {**extra, **state["page_text"]}
+        wider: ResearchState = {**state, "page_text": pages}
+        try:
+            _, answers = ask_qualify(wider, criteria, {}, pages)
+        except BudgetExceeded:
+            raise
+        except ProviderError as error:
+            log.warning("recheck_failed", reason=str(error)[:200])
+            return {}
+        merged, changed = merge_rechecked(first, linked(wider, answers), set(pages))
+        before = state["qualification"]
+        result = qualify(inp.brief or Brief(), merged, inp.kind)
+        qualification = source_words_in(
+            {
+                **before,
+                **result.to_json(),
+                "recheck": {
+                    "pages": sorted(extra),
+                    "score_before": before.get("score"),
+                    "changed": changed,
+                },
+            }
+        )
+        return {
+            "answers": merged,
+            "fit_facts": FitFacts(score=result.score, reason=result.reason),
+            "qualification": qualification,
+        }
 
     def deepens(state: ResearchState) -> str:
         fit = state.get("fit_facts")

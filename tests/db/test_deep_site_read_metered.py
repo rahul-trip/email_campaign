@@ -52,3 +52,34 @@ def test_the_extra_read_is_one_ledger_row_and_a_rerun_makes_no_new_call(
     assert len(bought) == 2  # one call for the fixed pages, one for the extra read
     # the rerun's reads are cache hits, recorded at no cost
     assert all(row[2] == 0 for row in extracts if row[1] is CallOutcome.CACHE_HIT)
+
+
+def test_the_fact_check_is_one_more_model_call_and_a_rerun_is_free(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    from outbound.domain.brief import Brief
+
+    brief = Brief.from_json({"must_haves": [{"text": "runs a grid", "weight": 1}]})
+    answer = {"id": "M1", "verdict": "met", "evidence": "runs the grid", "source": HOME}
+    inner = FakeSearch(
+        {**PAGES, f"{HOME}/customers": "Customers: Globex Power, 40 wind farms."},
+        links={HOME: [PageLink(text="Customers", url=f"{HOME}/customers")]},
+    )
+    fake_llm = FakeLlm(
+        {
+            "qualify": {"criteria": [answer], "why_now": "", "risks": []},
+            "deep": {"facts": []},
+        }
+    )
+    m = meter(factory, ws)
+    deps = ResearchDeps(MeteredSearch(inner, m), MeteredLlm(fake_llm, m, ttl=timedelta(days=30)))
+    inp = ResearchInput(domain="acme.co.uk", company_name="Acme", icp="Utilities", brief=brief)
+
+    first = run_research(build_research_graph(deps), inp)
+    assert fake_llm.calls.count("qualify") == 2  # the first look and the fact check
+    calls = len(fake_llm.calls)
+    again = run_research(build_research_graph(deps), inp)
+
+    assert len(fake_llm.calls) == calls  # the rerun is all cache
+    assert again.fit_score == first.fit_score
+    assert "recheck" in again.research["qualification"]
