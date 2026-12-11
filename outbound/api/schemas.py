@@ -261,6 +261,7 @@ class NotificationOut(Out):
         "discovery_paused",
         "account",
         "platform_alert",
+        "staff_reply",
     ]
     workspace_id: str | None
     data: dict[str, Any]
@@ -3266,3 +3267,129 @@ class AnalyticsCostsOut(AnalyticsPeriodOut):
     list_value_micro_usd: int  # credits charged at the credit's list value
     workspaces: list[CostWorkspaceOut]
     providers: list[CostProviderOut]
+
+
+# ----------------------------------------------------------------------- conversations (0064)
+
+
+class FeedbackErrorIn(In):
+    """A recent failed request: its id and status code only, never a body."""
+
+    request_id: str = Field(default="", max_length=64)
+    status: int = Field(ge=100, le=599)
+
+
+class FeedbackContextIn(In):
+    app_version: str = Field(default="", max_length=40)
+    browser: str = Field(default="", max_length=200)
+    viewport: str = Field(default="", max_length=20)
+    errors: list[FeedbackErrorIn] = Field(default_factory=list, max_length=10)
+
+
+class HighlightIn(In):
+    """The box the person drew on the screenshot, as fractions of its width and height."""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    w: float = Field(ge=0, le=1)
+    h: float = Field(ge=0, le=1)
+
+
+class FeedbackIn(In):
+    # The screenshot arrives as a data URL, so this body may be larger than the usual limit; the
+    # server answers 413 for one over 1.5 MB.
+    model_config = ConfigDict(extra="forbid", str_max_length=8_000_000)
+
+    chip: str | None = Field(default=None, max_length=40)
+    text: str | None = Field(default=None, max_length=4000)
+    page: str = Field(max_length=500)
+    context: FeedbackContextIn = Field(default_factory=FeedbackContextIn)
+    screenshot: str | None = None  # data:image/webp|jpeg|png;base64,...
+    highlight: HighlightIn | None = None
+
+
+class ConversationCreatedOut(Out):
+    id: str
+
+
+class RequestIn(In):
+    kind: Literal["credits", "more_time", "question"]
+    text: str | None = Field(default=None, max_length=4000)
+    credits: int | None = Field(default=None, ge=1, le=10_000_000)
+
+
+class MessageBodyIn(In):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class ConversationItemOut(Out):
+    """One row of a person's Messages list, or of the staff's notice board."""
+
+    type: Literal["conversation", "issue", "invite"]
+    id: str
+    kind: str  # credits, more_time, new_workspace, feedback, question; for an issue its kind
+    title: str  # plain words, made by the server
+    workspace_id: str | None
+    workspace_name: str | None
+    status: str  # waiting, answered, done; an issue is open
+    created_at: datetime
+    updated_at: datetime
+    age_seconds: int  # since it was created
+    advice: str | None = None  # an issue's "what to do about it"
+    count: int | None = None  # how many times an issue happened
+    has_screenshot: bool = False
+    messages: int = 0
+
+
+class ConversationMessageOut(Out):
+    id: str
+    from_staff: bool
+    body: str
+    created_at: datetime
+
+
+class ConversationOut(Out):
+    """A conversation with its messages, as the person who started it reads it."""
+
+    id: str
+    kind: str
+    title: str
+    status: str
+    workspace_id: str | None
+    workspace_name: str | None
+    created_at: datetime
+    updated_at: datetime
+    has_screenshot: bool
+    messages: list[ConversationMessageOut]
+
+
+class AdminConversationOut(ConversationOut):
+    """The same for staff: the person, the context and where the screenshot is."""
+
+    person: str | None  # the account's email; null once the account is gone
+    workspace_slug: str | None
+    data: dict[str, Any]  # credits asked, or the feedback's page, chip, context and highlight
+    screenshot_url: str | None
+    closed_at: datetime | None
+    closed_by: str | None
+    dismiss_reason: str | None
+
+
+class DismissConversationIn(In):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class GrantConversationIn(In):
+    amount: int = Field(ge=1, le=10_000_000)
+
+
+class ExtendConversationIn(In):
+    until: datetime
+
+
+class ApproveConversationIn(In):
+    """Optional changes to what the person asked for; empty uses their request."""
+
+    name: str | None = Field(default=None, max_length=200)
+    website: str | None = Field(default=None, max_length=255)
+    kind: WorkspaceKind | None = None

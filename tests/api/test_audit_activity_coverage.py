@@ -142,6 +142,7 @@ ROUTERS = Path(__file__).parents[2] / "outbound" / "api" / "routers"
 
 # Every other mutating workspace route calls ``record_activity(`` or ``record_audit(``.
 EXEMPT: dict[str, str] = {
+    "conversations": "the conversations service records feedback, requests and replies",
     "invite_requests": "the identity service records invite_requested",
     "auth": "the identity service records sign-in, reset, password and account events",
     "oauth": "the OAuth service records an app's authorisation",

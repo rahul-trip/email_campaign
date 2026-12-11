@@ -35,6 +35,7 @@ from outbound.api.routers import (
     analytics,
     auth,
     candidate,
+    conversations,
     integrations,
     invite_requests,
     leads,
@@ -60,6 +61,7 @@ from outbound.logging import get_logger
 from outbound.providers.ports import TransactionalEmail
 from outbound.services.admin import AdminService
 from outbound.services.analytics import AnalyticsService
+from outbound.services.conversations import ConversationService
 from outbound.services.directory import DirectoryService, finder_price
 from outbound.services.email_layout import EmailLayout
 from outbound.services.identity import IdentityService
@@ -146,6 +148,20 @@ def create_app(
     app.state.throttle = LoginThrottle()
     app.state.cookie_secure = config.cookie_secure
     app.state.alerts = StaffAlerts(container.identity)
+    app.state.conversation_throttle = LoginThrottle(attempts=10, window=600.0)
+    app.state.conversations = ConversationService(
+        container.identity,
+        container.platform,
+        app.state.admin,
+        app.state.identity,
+        email,
+        EmailLayout(
+            base_url=config.app_base_url,
+            support_email=config.support_email,
+            company_address=config.company_address,
+        ),
+        app.state.alerts,
+    )
     errors.install(app)
 
     @app.middleware("http")
@@ -196,6 +212,7 @@ def create_app(
         privacy,
         proof,
         activity,
+        conversations,
     ):
         app.include_router(router.router, dependencies=csrf)
 

@@ -427,6 +427,41 @@ CREATE TABLE invite_requests (         -- asks for an invitation (0064); platfor
   decided_by      TEXT                 -- a user id, no FK
 );                                     -- the client address is never stored
 CREATE UNIQUE INDEX uq_invite_requests_open ON invite_requests (email) WHERE status = 'open';
+
+CREATE TABLE conversations (           -- a person talking to the platform staff (0065); platform table, no RLS
+  id              TEXT PRIMARY KEY,
+  workspace_id    TEXT,                -- no FK: survives deletion; null for a new-workspace request
+  user_id         TEXT REFERENCES users(id) ON DELETE CASCADE,  -- a deleted account takes its conversations
+  kind            TEXT NOT NULL CHECK (kind IN ('credits','more_time','new_workspace','feedback','question')),
+  status          TEXT NOT NULL CHECK (status IN ('waiting','answered','done')),
+  data            JSON NOT NULL,       -- credits: {credits}; new_workspace: {name, website, kind}; feedback: {chip, page, app_version, browser, viewport, errors:[{request_id,status}], highlight:{x,y,w,h}}; backfilled rows also {audit_id}
+  created_at      TIMESTAMP NOT NULL,
+  updated_at      TIMESTAMP NOT NULL,  -- the last message, or the last close
+  closed_at       TIMESTAMP,
+  closed_by       TEXT,                -- a user id, no FK
+  dismiss_reason  TEXT                 -- up to 500 characters
+);
+CREATE INDEX ix_conversations_user ON conversations (user_id, updated_at);
+CREATE INDEX ix_conversations_status ON conversations (status, updated_at);
+
+CREATE TABLE conversation_messages (   -- 0065; platform table
+  id              TEXT PRIMARY KEY,
+  conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  author_user_id  TEXT,                -- a user id, no FK; null if unknown
+  from_staff      BOOLEAN NOT NULL,
+  body            TEXT NOT NULL,       -- up to 4000 characters; never logged
+  created_at      TIMESTAMP NOT NULL
+);
+CREATE INDEX ix_conversation_messages_thread ON conversation_messages (conversation_id, created_at);
+
+CREATE TABLE conversation_attachments ( -- a feedback screenshot (0065); platform table; deleted 180 days after creation
+  id              TEXT PRIMARY KEY,
+  conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  mime            TEXT NOT NULL,       -- image/webp, image/jpeg or image/png
+  bytes           BLOB NOT NULL,       -- at most 1.5 MB
+  created_at      TIMESTAMP NOT NULL
+);
+CREATE INDEX ix_conversation_attachments_thread ON conversation_attachments (conversation_id);
 ```
 
 ```sql

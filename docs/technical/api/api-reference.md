@@ -53,6 +53,19 @@ Real accounts and revocable sessions ([ADR 0026](../adr/0026-revocable-sessions-
 | `POST /api/auth/remove-my-data` | login + CSRF | — | 204; emails a confirmation link | — | `IdentityService` |
 | `POST /api/auth/remove-my-data/confirm` | CSRF | `{token}` | 204 | 410 expired/used | `IdentityService` |
 
+## Conversations and feedback
+People talk to the platform staff; see [conversations](../lld/conversations.md). Message text is never logged.
+
+| Method and path | Permission | Body | Answer | Errors |
+|---|---|---|---|---|
+| `POST /api/feedback` | `SETTINGS_READ` + `X-Workspace-Id` | `{chip?, text?, page, context{app_version?, browser?, viewport?, errors[{request_id, status}] (10)}, screenshot? (data URL, webp/jpeg/png), highlight?{x,y,w,h in 0..1}}` | 201 `{id}`; the text is the first message | 422 `feedback_empty` (no chip, no text and no screenshot), `bad_screenshot`; 413 `screenshot_too_big` (over 1.5 MB); 429 `too_many_messages` (10 in 10 minutes per person, in memory) |
+| `POST /api/requests` | `LEADS_READ` + `X-Workspace-Id` | `{kind: credits\|more_time\|question, text?, credits?}` | 201 `{id}` | 422 (`question` needs text; `credits` needs an amount or a note); 429 |
+| `GET /api/me/conversations` | signed in | — | `[ConversationItemOut]` (as the board's items), the person's own, across workspaces | — |
+| `GET /api/me/conversations/{id}` | signed in | — | `ConversationOut` with `messages` | 404 unless theirs |
+| `POST /api/me/conversations/{id}/messages` | signed in | `{body}` (4000) | `ConversationOut`; status back to `waiting`; one staff alert | 404 unless theirs; 429 |
+
+`POST /api/usage/request-credits` and `POST /api/me/workspace-request` answer as before and also make the matching conversation; a staff grant or approval/dismissal through their old admin routes closes it.
+
 ## Team
 
 | Method and path | Auth | Permission | Calls |
@@ -162,6 +175,14 @@ Behind `require_platform`, never a workspace permission — see [identity and ac
 | `GET /api/admin/invite-requests?status=open` | `ADMIN_READ` | Requests for an invitation, newest first: `{id, email, name, kind, website, note, status, dismiss_reason, created_at, decided_at, already_user, already_invited}`; `status` open, approved, dismissed, or empty for all |
 | `POST /api/admin/invite-requests/{id}/approve` | `ADMIN_WRITE` | 204; sends the normal platform invitation (no workspace) and marks the request approved; 409 `already_member` when the address has an account, 409 `already_decided`; audited as `invite_request_approved` |
 | `POST /api/admin/invite-requests/{id}/dismiss` | `ADMIN_WRITE` | `{reason?}` (300); 204; sends nothing; the reason is kept on the row and in the audit note (`invite_request_dismissed`) |
+| `GET /api/admin/board?filter=all\|requests\|feedback\|platform&status=waiting\|answered\|done` | `ADMIN_READ` | One list for the notice board, newest activity first: `[{type: conversation\|issue\|invite, id, kind, title, workspace_id, workspace_name, status, created_at, updated_at, age_seconds, advice?, count?, has_screenshot, messages}]`. No `status`: what is open (conversations not `done`, open issues, open invite requests); `status=done` lists closed conversations; issues and invites show only with no status (invites also with `waiting`). `requests` is credits, more time, new workspace, question and invite requests |
+| `GET /api/admin/conversations/{id}` | `ADMIN_READ` | `AdminConversationOut`: the thread (`messages[{id, from_staff, body, created_at}]`), `person` (email), `workspace_slug`, `data` (the context), `screenshot_url`, `closed_at/by`, `dismiss_reason` |
+| `GET /api/admin/conversations/{id}/screenshot` | `ADMIN_READ` | The image bytes with their content type, `no-store`; 404 `no_screenshot` |
+| `POST /api/admin/conversations/{id}/reply` | `ADMIN_WRITE` | `{body}` (4000); status becomes `answered`; the person gets a bell notice (`staff_reply`) and an email without the text; audited as `conversation_replied` |
+| `POST /api/admin/conversations/{id}/done`, `/dismiss` | `ADMIN_WRITE` | `{reason?}` (500) for dismiss; status `done`; audited as `conversation_done`, `conversation_dismissed` (a dismissed workspace request is also answered in the audit log) |
+| `POST /api/admin/conversations/{id}/grant-credits` | `ADMIN_WRITE` | `{amount}`; `AdminService.grant` (its own `credits_granted` audit), posts "We added N AI credits", status `answered`, tells the person; audited as `conversation_action`; 409 `no_workspace` |
+| `POST /api/admin/conversations/{id}/extend` | `ADMIN_WRITE` | `{until}`; `AdminService.extend_access`, posts a message, same notices; 409 `no_workspace` |
+| `POST /api/admin/conversations/{id}/approve-workspace` | `ADMIN_WRITE` | optional `{name?, website?, kind?}` (the request's own values are the default); `IdentityService.approve_workspace_request`, posts a message, status `done`; 409 `not_a_workspace_request` |
 | `GET /api/admin/notice-board` | `ADMIN_READ` | Open internal issues, newest first: `NoticeOut {id, kind, title, advice, model, step, count, first_at, last_at}` (`title` and `advice` in plain words; never prompt or reply text) |
 | `POST /api/admin/notice-board/{id}/dismiss` | `ADMIN_WRITE` | 204; audited as `platform_issue_dismissed`. A new event of the same kind, model and step shows it again with a fresh count |
 | `GET /api/admin/overview`, `/customers` | `ADMIN_READ` | Platform-wide figures (with `worker`: `alive`, `last_beat_at`, `threads`, `busy`, `overdue_ticks` as the worker last reported, and `queued` and `oldest_queued_seconds` read live); the customer list |

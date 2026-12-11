@@ -21,6 +21,9 @@ from outbound.db.models import (
     ApiTokenRow,
     AuditRow,
     AuthTokenRow,
+    ConversationAttachmentRow,
+    ConversationMessageRow,
+    ConversationRow,
     InviteRequestRow,
     JoinRequestRow,
     MembershipRow,
@@ -39,6 +42,8 @@ from outbound.domain.activity import sanitize_attribution, sanitize_properties
 from outbound.domain.entities import (
     ApiToken,
     AuthToken,
+    Conversation,
+    ConversationMessage,
     InviteRequest,
     JoinRequest,
     LoginSession,
@@ -54,6 +59,8 @@ from outbound.domain.enums import (
     ActivityChannel,
     ApiTokenKind,
     AuthTokenPurpose,
+    ConversationKind,
+    ConversationStatus,
     InviteRequestStatus,
     JoinRequestStatus,
     MembershipRole,
@@ -1103,6 +1110,202 @@ class NotificationRepository:
 
 
 # Cross-workspace user activity feed repository (no RLS; explicit predicates).
+class ConversationRepository:
+    """Conversations between people and platform staff, their messages and screenshots (0064).
+    Platform tables: every query names the rows it wants; nothing here is workspace-scoped."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def create(
+        self,
+        *,
+        workspace_id: str | None,
+        user_id: str | None,
+        kind: ConversationKind,
+        data: dict[str, Any],
+        created_at: datetime | None = None,
+    ) -> Conversation:
+        now = created_at or utcnow()
+        row = ConversationRow(
+            workspace_id=workspace_id, user_id=user_id, kind=kind,
+            status=ConversationStatus.WAITING, data=data, created_at=now, updated_at=now,
+        )  # fmt: skip
+        self._session.add(row)
+        self._session.flush()
+        return snapshot(row, Conversation)
+
+    def get(self, conversation_id: str) -> Conversation | None:
+        row = self._session.get(ConversationRow, conversation_id)
+        return snapshot(row, Conversation) if row else None
+
+    def get_for_user(self, conversation_id: str, user_id: str) -> Conversation | None:
+        """The conversation only if it is this person's."""
+        row = self._session.get(ConversationRow, conversation_id)
+        return snapshot(row, Conversation) if row and row.user_id == user_id else None
+
+    def for_user(self, user_id: str) -> list[Conversation]:
+        rows = self._session.scalars(
+            select(ConversationRow)
+            .where(ConversationRow.user_id == user_id)
+            .order_by(ConversationRow.updated_at.desc(), ConversationRow.id.desc())
+        )
+        return [snapshot(r, Conversation) for r in rows]
+
+    def listed(
+        self,
+        *,
+        kinds: tuple[ConversationKind, ...] | None = None,
+        status: ConversationStatus | None = None,
+        limit: int = 200,
+    ) -> list[Conversation]:
+        """For the staff's board, newest activity first. With no ``status``: every open one."""
+        stmt = select(ConversationRow).order_by(
+            ConversationRow.updated_at.desc(), ConversationRow.id.desc()
+        )
+        if kinds is not None:
+            stmt = stmt.where(ConversationRow.kind.in_(kinds))
+        if status is not None:
+            stmt = stmt.where(ConversationRow.status == status)
+        else:
+            stmt = stmt.where(ConversationRow.status != ConversationStatus.DONE)
+        return [snapshot(r, Conversation) for r in self._session.scalars(stmt.limit(limit))]
+
+    def has_data(self, key: str, value: str) -> bool:
+        """Whether any conversation has ``data[key] == value`` (the backfill's guard)."""
+        return any(r.data.get(key) == value for r in self._session.scalars(select(ConversationRow)))
+
+    def open_for(
+        self, kind: ConversationKind, *, user_id: str | None = None, workspace_id: str | None = None
+    ) -> list[Conversation]:
+        """Open (not done) conversations of a kind, for one person or one workspace."""
+        stmt = select(ConversationRow).where(
+            ConversationRow.kind == kind, ConversationRow.status != ConversationStatus.DONE
+        )
+        if user_id is not None:
+            stmt = stmt.where(ConversationRow.user_id == user_id)
+        if workspace_id is not None:
+            stmt = stmt.where(ConversationRow.workspace_id == workspace_id)
+        return [snapshot(r, Conversation) for r in self._session.scalars(stmt)]
+
+    def add_message(
+        self,
+        conversation_id: str,
+        body: str,
+        *,
+        from_staff: bool,
+        author_user_id: str | None,
+        status: ConversationStatus,
+        at: datetime | None = None,
+    ) -> ConversationMessage:
+        """Add a message and set the conversation's status in the same step."""
+        now = at or utcnow()
+        row = self._row(conversation_id)
+        message = ConversationMessageRow(
+            conversation_id=conversation_id, author_user_id=author_user_id,
+            from_staff=from_staff, body=body, created_at=now,
+        )  # fmt: skip
+        self._session.add(message)
+        row.status, row.updated_at = status, now
+        row.closed_at = row.closed_by = row.dismiss_reason = None  # a new message reopens it
+        self._session.flush()
+        return snapshot(message, ConversationMessage)
+
+    def messages(self, conversation_id: str) -> list[ConversationMessage]:
+        rows = self._session.scalars(
+            select(ConversationMessageRow)
+            .where(ConversationMessageRow.conversation_id == conversation_id)
+            .order_by(ConversationMessageRow.created_at, ConversationMessageRow.id)
+        )
+        return [snapshot(r, ConversationMessage) for r in rows]
+
+    def message_counts(self, conversation_ids: list[str]) -> dict[str, int]:
+        if not conversation_ids:
+            return {}
+        rows = self._session.execute(
+            select(ConversationMessageRow.conversation_id, func.count())
+            .where(ConversationMessageRow.conversation_id.in_(conversation_ids))
+            .group_by(ConversationMessageRow.conversation_id)
+        )
+        return {cid: int(n) for cid, n in rows}
+
+    def last_message(self, conversation_id: str) -> ConversationMessage | None:
+        row = self._session.scalars(
+            select(ConversationMessageRow)
+            .where(ConversationMessageRow.conversation_id == conversation_id)
+            .order_by(ConversationMessageRow.created_at.desc(), ConversationMessageRow.id.desc())
+            .limit(1)
+        ).first()
+        return snapshot(row, ConversationMessage) if row else None
+
+    def close(
+        self,
+        conversation_id: str,
+        *,
+        by: str,
+        reason: str | None = None,
+        at: datetime | None = None,
+    ) -> None:
+        row = self._row(conversation_id)
+        now = at or utcnow()
+        row.status, row.closed_at, row.closed_by = ConversationStatus.DONE, now, by
+        row.dismiss_reason = reason
+        row.updated_at = now
+        self._session.flush()
+
+    def add_attachment(self, conversation_id: str, mime: str, content: bytes) -> str:
+        row = ConversationAttachmentRow(conversation_id=conversation_id, mime=mime, content=content)
+        self._session.add(row)
+        self._session.flush()
+        return row.id
+
+    def attachment(self, conversation_id: str) -> tuple[str, bytes] | None:
+        row = self._session.scalars(
+            select(ConversationAttachmentRow)
+            .where(ConversationAttachmentRow.conversation_id == conversation_id)
+            .order_by(ConversationAttachmentRow.created_at)
+            .limit(1)
+        ).first()
+        return (row.mime, row.content) if row else None
+
+    def with_attachments(self, conversation_ids: list[str]) -> set[str]:
+        if not conversation_ids:
+            return set()
+        return set(
+            self._session.scalars(
+                select(ConversationAttachmentRow.conversation_id).where(
+                    ConversationAttachmentRow.conversation_id.in_(conversation_ids)
+                )
+            )
+        )
+
+    def prune_attachments(self, before: datetime) -> int:
+        """Delete screenshots created before ``before`` (the conversations stay)."""
+        result = self._session.execute(
+            delete(ConversationAttachmentRow).where(ConversationAttachmentRow.created_at < before)
+        )
+        return int(getattr(result, "rowcount", 0) or 0)
+
+    def delete_for_user(self, user_id: str) -> int:
+        """An account is deleted: its conversations, messages and screenshots go too."""
+        ids = list(
+            self._session.scalars(
+                select(ConversationRow.id).where(ConversationRow.user_id == user_id)
+            )
+        )
+        for model in (ConversationAttachmentRow, ConversationMessageRow):
+            self._session.execute(delete(model).where(model.conversation_id.in_(ids)))
+        self._session.execute(delete(ConversationRow).where(ConversationRow.id.in_(ids)))
+        self._session.flush()
+        return len(ids)
+
+    def _row(self, conversation_id: str) -> ConversationRow:
+        row = self._session.get(ConversationRow, conversation_id)
+        if row is None:
+            raise NotFound(f"conversation {conversation_id}")
+        return row
+
+
 class UserActivityRepository:
     """Append, query, anonymize and prune rows in ``user_activity``."""
 
@@ -1647,6 +1850,7 @@ class IdentityUnitOfWork:
         self.join_requests = JoinRequestRepository(self.session)
         self.invite_requests = InviteRequestRepository(self.session)
         self.notifications = NotificationRepository(self.session)
+        self.conversations = ConversationRepository(self.session)
         return self
 
     def __exit__(

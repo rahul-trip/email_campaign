@@ -69,6 +69,7 @@ One page per module, all from the same [template](_templates/lld.md).
 | [lld/tenancy-and-isolation.md](lld/tenancy-and-isolation.md) | `outbound/db/session.py`, `isolation.py`, `uow.py`, `platform.py`, migrations 0007–0009 |
 | [lld/identity-and-access.md](lld/identity-and-access.md) | `outbound/db/identity.py`, `outbound/api/auth.py`, `outbound/domain/permissions.py` |
 | [lld/plans-credits-and-admin.md](lld/plans-credits-and-admin.md) | `outbound/domain/entitlements.py`, `outbound/api/routers/admin.py` |
+| [lld/conversations.md](lld/conversations.md) | `outbound/services/conversations.py`, `outbound/api/routers/conversations.py` |
 | [lld/mailboxes-and-oauth.md](lld/mailboxes-and-oauth.md) | `outbound/providers/oauth.py`, `adapters/ms_graph.py`, `gmail_api.py`, `netguard.py` |
 | [lld/lead-directory.md](lld/lead-directory.md) | `outbound/domain/directory.py`, `outbound/services/directory.py` |
 | [lld/inbox-and-opt-outs.md](lld/inbox-and-opt-outs.md) | `outbound/domain/inbox.py`, `outbound/services/inbox.py` |

@@ -175,6 +175,11 @@ CATALOGUE: Final[Mapping[str, AuditKind]] = {
     "setup_reopened": _k(_E, "Reopened setup"),
     "notice_sent": _k(_E, "Sent a notice"),
     "platform_issue_dismissed": _k(_E, "Dismissed a platform issue"),
+    # Conversations with customers (the notice board)
+    "conversation_replied": _k(_A, "Replied to a customer"),
+    "conversation_done": _k(_A, "Marked a conversation done"),
+    "conversation_dismissed": _k(_A, "Dismissed a conversation"),
+    "conversation_action": _k(_A, "Acted on a customer's request"),
 }
 
 

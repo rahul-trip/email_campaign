@@ -163,6 +163,9 @@ CATALOGUE: Final[Mapping[str, ActivityKind]] = {
     "mcp_tool_called": ActivityKind("Used a chat app tool", "integrations", "chat_apps"),
     # A click on a suggestion to connect one, not use of the feature: no feature.
     "nudge_clicked": ActivityKind("Clicked a chat app suggestion", "integrations", None),
+    "feedback_sent": ActivityKind("Sent feedback", "other", None),
+    "request_sent": ActivityKind("Sent a request to the team", "other", None),
+    "conversation_replied": ActivityKind("Replied in a conversation", "other", None),
     "credits_requested": ActivityKind("Asked for more credits", "other", None),
     "workspace_settings_changed": ActivityKind("Changed workspace settings", "other", None),
     "country_policy_saved": ActivityKind("Saved a country rule", "other", None),

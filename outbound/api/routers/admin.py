@@ -8,9 +8,10 @@ never the content of its leads.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -18,16 +19,19 @@ from fastapi.responses import Response
 
 from outbound.api.deps import identity, require_platform
 from outbound.api.errors import ApiError
+from outbound.api.routers.conversations import Conv, item_out, thread_out
 from outbound.api.schemas import (
     AccessStateOut,
     ActivityFacetsOut,
     ActivityInsightsOut,
     ActivityOut,
     ActivityPageOut,
+    AdminConversationOut,
     AdminCreditsOut,
     AdminMailboxOut,
     AdminRoleIn,
     AdminUserOut,
+    ApproveConversationIn,
     ApproveWorkspaceIn,
     AttentionOut,
     AuditChangeOut,
@@ -35,6 +39,7 @@ from outbound.api.schemas import (
     AuditOut,
     AuditPageOut,
     ChooseModelsIn,
+    ConversationItemOut,
     CountryRulesIn,
     CreditValueIn,
     CustomerDetailOut,
@@ -60,11 +65,14 @@ from outbound.api.schemas import (
     DirectorySyncOut,
     DirectorySyncRequestOut,
     DirectorySyncResultOut,
+    DismissConversationIn,
     EmptyLeadsIn,
     EmptyLeadsOut,
     EngineIn,
     ExtendAccessIn,
+    ExtendConversationIn,
     FreeServiceOut,
+    GrantConversationIn,
     GrantedOut,
     GrantIn,
     GrantOut,
@@ -78,6 +86,7 @@ from outbound.api.schemas import (
     LlmProviderOut,
     LlmSettingsIn,
     MemberOut,
+    MessageBodyIn,
     NoticeOut,
     OverrideIn,
     OverrideOut,
@@ -109,6 +118,7 @@ from outbound.api.schemas import (
     writing_quality,
 )
 from outbound.db.errors import NotFound
+from outbound.db.types import utcnow
 from outbound.domain import audit as audit_catalogue
 from outbound.domain.entitlements import Grant, Plan
 from outbound.domain.enums import (
@@ -134,6 +144,7 @@ from outbound.services.admin import (
     CustomerRow,
 )
 from outbound.services.autodiscovery import review_limit
+from outbound.services.conversations import Thread
 from outbound.services.directory import DirectoryService, SyncStatus
 from outbound.services.identity import CurrentUser, IdentityError, IdentityService
 from outbound.services.vendors import VendorService
@@ -350,10 +361,17 @@ def notice_board(_: Reader, service: Admin) -> list[NoticeOut]:
         title, advice = issue_words(i.kind, i.model, i.step, i.max_tokens)
         out.append(
             NoticeOut(
-                id=i.id, kind=i.kind, title=title, advice=advice, model=i.model, step=i.step,
-                count=i.count, first_at=i.first_at, last_at=i.last_at,
+                id=i.id,
+                kind=i.kind,
+                title=title,
+                advice=advice,
+                model=i.model,
+                step=i.step,
+                count=i.count,
+                first_at=i.first_at,
+                last_at=i.last_at,
             )
-        )  # fmt: skip
+        )
     return out
 
 
@@ -361,6 +379,128 @@ def notice_board(_: Reader, service: Admin) -> list[NoticeOut]:
 def dismiss_notice(notice_id: str, staff: Writer, service: Admin) -> Response:
     service.dismiss_notice(notice_id, by=staff.user.id)
     return Response(status_code=204)
+
+
+# ------------------------------------------------------------------ the board (0065)
+
+
+def _admin_thread(found: Thread) -> AdminConversationOut:
+    base = thread_out(found)
+    c = found.conversation
+    return AdminConversationOut(
+        **base.model_dump(),
+        person=found.person, workspace_slug=found.workspace_slug, data=c.data,
+        screenshot_url=(
+            f"/api/admin/conversations/{c.id}/screenshot" if found.has_screenshot else None
+        ),
+        closed_at=c.closed_at, closed_by=c.closed_by, dismiss_reason=c.dismiss_reason,
+    )  # fmt: skip
+
+
+@router.get("/board", response_model=list[ConversationItemOut])
+def board(
+    _: Reader,
+    conversations: Conv,
+    filter_: Annotated[
+        Literal["all", "requests", "feedback", "platform"], Query(alias="filter")
+    ] = "all",
+    status: Annotated[Literal["waiting", "answered", "done"] | None, Query()] = None,
+) -> list[ConversationItemOut]:
+    """One list: conversations, requests for an invitation and open platform issues, newest
+    activity first. With no ``status`` it shows what is open (``done`` conversations hide);
+    ``status=done`` lists the closed ones, and issues show only with no status."""
+    now = utcnow()
+    try:
+        return [item_out(i, now) for i in conversations.board(filter_, status)]
+    except AdminError as error:
+        raise ApiError(error.status, error.code, error.detail) from None
+
+
+@router.get("/conversations/{conversation_id}", response_model=AdminConversationOut)
+def conversation(conversation_id: str, _: Reader, conversations: Conv) -> AdminConversationOut:
+    return _admin_thread(conversations.staff_thread(conversation_id))
+
+
+@router.get("/conversations/{conversation_id}/screenshot")
+def conversation_screenshot(conversation_id: str, _: Reader, conversations: Conv) -> Response:
+    """The feedback screenshot's bytes, with their content type. Staff only."""
+    shot = conversations.screenshot(conversation_id)
+    return Response(
+        content=shot.content, media_type=shot.mime,
+        headers={"Cache-Control": "private, no-store", "Content-Disposition": "inline"},
+    )  # fmt: skip
+
+
+@router.post("/conversations/{conversation_id}/reply", response_model=AdminConversationOut)
+def reply_conversation(
+    conversation_id: str, body: MessageBodyIn, staff: Writer, conversations: Conv
+) -> AdminConversationOut:
+    """Answer the person: the conversation becomes ``answered`` and their bell and email hear."""
+    return _admin_thread(_run(conversations.reply, conversation_id, body.body, by=staff.user.id))
+
+
+@router.post("/conversations/{conversation_id}/done", response_model=AdminConversationOut)
+def done_conversation(
+    conversation_id: str, staff: Writer, conversations: Conv
+) -> AdminConversationOut:
+    return _admin_thread(_run(conversations.done, conversation_id, by=staff.user.id))
+
+
+@router.post("/conversations/{conversation_id}/dismiss", response_model=AdminConversationOut)
+def dismiss_conversation(
+    conversation_id: str, body: DismissConversationIn, staff: Writer, conversations: Conv
+) -> AdminConversationOut:
+    return _admin_thread(
+        _run(conversations.dismiss, conversation_id, by=staff.user.id, reason=body.reason)
+    )
+
+
+@router.post("/conversations/{conversation_id}/grant-credits", response_model=AdminConversationOut)
+def grant_conversation_credits(
+    conversation_id: str, body: GrantConversationIn, staff: Writer, conversations: Conv
+) -> AdminConversationOut:
+    """Give the AI credits (the customer grant) and tell the person in the thread."""
+    return _admin_thread(
+        _run(conversations.grant_credits, conversation_id, body.amount, by=staff.user.id)
+    )
+
+
+@router.post("/conversations/{conversation_id}/extend", response_model=AdminConversationOut)
+def extend_conversation(
+    conversation_id: str, body: ExtendConversationIn, staff: Writer, conversations: Conv
+) -> AdminConversationOut:
+    """Give more time (``extend_access`` until a date) and tell the person in the thread."""
+    return _admin_thread(_run(conversations.extend, conversation_id, body.until, by=staff.user.id))
+
+
+@router.post(
+    "/conversations/{conversation_id}/approve-workspace", response_model=AdminConversationOut
+)
+def approve_conversation_workspace(
+    conversation_id: str,
+    staff: Writer,
+    conversations: Conv,
+    body: ApproveConversationIn | None = None,
+) -> AdminConversationOut:
+    """Give the person the new workspace they asked for, then close the conversation."""
+    chosen = body or ApproveConversationIn()
+    return _admin_thread(
+        _run(
+            conversations.approve_workspace,
+            conversation_id,
+            by=staff.user.id,
+            name=chosen.name,
+            website=chosen.website,
+            kind=chosen.kind,
+        )
+    )
+
+
+def _run(call: Callable[..., Thread], *args: Any, **kwargs: Any) -> Thread:
+    try:
+        return call(*args, **kwargs)
+    except AdminError as error:
+        raise ApiError(error.status, error.code, error.detail) from None
 
 
 @router.get("/customers", response_model=list[CustomerRowOut])
@@ -553,6 +693,7 @@ def approve_workspace_request(
     body: ApproveWorkspaceIn,
     staff: Writer,
     ids: Annotated[IdentityService, Depends(identity)],
+    conversations: Conv,
 ) -> CustomerOut:
     """Give the person a new workspace, with them as its admin."""
     try:
@@ -563,12 +704,16 @@ def approve_workspace_request(
         raise ApiError(404, "not_found", "No such user.") from None
     except IdentityError as error:
         raise ApiError(error.status, error.code, error.detail) from None
+    conversations.settle_workspace_request(user_id, by=staff.user.id)
     return CustomerOut(workspace_id=made.id, slug=made.slug, invited="")
 
 
 @router.post("/workspace-requests/{user_id}/dismiss", status_code=204)
-def dismiss_workspace_request(user_id: str, staff: Writer, service: Admin) -> None:
+def dismiss_workspace_request(
+    user_id: str, staff: Writer, service: Admin, conversations: Conv
+) -> None:
     service.dismiss_workspace_request(user_id, by=staff.user.id)
+    conversations.settle_workspace_request(user_id, by=staff.user.id)
 
 
 @router.put("/customers/{workspace_id}/overrides", response_model=CustomerDetailOut)
@@ -593,11 +738,14 @@ def revoke_override(
 
 
 @router.post("/customers/{workspace_id}/grants", response_model=GrantedOut, status_code=201)
-def grant_credits(workspace_id: str, body: GrantIn, staff: Writer, service: Admin) -> GrantedOut:
+def grant_credits(
+    workspace_id: str, body: GrantIn, staff: Writer, service: Admin, conversations: Conv
+) -> GrantedOut:
     made, released = service.grant(
         workspace_id, body.amount, by=staff.user.id,
         expires_at=body.expires_at, note=body.note, resume_now=body.resume_now,
     )  # fmt: skip
+    conversations.settle_credits(workspace_id, by=staff.user.id)
     return GrantedOut(
         grant=_grant(made),
         resumed_leads=released.leads,

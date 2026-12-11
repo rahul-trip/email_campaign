@@ -1040,6 +1040,7 @@ class IdentityService:
             user = ids.users.get(user_id)
             self._check_can_leave(ids, user)  # nothing changed since the first look
             ids.tokens.delete_for_email(user.email)
+            ids.conversations.delete_for_user(user_id)
             ids.users.delete(user_id)
             ids.activity.anonymize_user(user_id)
             ids.audit.record(

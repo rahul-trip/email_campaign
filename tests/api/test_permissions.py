@@ -56,6 +56,9 @@ OPEN = {
     "/api/me/notifications",
     "/api/me/notifications/read",
     "/api/me/marketing",  # the caller's own marketing consent
+    "/api/me/conversations",  # the caller's own conversations with the team
+    "/api/me/conversations/{conversation_id}",
+    "/api/me/conversations/{conversation_id}/messages",
     # The provider's return page knows no workspace: the route finds it in the session's pending
     # sign-in and checks mailboxes.own there itself.
     "/api/mailboxes/oauth/finish",

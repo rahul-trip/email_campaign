@@ -44,6 +44,8 @@ from outbound.domain.enums import (
     ConsentBasis,
     ContactSource,
     ContactStatus,
+    ConversationKind,
+    ConversationStatus,
     CountryRulesOverride,
     CredentialPurpose,
     DirectoryStatus,
@@ -1038,6 +1040,52 @@ class PlatformIssueRow(Identified, Base):
     last_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     dismissed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     dismissed_by: Mapped[str | None] = mapped_column(String(36))
+
+
+# Conversations between people and the platform staff, and in-app feedback (platform tables, no
+# RLS: reached only through outbound.db.identity). A deleted account takes its conversations.
+class ConversationRow(Identified, Base):
+    __tablename__ = "conversations"
+    __table_args__ = (
+        Index("ix_conversations_user", "user_id", "updated_at"),
+        Index("ix_conversations_status", "status", "updated_at"),
+    )
+
+    workspace_id: Mapped[str | None] = mapped_column(String(36))  # no key: survives deletion
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[ConversationKind] = mapped_column(enum_type(ConversationKind, "conversation_kind"))
+    status: Mapped[ConversationStatus] = mapped_column(
+        enum_type(ConversationStatus, "conversation_status"), default=ConversationStatus.WAITING
+    )
+    data: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    closed_by: Mapped[str | None] = mapped_column(String(36))
+    dismiss_reason: Mapped[str | None] = mapped_column(String(500))
+
+
+class ConversationMessageRow(Identified, Base):
+    __tablename__ = "conversation_messages"
+    __table_args__ = (Index("ix_conversation_messages_thread", "conversation_id", "created_at"),)
+
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    author_user_id: Mapped[str | None] = mapped_column(String(36))
+    from_staff: Mapped[bool] = mapped_column(Boolean, default=False)
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+
+
+class ConversationAttachmentRow(Identified, Base):
+    """A feedback screenshot. Kept 180 days, then deleted (the conversation stays)."""
+
+    __tablename__ = "conversation_attachments"
+    __table_args__ = (Index("ix_conversation_attachments_thread", "conversation_id"),)
+
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    mime: Mapped[str] = mapped_column(String(20))
+    content: Mapped[bytes] = mapped_column("bytes", LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
 
 class SharedCallCacheRow(Identified, Base):
