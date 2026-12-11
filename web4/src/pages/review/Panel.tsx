@@ -285,10 +285,13 @@ export function DraftPanel({
   const { words: trackWords, privateTerms } = useTrack();
   // A warning, never a block: a person's own words are theirs to send.
   const said = saidIn(`${item.message.subject ?? ""}\n${text}`, privateTerms);
+  // A tone already applied to this draft is not asked for again: clicking it twice must not rewrite twice.
   const pickTone = (value: string) => {
-    setTone(value);
+    if (value === tone || readOnly || revise.isPending) return;
     const text = { peer: trackWords.peerAsk, warm: "Warmer and more personal.", short: "Shorter." }[value];
-    if (text && !readOnly) revise.mutate(text);
+    if (!text) return;
+    setTone(value);
+    revise.mutate(text, { onError: () => setTone("") });
   };
   const score = scoreParts(company.research);
 

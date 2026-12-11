@@ -39,7 +39,10 @@ def _service(
 
 def _campaign_id(container: Container, workspace_id: str, name: str) -> str:
     with container.uow(workspace_id) as uow:
-        campaign = uow.campaigns.by_name(name)
+        # "default" means the active campaign, whatever it is called now (as `run` reads it).
+        campaign = (
+            uow.campaigns.active() if name == defaults.DEFAULT_CAMPAIGN_NAME else None
+        ) or uow.campaigns.by_name(name)
     if campaign is None:
         typer.echo(f"no campaign named {name!r}: run `outbound seed` first", err=True)
         raise typer.Exit(1)

@@ -96,6 +96,7 @@ from outbound.providers.ports import (
     SearchProvider,
     SourceQuery,
 )
+from outbound.services import defaults
 from outbound.services.brief import draft
 from outbound.services.intake import DomainResolver, IntakeService, SiteCandidate
 from outbound.services.voice import kind_in, say_in
@@ -809,15 +810,17 @@ class Discoverer:
         drafted = draft(self.brief_llm or self.llm, campaign=campaign, profile=profile, kind=kind)
         # A redraft fills what is empty and never replaces what a person wrote.
         brief = fill_gaps(brief, drafted.brief) if redraft else drafted.brief
+        changes: dict[str, Any] = {
+            "icp_brief": brief.to_json(),
+            "brief_profile_stamp": profile_stamp(profile),
+            "brief_refresh_dismissed": None,
+        }
+        name = defaults.campaign_name(campaign.name, kind, dict(profile), campaign.target_titles)
         with self.uow(self.workspace_id) as uow:
-            uow.campaigns.update(
-                campaign.id,
-                {
-                    "icp_brief": brief.to_json(),
-                    "brief_profile_stamp": profile_stamp(profile),
-                    "brief_refresh_dismissed": None,
-                },
-            )
+            # The starting campaign is still called "default": name it from the profile.
+            if name and uow.campaigns.by_name(name) is None:
+                changes["name"] = name
+            uow.campaigns.update(campaign.id, changes)
             uow.events.append(EntityType.WORKSPACE, self.workspace_id, "campaign_brief_drafted",
                               SYSTEM, {"campaign_id": campaign.id, "redraft": redraft,
                                        "fell_back": drafted.fell_back})  # fmt: skip

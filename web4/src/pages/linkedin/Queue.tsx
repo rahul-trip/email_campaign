@@ -1,4 +1,6 @@
-import { Flame, Pencil } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ChevronDown, Flame, Pencil } from "lucide-react";
+import { useEffect, useState } from "react";
 import { cx } from "../../lib/cx";
 import { useMode } from "../../mode/ModeContext";
 import { StatusBadge } from "../../ui/badges";
@@ -41,33 +43,71 @@ function PersonRow({ row, active, onPick }: { row: Row; active: boolean; onPick:
   );
 }
 
-/** Everyone written to, together under their company. On a narrow screen it scrolls in its own box above the message. */
+/**
+ * Everyone written to, together under their company. One company is open at a time: the one whose
+ * message is shown, unless another is opened. The name and logo open the company's page. On a
+ * narrow screen it scrolls in its own box above the message.
+ */
 export function Queue({ groups, current, onPick }: { groups: Group[]; current: string | undefined; onPick: (id: string) => void }) {
   const { mode, words } = useMode();
+  const currentGroup = groups.find((g) => g.rows.some((r) => r.item.id === current))?.id;
+  // undefined: follow the message shown; null: all closed; else the company opened.
+  const [open, setOpen] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (currentGroup) setOpen(currentGroup);
+  }, [currentGroup]);
+  const shown = open === undefined ? (currentGroup ?? groups[0]?.id) : open;
+  const toggle = (g: Group) => {
+    if (shown === g.id) return setOpen(null);
+    setOpen(g.id);
+    if (!g.rows.some((r) => r.item.id === current)) onPick(g.rows[0]!.item.id);
+  };
   return (
     <nav aria-label={`${words.records} with messages`} data-tour="linkedin-queue" className="card max-h-80 overflow-y-auto lg:max-h-[calc(100vh-10rem)]">
       <ul className="divide-y divide-line">
         {groups.map((g) => {
           const head = g.rows[0]!;
+          const name = head.company_name ?? head.domain;
+          const isOpen = shown === g.id;
+          const people = `queue-${g.id}`;
           return (
             <li key={g.id}>
-              <h2 className="flex items-center gap-3 border-b border-line bg-bg px-5 py-3 text-small font-semibold text-ink-2">
-                <LeadIcon domain={head.domain} name={head.company_name} />
-                <span className="min-w-0 [overflow-wrap:anywhere]">
+              <div className={cx("flex items-center gap-3 bg-bg px-5 py-3 text-small font-semibold text-ink-2", isOpen && "border-b border-line")}>
+                <Link to="/leads/$companyId" params={{ companyId: g.id }} tabIndex={-1} aria-hidden className="shrink-0">
+                  <LeadIcon domain={head.domain} name={head.company_name} />
+                </Link>
+                <h2 className="min-w-0 [overflow-wrap:anywhere]">
                   {head.hot && <Flame className="mr-1 inline size-3.5 align-[-2px] text-attention-dot" aria-label={mode === "job" ? "Best match" : "Hot"} />}
-                  {head.company_name ?? head.domain}
-                  {head.fit_score != null && <span className="tnum"> · score {head.fit_score}</span>}
-                  {head.country_code && <span> · {countryLabel(head.country_code)}</span>}
-                  {hasNoEmail(head) && <span className="font-normal text-muted"> · {mode === "job" ? "no address" : "no email"}</span>}
-                </span>
-              </h2>
-              <ul className="divide-y divide-line">
-                {g.rows.map((row) => (
-                  <li key={row.item.id}>
-                    <PersonRow row={row} active={row.item.id === current} onPick={onPick} />
-                  </li>
-                ))}
-              </ul>
+                  <Link to="/leads/$companyId" params={{ companyId: g.id }} className="text-ink hover:underline">
+                    {name}
+                  </Link>
+                </h2>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={people}
+                  aria-label={`${isOpen ? "Hide" : "Show"} people at ${name}`}
+                  onClick={() => toggle(g)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center justify-end gap-2 text-left font-normal text-muted -outline-offset-2"
+                >
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    {head.fit_score != null && <span className="tnum">score {head.fit_score}</span>}
+                    {head.country_code && <span> · {countryLabel(head.country_code)}</span>}
+                    {hasNoEmail(head) && <span> · {mode === "job" ? "no address" : "no email"}</span>}
+                  </span>
+                  {!isOpen && <span className="tnum shrink-0">{g.rows.length}</span>}
+                  <ChevronDown className={cx("size-4 shrink-0 transition-transform duration-150", isOpen && "rotate-180")} aria-hidden />
+                </button>
+              </div>
+              {isOpen && (
+                <ul id={people} className="divide-y divide-line">
+                  {g.rows.map((row) => (
+                    <li key={row.item.id}>
+                      <PersonRow row={row} active={row.item.id === current} onPick={onPick} />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           );
         })}

@@ -97,7 +97,10 @@ function Editor({ campaign }: { campaign: Campaign }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const start = useMemo(() => toForm(campaign), [campaign]);
-  const [form, setForm] = useState<Form>(start);
+  const { workspace } = useCurrent();
+  // Nobody chose the starting campaign's name "default": offer one until a name is saved.
+  const suggested = campaign.name.trim().toLowerCase() === "default" ? (mode === "job" ? campaign.target_titles.slice(0, 2).join(" or ") : `${workspace.name} outreach`).slice(0, 80) : "";
+  const [form, setForm] = useState<Form>(() => (suggested ? { ...start, name: suggested } : start));
   const [stored, setStored] = useState<Form | null>(() => {
     const d = readDraft(campaign.id);
     return d && !sameForm(d, start) ? d : null;
@@ -155,7 +158,7 @@ function Editor({ campaign }: { campaign: Campaign }) {
   const empty = !campaign.icp_brief;
   const noun = words.record.toLowerCase();
   // Staff viewing a customer read-only: every field and button is disabled (the server would refuse a save).
-  const viewing = isViewing(useCurrent().workspace);
+  const viewing = isViewing(workspace);
 
   const job = mode === "job";
   const changes = changedCount(form, start);
@@ -227,9 +230,9 @@ function Editor({ campaign }: { campaign: Campaign }) {
           </Notice>
         )}
 
-        <Section icon={FileText} title="Name and summary" summary={form.summary.trim() || form.name} open={!form.summary.trim()}>
+        <Section icon={FileText} title="Name and summary" summary={form.summary.trim() || form.name} open={!form.summary.trim() || !!suggested}>
           <div className="space-y-4">
-            <Field label="Name">{(p) => <Input {...p} value={form.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
+            <Field label="Name" hint={suggested && form.name === suggested ? "A suggested name. Save to keep it, or type your own." : undefined}>{(p) => <Input {...p} value={form.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
             <Field label="In short" hint={`Who you want, in plain words. Research and the ${words.score.toLowerCase()} read it.`}>
               {(p) => <textarea {...p} rows={3} value={form.summary} onChange={(e) => set({ summary: e.target.value })} className="min-h-24 w-full rounded-control border border-line-strong bg-surface px-3 py-2 text-body text-ink hover:border-ink-2 focus-visible:border-primary" />}
             </Field>

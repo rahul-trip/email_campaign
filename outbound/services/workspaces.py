@@ -92,7 +92,8 @@ def add_starting_rows(uow: UnitOfWorkFactory, workspace_id: str) -> tuple[int, b
     how many rules and whether the campaign were added."""
     with uow(workspace_id) as session:
         rules = sum(session.policies.add_if_missing(policy) for policy in DEFAULT_COUNTRY_POLICIES)
-        campaign_added = session.campaigns.by_name(defaults.DEFAULT_CAMPAIGN_NAME) is None
+        # Only into a workspace with no campaign: the starting one is renamed once it is drafted.
+        campaign_added = not session.campaigns.all()
         if campaign_added:
             session.campaigns.create(defaults.DEFAULT_CAMPAIGN_NAME, [])
         session.commit()

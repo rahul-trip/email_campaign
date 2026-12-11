@@ -17,6 +17,24 @@ DEFAULT_WORKSPACE_NAME = "default"
 DEFAULT_CAMPAIGN_NAME = "default"
 
 
+def campaign_name(
+    current: str,
+    kind: WorkspaceKind,
+    profile: dict[str, Any],
+    titles: list[str] | tuple[str, ...] = (),
+) -> str | None:
+    """A name for the starting campaign nobody has named yet (still ``default``): a job
+    seeker's roles sought, else a seller's company and "outreach". None when the campaign has a
+    name of its own, or nothing is known to name it by. A person's own name is never replaced."""
+    if current.strip().casefold() != DEFAULT_CAMPAIGN_NAME:
+        return None
+    if kind is WorkspaceKind.JOB_SEEKER:
+        roles = [str(r).strip() for r in (profile.get("roles_sought") or titles) if str(r).strip()]
+        return " or ".join(roles[:2])[:80] or None
+    company = str(profile.get("company_name") or "").strip()
+    return f"{company} outreach"[:80] if company else None
+
+
 def blank_sender_profile(company_name: str = "", website: str = "") -> dict[str, Any]:
     """The profile of a workspace that has not set itself up yet."""
     return {
