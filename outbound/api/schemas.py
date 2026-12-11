@@ -3046,3 +3046,42 @@ class KeyAnalyticsOut(Out):
 
 class AnalyticsKeysOut(AnalyticsPeriodOut):
     keys: list[KeyAnalyticsOut]
+
+
+class CostWorkspaceOut(Out):
+    workspace_id: str
+    name: str
+    researched: int  # leads whose research was charged in the period
+    reached: int
+    credits_milli: int  # charged to the workspace, thousandths
+    model_micro_usd: int
+    vendor_micro_usd: int
+    total_micro_usd: int
+    per_lead_micro_usd: int | None = None  # total over leads researched
+
+
+class CostProviderOut(Out):
+    provider: str
+    is_model: bool
+    paid_calls: int
+    cache_hits: int
+    cost_micro_usd: int
+    unpriced_calls: int  # model calls paid for with no price recorded
+
+
+class AnalyticsCostsOut(AnalyticsPeriodOut):
+    model_micro_usd: int
+    vendor_micro_usd: int
+    total_micro_usd: int
+    leads_researched: int
+    leads_reached: int
+    credits_milli: int
+    per_researched_micro_usd: int | None = None
+    per_reached_micro_usd: int | None = None
+    outside_leads_micro_usd: int  # discovery, setup, brief: calls with no lead
+    unpriced_model_calls: int
+    unpriced_model_tokens: int
+    credit_value_micro_usd: int
+    list_value_micro_usd: int  # credits charged at the credit's list value
+    workspaces: list[CostWorkspaceOut]
+    providers: list[CostProviderOut]

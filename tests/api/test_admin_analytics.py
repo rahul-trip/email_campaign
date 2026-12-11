@@ -11,7 +11,13 @@ from sqlalchemy import select, update
 
 from outbound.api.deps import Services
 from outbound.db.models import ProviderCallRow, WorkspaceRow
-from outbound.domain.enums import CallOutcome, PlatformRole, WorkspaceKind
+from outbound.domain.enums import (
+    CallOutcome,
+    CompanySource,
+    LeadChargePart,
+    PlatformRole,
+    WorkspaceKind,
+)
 from outbound.metering.metered import Meter
 from outbound.providers.errors import ProviderAuthError
 from outbound.providers.keypool import KeyPool
@@ -109,7 +115,7 @@ def hunter(body: dict[str, Any]) -> dict[str, Any]:
 def test_staff_only(app_and_services: tuple[FastAPI, Services], staff: Api) -> None:
     app, services = app_and_services
     member = sign_in(app, ADMIN, services.workspace_id)
-    for path in ("vendors", "waterfall", "sources", "models", "keys"):
+    for path in ("vendors", "waterfall", "sources", "models", "keys", "costs"):
         assert member.get(f"/api/admin/analytics/{path}").status_code == 403
         assert staff.get(f"/api/admin/analytics/{path}").status_code == 200
 
@@ -249,3 +255,77 @@ def test_two_models_of_one_provider_keep_an_unnamed_row_apart(
     call(services, ws, "openai_compatible", "complete", CallOutcome.HIT)
     models = {t["model"] for t in get(staff, "models")["totals"]}
     assert models == {"m-a", "m-b", "openai_compatible (model not recorded)"}
+
+
+def _in_lead(services: Services, workspace_id: str, company_id: str) -> None:
+    """Give every call of the workspace a lead, as calls inside a lead's run have."""
+    with services.container.uow(workspace_id) as uow:
+        uow.session.execute(
+            update(ProviderCallRow)
+            .where(ProviderCallRow.workspace_id == workspace_id)
+            .values(company_id=company_id)
+        )
+        uow.commit()
+
+
+def _lead(services: Services) -> str:
+    with services.container.uow(services.workspace_id) as uow:
+        made = uow.companies.create(domain="acme.example", source=CompanySource.MANUAL)
+        uow.commit()
+    return made.id
+
+
+@pytest.fixture
+def costed(services: Services, seeker_ws: str) -> str:
+    main = services.workspace_id
+    call(services, main, "hunter", "find", CallOutcome.HIT, cost=24_500)
+    call(services, main, "hunter", "find", CallOutcome.CACHE_HIT, latency=None)
+    call(services, main, "anthropic", "complete", CallOutcome.HIT, cost=10_000,
+         tokens=(100, 50))  # fmt: skip
+    call(services, main, "anthropic", "complete", CallOutcome.HIT, tokens=(200, 20))  # no price
+    lead = _lead(services)
+    _in_lead(services, main, lead)
+    call(services, main, "exa", "search", CallOutcome.HIT, cost=7_000)  # outside any lead
+    call(services, seeker_ws, "tavily", "search", CallOutcome.HIT, cost=3_000)
+    with services.container.uow(main) as uow:
+        uow.lead_charges.charge(lead, LeadChargePart.RESEARCHED)
+        uow.lead_charges.charge(lead, LeadChargePart.REACHED)
+        uow.commit()
+    return seeker_ws
+
+
+def test_costs_split_models_from_vendors_and_leads_from_outside(
+    costed: str, services: Services, staff: Api
+) -> None:
+    body = get(staff, "costs", days=30)
+    assert (body["model_micro_usd"], body["vendor_micro_usd"]) == (10_000, 34_500)
+    assert body["total_micro_usd"] == 44_500
+    assert body["outside_leads_micro_usd"] == 7_000 + 3_000
+    assert (body["leads_researched"], body["leads_reached"]) == (1, 1)
+    assert body["per_researched_micro_usd"] == 44_500
+    assert body["credits_milli"] > 0
+    rate = body["credit_value_micro_usd"]
+    assert body["list_value_micro_usd"] == body["credits_milli"] * rate // 1000
+    by = {t["provider"]: t for t in body["providers"]}
+    assert (by["hunter"]["paid_calls"], by["hunter"]["cache_hits"]) == (1, 1)
+    assert by["anthropic"]["is_model"] and not by["hunter"]["is_model"]
+
+
+def test_costs_count_model_calls_with_no_price(costed: str, staff: Api) -> None:
+    body = get(staff, "costs")
+    assert (body["unpriced_model_calls"], body["unpriced_model_tokens"]) == (1, 220)
+
+
+def test_costs_per_workspace_and_filter(costed: str, services: Services, staff: Api) -> None:
+    body = get(staff, "costs")
+    rows = {r["workspace_id"]: r for r in body["workspaces"]}
+    main = rows[services.workspace_id]
+    assert (main["model_micro_usd"], main["vendor_micro_usd"], main["researched"]) == (
+        10_000, 31_500, 1
+    )  # fmt: skip
+    assert main["per_lead_micro_usd"] == 41_500
+    assert rows[costed]["per_lead_micro_usd"] is None
+    only = get(staff, "costs", workspace_id=costed)
+    assert [r["workspace_id"] for r in only["workspaces"]] == [costed]
+    assert only["total_micro_usd"] == 3_000
+    assert get(staff, "costs", kind="job_seeker")["total_micro_usd"] == 3_000

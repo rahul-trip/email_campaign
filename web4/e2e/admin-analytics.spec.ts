@@ -17,7 +17,7 @@ test("staff see the Analytics tabs and charts; legend, zoom and filter work", { 
 
   await expect(page.getByRole("heading", { name: "Analytics", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Export CSV" })).toBeEnabled();
-  for (const name of ["Vendors", "Email finding", "Discovery sources", "AI models"]) await expect(page.getByRole("tab", { name })).toBeVisible();
+  for (const name of ["Vendors", "Email finding", "Discovery sources", "AI models", "Costs"]) await expect(page.getByRole("tab", { name })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Vendors" })).toHaveAttribute("aria-selected", "true");
 
   const calls = page.getByRole("region", { name: "Calls per day" });
@@ -62,11 +62,13 @@ test("staff see the Analytics tabs and charts; legend, zoom and filter work", { 
   // A sortable column, and the other tabs open (keyboard-reachable tabs).
   await table.getByRole("button", { name: "Calls" }).click();
   await expect(table.getByRole("columnheader", { name: /Calls/ })).toHaveAttribute("aria-sort", "ascending");
-  for (const name of ["Email finding", "Discovery sources", "AI models"]) {
+  for (const name of ["Email finding", "Discovery sources", "AI models", "Costs"]) {
     await page.getByRole("tab", { name }).click();
     await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tabpanel")).toBeVisible();
   }
+  await expect(page.getByText("Margin at list value")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Providers" })).toBeVisible();
 });
 
 test("Vendors and keys: the Keys tab opens a key's panel with the status strip", { tag: ["@admin"] }, async ({ page }) => {

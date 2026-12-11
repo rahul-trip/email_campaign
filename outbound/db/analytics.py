@@ -12,12 +12,18 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session
 
-from outbound.db.models import CompanyRow, DiscoveryCandidateRow, ProviderCallRow, WorkspaceRow
+from outbound.db.models import (
+    CompanyRow,
+    DiscoveryCandidateRow,
+    LeadChargeRow,
+    ProviderCallRow,
+    WorkspaceRow,
+)
 from outbound.domain.discovery import QUALIFIED
-from outbound.domain.enums import CallOutcome, CandidateVerdict, WorkspaceKind
+from outbound.domain.enums import CallOutcome, CandidateVerdict, LeadChargePart, WorkspaceKind
 
 ROW_LIMIT = 300_000  # a safety net on the rows read back for latency and detail
 
@@ -49,6 +55,28 @@ class CallBucket:
     cost_micro_usd: int = 0
     credits_milli: int = 0
     latencies: list[int] | None = None
+
+
+@dataclass(frozen=True)
+class CostCell:
+    """The calls of one (workspace, provider, in-a-lead or not) cell."""
+
+    workspace_id: str
+    provider: str
+    in_lead: bool
+    paid_calls: int  # outcome hit or miss
+    cache_hits: int
+    cost_micro_usd: int
+    unpriced_calls: int  # paid calls with no cost recorded
+    unpriced_tokens: int  # tokens of those calls
+
+
+@dataclass(frozen=True)
+class ChargeCell:
+    workspace_id: str
+    part: LeadChargePart
+    leads: int
+    credits_milli: int
 
 
 def percentile(values: list[int], share: float) -> int | None:
@@ -149,6 +177,56 @@ class AnalyticsRepository:
         return sorted(
             cells.values(), key=lambda c: (c.day, c.provider, c.operation, c.key_slot or 0)
         )
+
+    def costs(self, scope: Scope) -> tuple[list[CostCell], list[ChargeCell], dict[str, str]]:
+        """What the calls cost and what leads were charged in the period, in three queries:
+        calls per workspace, provider and in-a-lead or not; lead charges per workspace and part;
+        and the names of the workspaces that appear."""
+        paid = ProviderCallRow.outcome.in_((CallOutcome.HIT, CallOutcome.MISS))
+        unpriced = and_(paid, func.coalesce(ProviderCallRow.cost_micro_usd, 0) == 0)
+        in_lead = ProviderCallRow.company_id.is_not(None)
+        tokens = func.coalesce(ProviderCallRow.tokens_in, 0) + func.coalesce(
+            ProviderCallRow.tokens_out, 0
+        )
+        calls = select(
+            ProviderCallRow.workspace_id, ProviderCallRow.provider, in_lead,
+            func.sum(case((paid, 1), else_=0)),
+            func.sum(case((ProviderCallRow.outcome == CallOutcome.CACHE_HIT, 1), else_=0)),
+            func.coalesce(func.sum(ProviderCallRow.cost_micro_usd), 0),
+            func.sum(case((unpriced, 1), else_=0)),
+            func.sum(case((unpriced, tokens), else_=0)),
+        ).where(*self._call_where(scope)).group_by(
+            ProviderCallRow.workspace_id, ProviderCallRow.provider, in_lead
+        )  # fmt: skip
+        cells = [
+            CostCell(ws, prov, bool(lead), int(n or 0), int(hits or 0), int(cost), int(un or 0),
+                     int(tok or 0))
+            for ws, prov, lead, n, hits, cost, un, tok in self._session.execute(calls)
+        ]  # fmt: skip
+        charge_where = [
+            LeadChargeRow.created_at >= scope.since,
+            LeadChargeRow.created_at < scope.until,
+            *self._workspaces(LeadChargeRow.workspace_id, scope),
+        ]
+        charges = [
+            ChargeCell(ws, part, int(n), int(credits))
+            for ws, part, n, credits in self._session.execute(
+                select(
+                    LeadChargeRow.workspace_id, LeadChargeRow.part, func.count(),
+                    func.coalesce(func.sum(LeadChargeRow.credits_milli), 0),
+                )
+                .where(*charge_where)
+                .group_by(LeadChargeRow.workspace_id, LeadChargeRow.part)
+            )
+        ]  # fmt: skip
+        ids = {c.workspace_id for c in cells} | {c.workspace_id for c in charges}
+        names: dict[str, str] = {}
+        if ids:
+            rows = self._session.execute(
+                select(WorkspaceRow.id, WorkspaceRow.name).where(WorkspaceRow.id.in_(ids))
+            )
+            names = {i: n for i, n in rows}  # noqa: C416 (rows are not 2-tuples to the checker)
+        return cells, charges, names
 
     def operation_rows(self, scope: Scope, operations: tuple[str, ...]) -> list[tuple[Any, ...]]:
         """(day, provider, operation, outcome, cost, latency, detail) of the calls of these

@@ -1,5 +1,5 @@
 /**
- * Staff Analytics (/admin/analytics): vendor, source and model performance across customers, in four
+ * Staff Analytics (/admin/analytics): vendor, source and model performance across customers, in five
  * tabs. Platform staff only (ADR 0057). Loaded lazily, so recharts stays out of every other page.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +11,7 @@ import { Button, PageHeader } from "../../ui/core";
 import { Segmented, Select } from "../../ui/form";
 import { useParam } from "../nav";
 import { ZoomProvider } from "./charts";
-import { ModelsTab, SourcesTab, VendorsTab, WaterfallTab } from "./tabs";
+import { CostsTab, ModelsTab, SourcesTab, VendorsTab, WaterfallTab } from "./tabs";
 import { PERIODS, Tabs, downloadCsv, type CsvTable } from "./ui";
 
 const TABS = [
@@ -19,6 +19,7 @@ const TABS = [
   { id: "email", label: "Email finding" },
   { id: "sources", label: "Discovery sources" },
   { id: "models", label: "AI models" },
+  { id: "costs", label: "Costs" },
 ] as const;
 const PANEL = "analytics-panel";
 
@@ -79,6 +80,7 @@ export default function AnalyticsPage() {
           {current === "email" && <WaterfallTab {...props} />}
           {current === "sources" && <SourcesTab {...props} />}
           {current === "models" && <ModelsTab {...props} />}
+          {current === "costs" && <CostsTab {...props} />}
         </ZoomProvider>
       </div>
     </>

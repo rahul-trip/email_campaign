@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from outbound.api.deps import require_platform
 from outbound.api.schemas import (
+    AnalyticsCostsOut,
     AnalyticsKeysOut,
     AnalyticsModelsOut,
     AnalyticsSourcesOut,
@@ -88,3 +89,14 @@ def keys(
     kind: Kind = None,
 ) -> AnalyticsKeysOut:
     return AnalyticsKeysOut.model_validate(service.keys(days, workspace_id, kind))
+
+
+@router.get("/costs", response_model=AnalyticsCostsOut)
+def costs(
+    _: Reader,
+    service: Analytics,
+    days: Days = 30,
+    workspace_id: Workspace = None,
+    kind: Kind = None,
+) -> AnalyticsCostsOut:
+    return AnalyticsCostsOut.model_validate(service.costs(days, workspace_id, kind))
