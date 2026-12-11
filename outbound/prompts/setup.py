@@ -116,7 +116,7 @@ Rules:
 - Use only what the profile supports. Leave a field empty rather than guess."""
 
 PAGE_CHARS = 6_000
-TOTAL_CHARS = 24_000
+TOTAL_CHARS = 48_000  # ten pages: the five fixed ones and up to five the site's links name
 SEEKER_SOURCE_CHARS = 12_000  # a résumé is the main source, so it gets more room
 SEEKER_TOTAL_CHARS = 50_000  # all sources and their labels together
 

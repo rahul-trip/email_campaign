@@ -61,6 +61,9 @@ OWN_LABELS = (
 )
 
 
+NARRATIVE_CHARS = 3_000  # the profile's narrative, read in full by the brief
+
+
 def own_answers_text(own: Mapping[str, Sequence[str]] | None) -> str:
     """The person's own answers about their ideal customer, as the prompt lists them."""
     return "\n".join(
@@ -73,16 +76,15 @@ def user_prompt(
     profile: Mapping[str, Any],
     own: Mapping[str, Sequence[str]] | None = None,
 ) -> str:
-    def field(value: object) -> str:
+    def field(value: object, limit: int = 1_500) -> str:
         if isinstance(value, list | tuple):
             return "; ".join(str(v) for v in value[:10])
-        return str(value or "")[:1_500]
+        return str(value or "")[:limit]
 
-    seller = "\n".join(
-        f"{label}: {field(profile.get(key))}"
-        for label, key in PROFILE_FIELDS
-        if field(profile.get(key))
-    )
+    def shown(key: str) -> str:  # the profile's own story gets more room than a list item
+        return field(profile.get(key), NARRATIVE_CHARS if key == "narrative" else 1_500)
+
+    seller = "\n".join(f"{label}: {shown(key)}" for label, key in PROFILE_FIELDS if shown(key))
     wanted = "\n".join(
         line
         for line in (

@@ -37,6 +37,31 @@ List every product or service, every recent news item and every hook the text su
 not leave a point out to keep the lists short. A hook must be something only this company
 would have said or done. {_JSON_ONLY}"""
 
+DEEP_SYSTEM_PROMPT = f"""\
+You read more pages of a company's own website (customers, case studies, pricing, products,
+news) and pick out what is worth mentioning in a first email, beyond what is already known.
+{_GROUNDED}
+
+Return: {{"facts": [{{"fact": "<one specific thing a page says: a named customer, a result, a
+price point, a launch, a hire; at most 40 words, in your own plain words>",
+"url": "<the address of the page in brackets that says it>"}}, ...]}}
+At most 6 facts, best first. Skip anything already listed under "Already known". A fact must be
+something only this company has said or done; no slogans, no general claims. An empty list is a
+good answer. {_JSON_ONLY}"""
+
+DEEP_SEEKER_SYSTEM_PROMPT = f"""\
+You read more pages of an employer's own website (careers, engineering, team, blog, product)
+and pick out what a job applicant could truthfully mention in a first note, beyond what is
+already known.
+{_GROUNDED}
+
+Return: {{"facts": [{{"fact": "<one specific thing a page says: a project, a stack, a team's
+work, a hiring plan, a launch; at most 40 words, in your own plain words>",
+"url": "<the address of the page in brackets that says it>"}}, ...]}}
+At most 6 facts, best first. Skip anything already listed under "Already known". A fact must be
+something only this employer has said or done; no slogans, no perks lists. An empty list is a
+good answer. {_JSON_ONLY}"""
+
 EMPLOYMENT_SYSTEM_PROMPT = f"""\
 You decide whether people found by a public search work at one company. For each numbered
 person you get the headline and snippet of their public profile.
@@ -147,6 +172,16 @@ def build_site_user_prompt(
     people = untrusted("Team pages", team) if team else ""
     return (
         untrusted("Company", f"{company} ({domain})") + ruled + untrusted("Pages", pages) + people
+    )
+
+
+def build_deep_user_prompt(company: str, domain: str, known: Sequence[str], pages: str) -> str:
+    """The extra pages of a strong lead's site, with what research already holds so it is not
+    said twice."""
+    return (
+        untrusted("Company", f"{company} ({domain})")
+        + _block("Already known", "\n".join(f"- {k}" for k in known))
+        + untrusted("Pages", pages)
     )
 
 

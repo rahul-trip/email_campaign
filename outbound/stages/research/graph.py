@@ -65,6 +65,7 @@ from outbound.domain.placement import (
 )
 from outbound.domain.qualification import Check, checks, denies, qualify
 from outbound.domain.ranking import is_decision_maker, is_role
+from outbound.domain.site_pages import SEEKER_LEAD_WORDS, SELLER_LEAD_WORDS, pick_pages
 from outbound.domain.vendor_words import source_words_in
 from outbound.logging import get_logger
 from outbound.metering.metered import public_data
@@ -111,6 +112,12 @@ TEAM_LINK_WORDS = (
     "who-we-are", "our-story", "company",
 )  # fmt: skip
 MAX_TEAM_PAGES = 3  # one more extract request at most
+# A lead whose fit is at least this (not "hot", which is above 75) has more of its site read:
+# one more extract credit, facts for the writer only. The fit is never scored again.
+DEEP_READ_MIN_FIT = 75
+DEEP_PAGES = 5
+MAX_DEEP_FACTS = 6
+DEEP_FACT_CHARS = 300
 LINKEDIN_LOOKUPS = 10  # one search each; the lead page's button covers the rest
 MAX_PEOPLE = 25  # a guard against a page that lists a whole company; nobody real is dropped
 # People placed at another company kept on the lead, so the page shows why without being
@@ -228,6 +235,15 @@ class SignalFacts(_Reply):
     tech: list[str] = Field(default_factory=list)
     # A job seeker's: the open roles the careers text lists (checked against the text in code).
     roles: list[_ClaimedRole] = Field(default_factory=list)
+
+
+class _DeepFact(_Reply):
+    fact: str = ""
+    url: str = ""
+
+
+class DeepFacts(_Reply):
+    facts: list[_DeepFact] = Field(default_factory=list)
 
 
 class NewsSignalFacts(NewsFacts, SignalFacts):
@@ -371,6 +387,8 @@ class ResearchState(TypedDict, total=False):
     people_search_skipped: bool
     fit_facts: FitFacts | None
     qualification: dict[str, Any]
+    deep_text: dict[str, str]  # the extra pages of a strong lead, read after its fit is known
+    deep_facts: list[dict[str, str]]  # {"fact", "url"}: facts from them, for the writer only
 
 
 def _joined(pages: dict[str, str], *, only: Sequence[str] = (), without: Sequence[str] = ()) -> str:
@@ -428,7 +446,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
 
     def pages_node(state: ResearchState) -> ResearchState:
         inp = state["inp"]
-        paths = SEEKER_PAGE_PATHS if inp.kind is WorkspaceKind.JOB_SEEKER else PAGE_PATHS
+        paths = _fixed_paths(inp)
         urls = [f"https://{inp.domain}{path}" for path in paths]
         pages = deps.search.extract(urls, links=True)
         found = {page.url: page.text for page in pages if page.text.strip()}
@@ -927,6 +945,53 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             )
         }
 
+    def deep_node(state: ResearchState) -> ResearchState:
+        """More of a strong lead's own site (customers, case studies, pricing, product, news; a
+        job seeker's careers, engineering, blog), read once the fit is known. The facts join the
+        hooks the writer reads; the fit is not scored again, so the score stays what it was."""
+        inp = state["inp"]
+        seeker = inp.kind is WorkspaceKind.JOB_SEEKER
+        read = state.get("page_text") or {}
+        picked = pick_pages(
+            state.get("page_anchors") or [],
+            inp.domain,
+            SEEKER_LEAD_WORDS if seeker else SELLER_LEAD_WORDS,
+            DEEP_PAGES,
+            exclude=[*read, *(f"https://{inp.domain}{p}" for p in _fixed_paths(inp))],
+            allow_careers=seeker,
+        )
+        if not picked or state.get("thin"):
+            return {}
+        try:
+            extra = {p.url: p.text for p in deps.search.extract(picked) if p.text.strip()}
+        except BudgetExceeded:
+            raise
+        except ProviderError as error:
+            log.warning("deep_pages_unread", reason=str(error)[:200])
+            return {}
+        if not extra:
+            return {}
+        site = state.get("site_facts") or SiteFacts()
+        reply = ask(
+            deps.llm,
+            prompts.DEEP_SEEKER_SYSTEM_PROMPT if seeker else prompts.DEEP_SYSTEM_PROMPT,
+            prompts.build_deep_user_prompt(
+                _company(state), inp.domain, [*site.hooks, *site.news], _joined(extra)
+            ),
+            DeepFacts,
+            temperature=EXTRACTION_TEMPERATURE,
+        )
+        facts = [
+            {"fact": f.fact.strip()[:DEEP_FACT_CHARS], "url": f.url.strip()}
+            for f in reply.facts
+            if f.fact.strip() and f.url.strip() in extra  # only what a page we read says
+        ][:MAX_DEEP_FACTS]
+        return {"deep_text": extra, "deep_facts": facts}
+
+    def deepens(state: ResearchState) -> str:
+        fit = state.get("fit_facts")
+        return "deep" if fit is not None and fit.score >= DEEP_READ_MIN_FIT else END
+
     graph = StateGraph(ResearchState)
     graph.add_node("pages", pages_node)
     graph.add_node(SITE, site_node)
@@ -941,8 +1006,14 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
     )
     for worker in (LEGAL, PERSONA, NEWS):
         graph.add_edge(worker, "fit")
-    graph.add_edge("fit", END)
+    graph.add_node("deep", deep_node)
+    graph.add_conditional_edges("fit", deepens, {"deep": "deep", END: END})
+    graph.add_edge("deep", END)
     return graph.compile()
+
+
+def _fixed_paths(inp: ResearchInput) -> tuple[str, ...]:
+    return SEEKER_PAGE_PATHS if inp.kind is WorkspaceKind.JOB_SEEKER else PAGE_PATHS
 
 
 def team_links(pages: Sequence[PageText], domain: str, *, read: Collection[str]) -> list[str]:
@@ -1207,6 +1278,8 @@ def run_research(graph: Any, inp: ResearchInput) -> ResearchOutput:
     suggestion = state.get("country_suggestion")
     seeker_roles = state.get("open_roles") if inp.kind is WorkspaceKind.JOB_SEEKER else None
     people = tuple(state.get("people_found") or ())
+    deep_text = state.get("deep_text") or {}
+    deep_facts = state.get("deep_facts") or []
     return ResearchOutput(
         research=source_words_in(
             {
@@ -1216,10 +1289,15 @@ def run_research(graph: Any, inp: ResearchInput) -> ResearchOutput:
                 "news_items": state.get("news_items") or [],
                 "triggers": state.get("triggers") or [],
                 "sector": site.sector.strip(),
-                "hooks": site.hooks,
+                "hooks": [*site.hooks, *(f["fact"] for f in deep_facts)],
                 "hiring": signals.hiring,
                 "tech": signals.tech,
-                "pages": sorted(state.get("page_text") or {}),
+                "pages": sorted({*(state.get("page_text") or {}), *deep_text}),
+                **(
+                    {"deep_read": {"pages": sorted(deep_text), "facts": deep_facts}}
+                    if deep_text
+                    else {}
+                ),
                 "site_emails": published_addresses(state.get("page_text") or {}, inp.domain),
                 "thin": bool(state.get("thin")),
                 "country_evidence": country_evidence,
