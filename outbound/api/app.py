@@ -30,6 +30,7 @@ from outbound.api.errors import ApiError
 from outbound.api.mcp import server as mcp_server
 from outbound.api.request_log import log_requests
 from outbound.api.routers import (
+    activity,
     admin,
     analytics,
     auth,
@@ -192,6 +193,7 @@ def create_app(
         settings,
         privacy,
         proof,
+        activity,
     ):
         app.include_router(router.router, dependencies=csrf)
 

@@ -124,6 +124,8 @@ export function describe(n: Notice, kind: Schemas["WorkspaceKind"] | undefined):
     case "join_rejected":
       return { title: `${workspace} did not accept your request`, detail: "Ask an admin there to invite you", icon: X, tone: "plain", to: null };
     case "account":
+      // The one-time chat apps announcement opens where an app is connected; any other account notice is about the plan.
+      if (d.key === "chat_apps:announce") return { title: str(d.text) ?? "Connect a chat app", detail: "Open Chat apps", icon: Info, tone: "plain", to: { path: "/settings", search: { tab: "chat" } } };
       return { title: str(d.text) ?? "A notice about your account", detail: "See your plan", icon: Info, tone: "plain", to: { path: "/settings", search: { tab: "plan" } } };
     case "platform_alert": {
       const link = str(d.link);

@@ -4,10 +4,10 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Building2, Check, PenLine, ShieldCheck } from "lucide-react";
+import { ArrowRight, Building2, Check, MessageSquare, PenLine, ShieldCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { client, ok, type Schemas } from "../../api/client";
-import { useIsAdmin } from "../../app/session";
+import { recordNudge, useChatAppsOpen } from "../../lib/chatApps";
 import { useMode } from "../../mode/ModeContext";
 import type { Words } from "../../mode/dictionary";
 import { Block, Button, Card, buttonClass } from "../../ui/core";
@@ -128,7 +128,7 @@ function whenSentence(auto: Auto, words: Words): string {
 
 export function AllSet() {
   const { mode, words } = useMode();
-  const admin = useIsAdmin();
+  const chatApps = useChatAppsOpen();
   const boxes = useMailboxes();
   const auto = useQuery({ queryKey: ["auto-discovery"], queryFn: () => ok(client.GET("/api/runs/auto-discovery")) });
   const noMailbox = boxes.isSuccess && !senderOf(boxes.data);
@@ -150,7 +150,6 @@ export function AllSet() {
   const links: { to: string; search?: Record<string, string>; label: string }[] = [
     { to: "/campaigns", label: `Check your ${lower(words.criteria)}` },
     ...(noMailbox ? [{ to: "/settings", search: { tab: "mailboxes" }, label: "Connect a mailbox" }] : []),
-    ...(admin ? [{ to: "/settings", search: { tab: "chat" }, label: "Connect a chat app (optional)" }] : []),
   ];
 
   return (
@@ -201,6 +200,20 @@ export function AllSet() {
           ))}
         </ul>
       </Card>
+
+      {chatApps && (
+        <section aria-labelledby="chat-title" data-testid="onboarding-chat-apps" className="mt-5 rounded-xl border border-line bg-surface-2 px-5 py-4">
+          <h2 id="chat-title" className="flex items-center gap-2 text-body font-semibold text-ink">
+            <MessageSquare className="size-4 shrink-0 text-ink-2" aria-hidden />
+            Ask from a chat app too
+          </h2>
+          <p className="mt-1 text-small text-ink-2">Connect Claude, ChatGPT or Gemini, then ask: “What needs me today?”</p>
+          <Link to="/settings" search={{ tab: "chat" } as never} onClick={() => recordNudge("onboarding")} className="mt-1 inline-flex min-h-8 items-center gap-1 rounded-md text-small font-semibold text-primary hover:underline">
+            Connect a chat app
+            <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </section>
+      )}
 
       <div className="mt-8 flex justify-end">
         <Link to="/" className={buttonClass("primary", "md", "min-w-32")}>

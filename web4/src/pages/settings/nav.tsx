@@ -3,9 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { client, ok } from "../../api/client";
+import { recordNudge, useChatAppsNew } from "../../lib/chatApps";
 import { cx } from "../../lib/cx";
 import { useMode } from "../../mode/ModeContext";
 import { PageHeader } from "../../ui/core";
+import { NewChip } from "../../ui/NewChip";
 import { useAdmin } from "./parts";
 
 export const TABS = ["setup", "sender", "mailboxes", "limits", "team", "plan", "chat", "webhook", "tokens", "me", "security"] as const;
@@ -74,6 +76,7 @@ export function SettingsLayout({ active, title = "Settings", subtitle, children 
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const { mode } = useMode();
   const groups = visibleItems(admin, settings.data?.country_rules === "on");
+  const chatNew = useChatAppsNew();
   // A job seeker is the sender: the section is about them, as its own page says.
   const labelOf = (item: Item) => (item.place === "sender" ? (mode === "job" ? "Your profile" : "Your company") : item.label);
   return (
@@ -99,8 +102,15 @@ export function SettingsLayout({ active, title = "Settings", subtitle, children 
                             {labelOf(item)}
                           </Link>
                         ) : (
-                          <Link to="/settings" search={{ tab: item.place }} aria-current={on ? "page" : undefined} className={cls}>
+                          <Link
+                            to="/settings"
+                            search={{ tab: item.place }}
+                            aria-current={on ? "page" : undefined}
+                            onClick={item.place === "chat" && chatNew ? () => recordNudge("settings_tab") : undefined}
+                            className={cx(cls, item.place === "chat" && chatNew && "justify-between gap-2")}
+                          >
                             {labelOf(item)}
+                            {item.place === "chat" && chatNew && <NewChip />}
                           </Link>
                         )}
                       </li>

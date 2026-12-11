@@ -3,11 +3,13 @@ import { Link } from "@tanstack/react-router";
 import { Compass, LogOut, MessageSquare, ShieldCheck, UserRound } from "lucide-react";
 import { useCallback, useRef } from "react";
 import { client } from "../api/client";
+import { recordNudge, useChatAppsNew } from "../lib/chatApps";
 import { cx } from "../lib/cx";
 import { useTheme, type Theme } from "../lib/theme";
 import { initials, panelClass, useDismiss, type MenuProps } from "./menus";
 import { go, useCurrent } from "./session";
 import { startTour } from "../tour/start";
+import { NewChip } from "../ui/NewChip";
 
 const THEMES: { value: Theme; label: string }[] = [
   { value: "light", label: "Light" },
@@ -40,6 +42,27 @@ function ThemeSwitch() {
 }
 
 const row = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-body text-ink hover:bg-surface-2";
+
+/** The admin's way to Settings → Chat apps, with a "New" label while it is new to them. Mounted only while the menu is open. */
+function ConnectChatApp({ onClick }: { onClick: () => void }) {
+  const fresh = useChatAppsNew();
+  return (
+    <Link
+      to="/settings"
+      search={{ tab: "chat" } as never}
+      role="menuitem"
+      onClick={() => {
+        if (fresh) recordNudge("account_menu");
+        onClick();
+      }}
+      className={row}
+    >
+      <MessageSquare className="size-4 text-ink-2" aria-hidden />
+      <span className="flex-1">Connect a chat app</span>
+      {fresh && <NewChip />}
+    </Link>
+  );
+}
 
 /** The signed-in person's initials: their account, the theme, the admin console for staff, and sign out. */
 export function AccountMenu({ open, onOpen }: MenuProps) {
@@ -88,10 +111,7 @@ export function AccountMenu({ open, onOpen }: MenuProps) {
               Take the tour
             </button>
             {admin ? (
-              <Link to="/settings" search={{ tab: "chat" } as never} role="menuitem" onClick={close} className={row}>
-                <MessageSquare className="size-4 text-ink-2" aria-hidden />
-                Connect a chat app
-              </Link>
+              <ConnectChatApp onClick={close} />
             ) : (
               <a href="/help/chat-apps" target="_blank" rel="noopener noreferrer" role="menuitem" onClick={close} className={row}>
                 <MessageSquare className="size-4 text-ink-2" aria-hidden />

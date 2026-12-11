@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Copy, ExternalLink, Eye, MessageSquare, PencilLine, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import { Children, Fragment, isValidElement, useEffect, useState, type ReactNode } from "react";
 import { client, ok } from "../../api/client";
+import { CHAT_TAB_SEEN_KEY, setFlag } from "../../lib/chatApps";
 import { cx } from "../../lib/cx";
 import { ago } from "../../lib/format";
 import { useSay } from "../../lib/words";
@@ -38,6 +39,14 @@ const useMcp = (enabled: boolean, poll = false) => useQuery({ queryKey: ["mcp"],
 const FIRST_QUESTIONS = ["Give me my Outbound daily briefing", "What's waiting for me?", "How many AI credits are left?"];
 const SEEKER_QUESTIONS = ["Give me my Outbound daily briefing", "What's waiting for me?", "Show me my best matches"];
 
+/**
+ * Questions to try once an app is connected. Each is one the tools answer: the briefing
+ * (outbound_get_briefing), the hot-lead triage (outbound_triage_hot_leads) and one lead's story
+ * (outbound_get_lead_activity, found by name). The company is made up: it shows the shape.
+ */
+const TRY_QUESTIONS = ["What needs me today?", "Go through my hot leads and tell me what to do next for each.", "Why did Northwind Freight stop, and what can I do about it?"];
+const TRY_SEEKER_QUESTIONS = ["What needs me today?", "Go through my best matches and tell me what to do next for each.", "Why did Northwind Labs stop, and what can I do about it?"];
+
 export function ChatAppsTab() {
   const admin = useAdmin();
   const viewing = useViewing();
@@ -51,6 +60,10 @@ export function ChatAppsTab() {
   const [leaving, setLeaving] = useState<{ id: string; name: string } | null>(null);
   const mcp = useMcp(admin && !viewing, watch !== null);
   const refetch = mcp.refetch;
+  // Opening this page retires the "New" labels that point at it.
+  useEffect(() => {
+    if (admin && !viewing) setFlag(CHAT_TAB_SEEN_KEY);
+  }, [admin, viewing]);
   useEffect(() => {
     if (!watch || !mcp.data) return;
     const since = watch.since - 60_000; // the server's clock may differ a little from this one
@@ -86,9 +99,21 @@ export function ChatAppsTab() {
   const thing = say("accounts", "companies");
   // The last time any chat app or token of this person reached Outbound: the only "activity" the server records.
   const lastUsed = [...data.apps.map((a) => a.last_used_at), ...data.tokens.map((t) => t.last_used_at)].filter((x): x is string => Boolean(x)).sort().at(-1);
+  // The app connected most recently names the banner and the questions to try.
+  const newest = [...data.apps].sort((x, y) => x.connected_at.localeCompare(y.connected_at)).at(-1);
   return (
     <>
       {!data.enabled && <Notice tone="warn" title="Chat apps are turned off on this server" />}
+      {newest && (
+        <>
+          <Notice tone="good" title={`${newest.name} is connected`}>
+            {newest.read_only ? "It can read your workspace and change nothing." : "It can read your workspace and make the changes you ask for. Approving and sending stay here."}
+          </Notice>
+          <Panel title={`Try these in ${newest.name}`} subtitle="Copy a question and paste it into a new chat.">
+            <TryQuestions questions={say(TRY_QUESTIONS, TRY_SEEKER_QUESTIONS)} />
+          </Panel>
+        </>
+      )}
       <Panel
         title={
           <span className="inline-flex flex-wrap items-center gap-2">
@@ -105,7 +130,7 @@ export function ChatAppsTab() {
           <ol className="space-y-3 text-body text-ink">{numbered(steps(app, data.url, data.oauth))}</ol>
           <AddressCopy url={data.url} />
           <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-            {connected ? (
+            {connected && !newest ? (
               <Notice tone="good" title={`Connected: ${connected}`} className="w-full">
                 Ask it something, for example: {say(FIRST_QUESTIONS, SEEKER_QUESTIONS).map((q, i) => <span key={q}>{i ? " · " : ""}<em>“{q}”</em></span>)}.
               </Notice>
@@ -182,6 +207,38 @@ export function ChatAppsTab() {
         The app is signed out and refused from its next question.
         <Problem error={disconnect.error} className="mt-3" />
       </ConfirmDialog>
+    </>
+  );
+}
+
+/** Questions to paste into the app, each with its own copy button; a screen reader hears "Copied". */
+function TryQuestions({ questions }: { questions: string[] }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = (q: string) => {
+    try {
+      void navigator.clipboard?.writeText(q).catch(() => undefined);
+    } catch {
+      // Clipboard access can be refused; the question stays selectable.
+    }
+    setCopied(q);
+    window.setTimeout(() => setCopied((now) => (now === q ? null : now)), 1500);
+  };
+  return (
+    <>
+      <ul className="space-y-2">
+        {questions.map((q) => (
+          <li key={q} className="flex items-center gap-3 rounded-control bg-surface-2 py-2 pr-2 pl-4">
+            <span className="min-w-0 flex-1 text-body text-ink">{q}</span>
+            <Button variant="secondary" size="sm" aria-label={`Copy: ${q}`} onClick={() => copy(q)} className="pointer-coarse:min-h-11">
+              {copied === q ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+              {copied === q ? "Copied" : "Copy"}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <span role="status" aria-live="polite" className="sr-only">
+        {copied ? "Copied" : ""}
+      </span>
     </>
   );
 }

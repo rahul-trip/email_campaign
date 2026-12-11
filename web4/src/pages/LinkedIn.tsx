@@ -1,9 +1,10 @@
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, MessageSquare, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client, ok } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
+import { NETWORK_HINT_KEY, recordNudge, useChatAppsNudge } from "../lib/chatApps";
 import { cx } from "../lib/cx";
 import { useMode } from "../mode/ModeContext";
 import { Button, buttonClass, Empty, ErrorState, PageHeader, ZeroResults } from "../ui/core";
@@ -298,22 +299,49 @@ export function LinkedInPage() {
           <Empty title={state === "sent" ? "Nothing marked as sent yet" : "Nothing skipped"}>{state === "sent" ? "When you paste a message into LinkedIn and mark it as sent, it is listed here." : "A message you skip is kept here, and you can use it again."}</Empty>
         )
       ) : (
-        <div className={cx(GRID, list.isPlaceholderData && "opacity-60")}>
-          <div className="min-w-0">
-            <Queue groups={groups} current={current?.item.id} onPick={open} />
-            {total > rows.length && (
-              <div className="mt-3 flex justify-center">
-                <Button variant="secondary" busy={list.isFetching} onClick={() => setLimit(limit + PAGE)}>
-                  Show more ({total - rows.length} messages left)
-                </Button>
-              </div>
-            )}
+        <>
+          {state === "drafted" && <ChatAppsHint />}
+          <div className={cx(GRID, list.isPlaceholderData && "opacity-60")}>
+            <div className="min-w-0">
+              <Queue groups={groups} current={current?.item.id} onPick={open} />
+              {total > rows.length && (
+                <div className="mt-3 flex justify-center">
+                  <Button variant="secondary" busy={list.isFetching} onClick={() => setLimit(limit + PAGE)}>
+                    Show more ({total - rows.length} messages left)
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div ref={detail} className="min-w-0 scroll-mt-20">
+              {current && <Reader row={current} people={rows.filter((r) => r.item.company_id === current.item.company_id).length} readOnly={readOnly} onChanged={refresh} onRestored={pick} at={index} of={ordered.length} onStep={step} />}
+            </div>
           </div>
-          <div ref={detail} className="min-w-0 scroll-mt-20">
-            {current && <Reader row={current} people={rows.filter((r) => r.item.company_id === current.item.company_id).length} readOnly={readOnly} onChanged={refresh} onRestored={pick} at={index} of={ordered.length} onStep={step} />}
-          </div>
-        </div>
+        </>
       )}
     </>
+  );
+}
+
+/**
+ * One muted line above the messages: the same question asked from a chat app. Only for workspace
+ * admins while no chat app or token is connected, only beside messages (never on an empty or error
+ * state), and gone for good once dismissed in this browser.
+ */
+function ChatAppsHint() {
+  const { mode } = useMode();
+  const { show, dismiss } = useChatAppsNudge(NETWORK_HINT_KEY);
+  if (!show) return null;
+  const question = mode === "job" ? "Which companies should I reach out to today?" : "Which hot leads should I message today?";
+  return (
+    <p data-testid="network-chat-hint" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
+      <MessageSquare className="size-4 shrink-0" aria-hidden />
+      <span>Ask Claude: “{question}”</span>
+      <Link to="/settings" search={{ tab: "chat" } as never} onClick={() => recordNudge("network_hint")} className="inline-flex min-h-8 items-center rounded-md font-semibold text-primary-on-soft hover:underline">
+        Connect a chat app
+      </Link>
+      <button type="button" aria-label="Dismiss the chat app suggestion" onClick={dismiss} className="inline-flex size-8 items-center justify-center rounded-md hover:bg-surface-2 hover:text-ink">
+        <X className="size-4" aria-hidden />
+      </button>
+    </p>
   );
 }

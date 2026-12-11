@@ -16,6 +16,7 @@ from pydantic import (
 )
 
 from outbound.db.repositories.reports import WritingStats
+from outbound.domain.activity import NudgeSource
 from outbound.domain.enums import (
     CandidateSourceKind,
     CandidateVerdict,
@@ -87,6 +88,12 @@ class UserOut(Out):
 
 class MarketingPreferenceIn(In):
     marketing_opt_in: bool
+
+
+class NudgeClickIn(In):
+    """Which suggestion to connect a chat app was clicked; nothing else is sent or kept."""
+
+    source: NudgeSource
 
 
 class MyWorkspace(Out):
