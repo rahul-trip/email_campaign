@@ -71,6 +71,25 @@ test("the notice board on the admin home says when nothing needs attention", { t
   await expect(page.getByText("Nothing needs attention.")).toBeVisible();
 });
 
+test("the overview's workspaces table narrows by search and by a chip with its count", { tag: ["@admin"] }, async ({ page }) => {
+  await signInStaff(page);
+  await page.goto("/admin", { waitUntil: "networkidle" });
+  const table = page.getByRole("region", { name: "Workspaces" });
+  const rows = table.locator("tbody tr");
+  const before = await rows.count();
+  expect(before).toBeGreaterThan(0);
+  await page.keyboard.press("/");
+  await expect(table.getByRole("searchbox", { name: "Search workspaces" })).toBeFocused();
+  await page.keyboard.type("zzz-no-such-workspace");
+  await expect(table.getByText("No workspace matches")).toBeVisible();
+  await table.getByRole("button", { name: "Clear filters" }).first().click();
+  await expect(rows).toHaveCount(before);
+  const chip = table.getByRole("group", { name: "Show only" }).getByRole("button").first();
+  const count = Number((await chip.innerText()).match(/(\d+)\s*$/)?.[1]);
+  await chip.click();
+  await expect(rows).toHaveCount(count);
+});
+
 test("AI models: a suggested model and a mismatch warning appear for the faster slots", { tag: ["@admin"] }, async ({ page }) => {
   await signInStaff(page);
   const entry = (code: string, o: Record<string, unknown>) => ({ code, label: code.toUpperCase(), provider: "openai_compatible", model: `m/${code}`, base_url: "https://x.example/v1", temperature: 0.5, max_tokens: 6000, reasoning_effort: "", input_usd: 30, output_usd: 110, key: "", ...o });

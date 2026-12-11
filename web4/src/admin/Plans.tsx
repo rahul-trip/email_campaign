@@ -164,6 +164,7 @@ export function PlansPage() {
                   <p className="mt-3 border-t border-line pt-3 text-small text-muted">
                     {plan.customers}{" "}
                     {plan.customers === 1 ? "customer" : "customers"}
+                    {plan.code === "free" && " · 500 welcome credits once per new person; refills every month with no end"}
                   </p>
                 </Section>
               ))}
