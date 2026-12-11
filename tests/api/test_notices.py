@@ -248,3 +248,68 @@ def test_every_notice_is_html_plus_text_and_staff_alerts_name_no_customer(
     alert = next(m for m in outbox.sent if m.to == STAFF and "hunter" in m.subject)
     assert alert.text.startswith("9 calls were rejected.") and "UTC" in alert.text
     assert "https://app.example/admin" in alert.text and not alert.text.startswith("Hi")
+
+
+# ------------------------------------------------------------------ the chat apps announcement
+
+
+def chat_bell(services: Services, workspace_id: str) -> list[str]:
+    with services.container.identity() as ids:
+        admin = next(u for u in ids.users.all() if u.email == ADMIN)
+        return [
+            n.data["text"]
+            for n in ids.notifications.for_user(admin.id)
+            if n.workspace_id == workspace_id and n.data.get("key") == "chat_apps:announce"
+        ]
+
+
+def chat_notices(
+    services: Services, outbox: LogEmail, *, enabled: bool = True, base: str = "https://app.example"
+) -> NoticeService:
+    c = services.container
+    return NoticeService(
+        AdminService(c.platform, c.identity, c.uow), c.identity, outbox, base, mcp_enabled=enabled
+    )
+
+
+def test_chat_apps_are_announced_once_in_the_bell_only(
+    api: Api, app_and_services: tuple[FastAPI, Services], outbox: LogEmail
+) -> None:
+    _, services = app_and_services
+    n = chat_notices(services, outbox)
+    outbox.sent.clear()
+    n.run()
+    assert chat_bell(services, services.workspace_id) == [
+        "New: ask about your accounts from Claude, ChatGPT or Gemini."
+    ]
+    n.run()
+    assert len(chat_bell(services, services.workspace_id)) == 1
+    assert not any("Claude" in m.subject for m in outbox.sent)
+
+
+def test_chat_apps_are_not_announced_with_a_token_or_when_the_server_is_off(
+    api: Api, app_and_services: tuple[FastAPI, Services], outbox: LogEmail
+) -> None:
+    _, services = app_and_services
+    chat_notices(services, outbox, enabled=False).run()
+    chat_notices(services, outbox, base="http://app.example").run()
+    assert chat_bell(services, services.workspace_id) == []
+    assert api.post("/api/integrations/mcp/tokens", json={"name": "Claude"}).status_code == 201
+    chat_notices(services, outbox).run()
+    assert chat_bell(services, services.workspace_id) == []
+
+
+def test_chat_apps_notice_for_a_job_seeker_says_job_search(
+    api: Api, app_and_services: tuple[FastAPI, Services], outbox: LogEmail
+) -> None:
+    _, services = app_and_services
+    c = services.container
+    ws = create_workspace(c.uow, c.platform, "Seeker", kind=WorkspaceKind.JOB_SEEKER)
+    with c.identity() as ids:
+        admin = next(u for u in ids.users.all() if u.email == ADMIN)
+        ids.memberships.add(ws.id, admin.id, MembershipRole.ADMIN)
+        ids.commit()
+    chat_notices(services, outbox).run()
+    assert chat_bell(services, ws.id) == [
+        "New: ask about your job search from Claude, ChatGPT or Gemini."
+    ]

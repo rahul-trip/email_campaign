@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 
 from outbound.api.deps import Services
 from outbound.api.mcp import present
-from outbound.domain.enums import CompanySource, CompanyStatus, FailureKind
+from outbound.domain.enums import CompanySource, CompanyStatus, FailureKind, WorkspaceKind
 from tests.api.conftest import ADMIN
 from tests.api.test_mcp import call, token_for
 
@@ -493,6 +493,21 @@ def test_each_hot_lead_gets_one_next_action() -> None:
     assert present.triage_row(held, None, None, NOW, 10)["action"] == "Wait"
     counts = present.triage_counts([{"action": "Wait"}, {"action": "Wait"}, {"action": "Retry"}])
     assert counts == {"Retry": 1, "Wait": 2}
+
+
+def test_a_job_seekers_actions_say_note_not_email() -> None:
+    seeker = WorkspaceKind.JOB_SEEKER
+    hot = lead(status="copy_ready", bucket="ready", web_url="L")
+    email = {"subject": "Hi", "web_url": "R", "message_id": "m"}
+    row = present.triage_row(hot, email, None, NOW, 10, seeker)
+    assert row["action"] == "Approve the note"
+    flagged = present.triage_row(hot, {**email, "check_this": "Flagged"}, None, NOW, 10, seeker)
+    assert flagged["action"] == "Fix the flagged note, then approve"
+    assert present.triage_row(hot, email, None, NOW, 10, WorkspaceKind.SELLER)["action"] == (
+        "Approve the email"
+    )
+    assert present.triage_counts([row]) == {"Approve the note": 1}
+    assert present.seller_wording("Approve the note") == "Approve the email"
 
 
 def test_the_triage_lists_hot_leads_with_counts(client: TestClient, app: FastAPI, ws: str) -> None:

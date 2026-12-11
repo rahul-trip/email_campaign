@@ -661,8 +661,12 @@ def register(server: MCPServer, access: Access) -> None:
         with access.open("triage_hot_leads", workspace) as opened:
             rows, counts = hot_lead_triage(opened.svc, opened.link)
             if action:
-                wanted = action.strip().lower()
-                rows = [r for r in rows if r["action"].lower().startswith(wanted)]
+                wanted = present.seller_wording(action.strip()).lower()  # either wording
+                rows = [
+                    r
+                    for r in rows
+                    if present.seller_wording(r["action"]).lower().startswith(wanted)
+                ]
             page = _page(rows, limit, offset)
             return TriagePage(**page.model_dump(), counts=counts)
 
