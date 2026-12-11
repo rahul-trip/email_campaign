@@ -79,6 +79,9 @@ def test_migration_0055_schema_checks_and_downgrade(fresh_url: str) -> None:
                 "directory_answers",
                 "directory_answer_keys",
                 "profile_versions",
+                "conversations",
+                "conversation_messages",
+                "conversation_attachments",
             }
             # Columns added by later migrations (0062: the key and model of each call).
             later_columns = {

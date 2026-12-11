@@ -95,8 +95,14 @@ def send_feedback(
     """Feedback from any member: a short reason (chip), words, or both, with the page and
     context, and optionally a screenshot (a data URL, at most 1.5 MB) and the box drawn on it."""
     user_id = ctx.user.user.id
-    if not (body.chip and body.chip.strip()) and not (body.text and body.text.strip()):
-        raise ApiError(422, "feedback_empty", "Pick a short reason or write a few words.")
+    if (
+        not (body.chip and body.chip.strip())
+        and not (body.text and body.text.strip())
+        and not body.screenshot
+    ):
+        raise ApiError(
+            422, "feedback_empty", "Pick a short reason, write a few words or add a screenshot."
+        )
     _slow_down(request, user_id, "feedback")
     try:
         shot = decode_screenshot(body.screenshot) if body.screenshot else None

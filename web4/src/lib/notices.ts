@@ -127,6 +127,17 @@ export function describe(n: Notice, kind: Schemas["WorkspaceKind"] | undefined):
       // The one-time chat apps announcement opens where an app is connected; any other account notice is about the plan.
       if (d.key === "chat_apps:announce") return { title: str(d.text) ?? "Connect a chat app", detail: "Open Chat apps", icon: Info, tone: "plain", to: { path: "/settings", search: { tab: "chat" } } };
       return { title: str(d.text) ?? "A notice about your account", detail: "See your plan", icon: Info, tone: "plain", to: { path: "/settings", search: { tab: "plan" } } };
+    case "staff_reply": {
+      const link = str(d.link);
+      const thread = str(d.conversation_id);
+      return {
+        title: str(d.title) ?? str(d.text) ?? "The team replied",
+        detail: str(d.title) ? (str(d.text) ?? "Open the conversation") : "Open the conversation",
+        icon: Info,
+        tone: "plain",
+        to: link && link.startsWith("/") ? { url: link } : { path: "/settings", search: thread ? { tab: "messages", thread } : { tab: "messages" } },
+      };
+    }
     case "platform_alert": {
       const link = str(d.link);
       return {

@@ -164,8 +164,10 @@ class ConversationService:
         """A feedback note: the text (if any) is its first message; the screenshot is kept apart."""
         body = (text or "").strip()
         data = words.feedback_data(chip=chip, page=page, context=context, highlight=highlight)
-        if not (data["chip"] or body):
-            raise AdminError(422, "feedback_empty", "Pick a short reason or write a few words.")
+        if not (data["chip"] or body or screenshot):
+            raise AdminError(
+                422, "feedback_empty", "Pick a short reason, write a few words or add a screenshot."
+            )
         created = self._start(
             user_id, workspace_id, ConversationKind.FEEDBACK, data, body, screenshot=screenshot
         )

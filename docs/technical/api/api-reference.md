@@ -58,7 +58,7 @@ People talk to the platform staff; see [conversations](../lld/conversations.md).
 
 | Method and path | Permission | Body | Answer | Errors |
 |---|---|---|---|---|
-| `POST /api/feedback` | `SETTINGS_READ` + `X-Workspace-Id` | `{chip?, text?, page, context{app_version?, browser?, viewport?, errors[{request_id, status}] (10)}, screenshot? (data URL, webp/jpeg/png), highlight?{x,y,w,h in 0..1}}` | 201 `{id}`; the text is the first message | 422 `feedback_empty` (neither chip nor text), `bad_screenshot`; 413 `screenshot_too_big` (over 1.5 MB); 429 `too_many_messages` (10 in 10 minutes per person, in memory) |
+| `POST /api/feedback` | `SETTINGS_READ` + `X-Workspace-Id` | `{chip?, text?, page, context{app_version?, browser?, viewport?, errors[{request_id, status}] (10)}, screenshot? (data URL, webp/jpeg/png), highlight?{x,y,w,h in 0..1}}` | 201 `{id}`; the text is the first message | 422 `feedback_empty` (no chip, no text and no screenshot), `bad_screenshot`; 413 `screenshot_too_big` (over 1.5 MB); 429 `too_many_messages` (10 in 10 minutes per person, in memory) |
 | `POST /api/requests` | `LEADS_READ` + `X-Workspace-Id` | `{kind: credits\|more_time\|question, text?, credits?}` | 201 `{id}` | 422 (`question` needs text; `credits` needs an amount or a note); 429 |
 | `GET /api/me/conversations` | signed in | — | `[ConversationItemOut]` (as the board's items), the person's own, across workspaces | — |
 | `GET /api/me/conversations/{id}` | signed in | — | `ConversationOut` with `messages` | 404 unless theirs |

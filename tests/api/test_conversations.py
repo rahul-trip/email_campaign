@@ -95,6 +95,8 @@ def test_feedback_with_text_only_chip_only_and_a_screenshot_with_highlight(
 def test_feedback_needs_a_chip_or_text_and_a_small_real_image(member: Api) -> None:
     assert member.post("/api/feedback", json={"page": "/w/a/b"}).status_code == 422
     assert member.post("/api/feedback", json={"text": " ", "page": "/w/a/b"}).status_code == 422
+    alone = member.post("/api/feedback", json={"page": "/w/a/b", "screenshot": PNG})
+    assert alone.status_code == 201  # a screenshot on its own is enough
     big = "data:image/webp;base64," + base64.b64encode(b"x" * 1_500_001).decode()
     refused = feedback(member, screenshot=big)
     assert refused.status_code == 413  # type: ignore[attr-defined]
