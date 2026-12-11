@@ -109,6 +109,8 @@ class FakeLlm:
         "You check a note from a corporate professional": "seeker_critic",
         "You revise a note from a corporate professional": "seeker_revise",
         "You write two LinkedIn texts from one corporate professional": "seeker_linkedin",
+        "You read more pages of an employer's own website": "deep",
+        "You read more pages of a company's own website": "deep",
         "read a company's own web pages": "site",
         "You do two things for a salesperson": "news_signals",
         "decide whether people found by a public search work": "employment",
@@ -181,6 +183,7 @@ class FakeLlm:
                     {"name": "Cher", "title": "Singer"},
                 ]
             },
+            "deep": {"facts": []},
             "fit": {"score": 82, "reason": "Utility forecasting is exactly the target."},
             "qualify": {"criteria": [], "why_now": "", "risks": []},
             "profile_draft": {

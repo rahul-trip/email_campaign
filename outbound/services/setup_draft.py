@@ -40,6 +40,7 @@ from outbound.domain.profile_lists import (
 )
 from outbound.domain.resume_glance import employer_name, employers_in, glance
 from outbound.domain.sender_claims import remove_claims
+from outbound.domain.site_pages import OWN_SITE_WORDS, pick_pages
 from outbound.domain.suggestions import build_suggestions, quick_answers_for
 from outbound.domain.timezones import zone_for
 from outbound.domain.track import TRACK_KEY, assign_track, track_of
@@ -54,11 +55,14 @@ from outbound.prompts.tracks import profile_for, seeker_for
 from outbound.providers.corporate_groups import group_for, normalise_name
 from outbound.providers.errors import ProviderError
 from outbound.providers.llm_json import ask_json
-from outbound.providers.ports import GroupRegistry, LlmClient, SearchProvider
+from outbound.providers.ports import GroupRegistry, LlmClient, PageText, SearchProvider
 
 log = get_logger(__name__)
 
 PAGE_PATHS = ("", "/about", "/contact", "/customers", "/products")  # five URLs = one extract credit
+# Up to this many more pages, picked from the links those five hold (asking for the links costs
+# nothing more): one more extract credit at most.
+MORE_PAGES = 5
 DAILY_LIMIT = 5
 EVENT = "profile_drafted"
 ITEM_CHARS = 200
@@ -230,11 +234,15 @@ class SetupDrafts:
             return no("daily_limit")
 
         try:  # no transaction is open while the network is used
-            extracted = self._search.extract([f"https://{domain}{p}" for p in PAGE_PATHS])
+            extracted = self._search.extract(
+                [f"https://{domain}{p}" for p in PAGE_PATHS], links=True
+            )
         except ProviderError as error:
             log.warning("profile_draft_failed", step="pages", reason=str(error)[:200])
             return no("site_unreadable")
         pages = {p.url: p.text for p in extracted if p.text.strip()}
+        if pages:
+            pages |= self._more_pages(self._search, domain, extracted, set(pages))
         if not pages:
             return no("site_unreadable")
         try:
@@ -271,6 +279,23 @@ class SetupDrafts:
             uow.commit()
         log.info("profile_drafted", pages=len(pages), fields=len(fields))
         return ProfileDraft(True, None, fields, tuple(pages))
+
+    def _more_pages(
+        self, search: SearchProvider, domain: str, extracted: list[PageText], read: set[str]
+    ) -> dict[str, str]:
+        """The customers, case-study, pricing, solutions and similar pages the site's own links
+        point to, read in one more extract call; none when the site names none or the read
+        fails (the five fixed pages are enough then)."""
+        links = [(link.text, link.url) for page in extracted for link in page.links]
+        picked = pick_pages(links, domain, OWN_SITE_WORDS, MORE_PAGES, exclude=read)
+        if not picked:
+            return {}
+        try:
+            more = search.extract(picked)
+        except ProviderError as error:  # the draft still works from what was read
+            log.warning("profile_more_pages_unread", reason=str(error)[:200])
+            return {}
+        return {p.url: p.text for p in more if p.text.strip()}
 
     def seeker_profile(self) -> ProfileDraft:
         """A job seeker's profile, drafted from the sources they gave (read earlier, so no

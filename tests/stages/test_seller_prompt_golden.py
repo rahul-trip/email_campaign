@@ -227,6 +227,12 @@ GOLDEN: dict[str, str] = {
     "research.QUALIFY_SYSTEM_PROMPT": (
         "c4de0545e6920a3160bcd7b0299acb0a32cfdc6b0c6ff0ca88e78ebd94c36942"
     ),
+    "research.DEEP_SEEKER_SYSTEM_PROMPT": (
+        "d1d9461c21affc8a191064eea0cb4306fbbfad898acd5a03e5e75679c81bc94d"
+    ),
+    "research.DEEP_SYSTEM_PROMPT": (
+        "8da8e635814fd245b8dfc3375ea0674f71a1428d654c523bf4f356776ecb2f6b"
+    ),
     "research.SITE_SYSTEM_PROMPT": (
         "9cdd2ea7677511ea48ddf8615912ea198e5f0416dae1783cc0466ffb685c12e1"
     ),
