@@ -1,14 +1,16 @@
 /**
  * The two landing pages share this one template, fed by `LANDING[mode]`. The page has no workspace,
  * so it names the mode itself: the accent colour comes from `<html data-mode>`, set while the page
- * is shown. Sections, top to bottom: header, hero with a live product preview, the guardrails
- * (risk first), a three-step pipeline, a closing call to action, the footer.
+ * is shown. Sections, top to bottom: header, hero with a live product preview, chat apps (asking
+ * Outbound from Claude or ChatGPT, ChatAppsSection.tsx), the guardrails (risk first), a three-step
+ * pipeline, a closing call to action, the footer.
  */
 import { ArrowDown, ArrowRight, Briefcase, Building2 } from "lucide-react";
 import { useEffect } from "react";
 import { DICTIONARY, type Mode } from "../../mode/dictionary";
 import { buttonClass } from "../../ui/core";
 import { ASK_FOR_INVITATION, Wordmark, usePageTitle } from "./shared";
+import { ChatAppsSection } from "./ChatAppsSection";
 import { LANDING } from "./landingContent";
 
 const link = "inline-flex min-h-8 items-center rounded-lg px-2 text-small font-semibold text-ink-2 hover:text-ink hover:underline pointer-coarse:min-h-11";
@@ -42,6 +44,7 @@ export function Landing({ mode }: { mode: Mode }) {
           </span>
           <nav aria-label="Page" className="hidden items-center gap-1 md:flex">
             <a href="#how" className={link}>How it works</a>
+            <a href="#chat-apps" className={link}>Chat apps</a>
             <a href="#safety" className={link}>Safety</a>
             <a href={signIn} className={link}>Sign in</a>
           </nav>
@@ -76,6 +79,8 @@ export function Landing({ mode }: { mode: Mode }) {
             </figure>
           </div>
         </section>
+
+        <ChatAppsSection mode={mode} />
 
         <section id="safety" className="scroll-mt-4 border-y border-line bg-bg-tint">
           <div className="mx-auto max-w-6xl px-4 py-12 lg:px-6">
