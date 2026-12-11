@@ -105,9 +105,7 @@ CATALOGUE: Final[Mapping[str, ActivityKind]] = {
     "linkedin_draft_restored": ActivityKind(
         "Restored a LinkedIn message draft", "linkedin", "linkedin_messages"
     ),
-    "linkedin_lookup_started": ActivityKind(
-        "Looked up a LinkedIn profile", "linkedin", "linkedin_messages"
-    ),
+    "linkedin_lookup_started": ActivityKind("Looked up a LinkedIn profile", "linkedin", None),
     "lead_retried": ActivityKind("Retried a lead", "leads", None),
     "leads_retried_batch": ActivityKind("Retried several leads", "leads", None),
     "lead_archived": ActivityKind("Archived leads", "leads", None),
@@ -122,14 +120,12 @@ CATALOGUE: Final[Mapping[str, ActivityKind]] = {
     "target_confirmed": ActivityKind("Confirmed a target", "leads", None),
     "open_roles_refreshed": ActivityKind("Refreshed open roles", "leads", None),
     "people_search_started": ActivityKind("Searched for more people", "leads", "find_people"),
-    "person_added": ActivityKind("Added a person", "leads", "find_people"),
-    "person_edited": ActivityKind("Edited a person", "leads", "find_people"),
-    "person_removed": ActivityKind("Removed a person", "leads", "find_people"),
-    "person_confirmed": ActivityKind("Confirmed a person", "leads", "find_people"),
-    "person_not_here": ActivityKind(
-        "Marked a person as not at the company", "leads", "find_people"
-    ),
-    "people_checked": ActivityKind("Checked the people at a company", "leads", "find_people"),
+    "person_added": ActivityKind("Added a person", "leads", None),
+    "person_edited": ActivityKind("Edited a person", "leads", None),
+    "person_removed": ActivityKind("Removed a person", "leads", None),
+    "person_confirmed": ActivityKind("Confirmed a person", "leads", None),
+    "person_not_here": ActivityKind("Marked a person as not at the company", "leads", None),
+    "people_checked": ActivityKind("Checked the people at a company", "leads", None),
     "email_search_again": ActivityKind("Searched for an email again", "leads", None),
     "recipient_changed": ActivityKind("Changed a recipient", "leads", None),
     "directory_reported": ActivityKind("Reported a directory entry", "leads", None),
