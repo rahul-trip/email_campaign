@@ -1203,7 +1203,9 @@ class IdentityService:
     def _start_workspace(
         self, user_id: str, name: str, *, website: str, by: str, kind: WorkspaceKind
     ) -> Workspace:
-        created = create_workspace(self._uow, self._platform, name, website=website, kind=kind)
+        created = create_workspace(
+            self._uow, self._platform, name, website=website, kind=kind, welcome_for=user_id
+        )
         with self._identity() as ids:
             ids.memberships.add(created.id, user_id, MembershipRole.ADMIN)
             ids.audit.record(
@@ -1486,7 +1488,9 @@ class IdentityService:
     ) -> tuple[Workspace, AuthToken]:
         """A platform admin creates a customer's workspace and invites its first admin."""
         _require_name(name, kind)
-        created = create_workspace(self._uow, self._platform, name, website=website, kind=kind)
+        created = create_workspace(
+            self._uow, self._platform, name, website=website, kind=kind, welcome_new_person=True
+        )
         with self._identity() as ids:
             ids.audit.record(
                 "customer_created", actor_user_id=by, workspace_id=created.id,

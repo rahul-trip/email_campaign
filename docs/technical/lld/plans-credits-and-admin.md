@@ -45,7 +45,7 @@ A model with no charge set uses no credits; the Language model card in the conso
 | `credits.py::credits_for(cost_micro_usd, credit_value_micro_usd)` | function | A call's dollar cost as milli-credits, rounded up; 0 for a free call |
 | `credits.py::llm_credits(input_tokens, output_tokens, per_million_in, per_million_out)` | function | A model call's milli-credits at its charge, rounded up |
 | `entitlements.py::Plan` | dataclass | `monthly_credits` (None: unlimited), `seats`, `mailboxes`, `active_campaigns`, `max_leads_per_run`, `max_prospect_budget_credits`, `features`, `access_days` |
-| `entitlements.py::FREE`, `STARTER`, `PRO`, `DEFAULT_PLANS` | `Plan` constants | 100, 2,000 and 10,000 AI credits a month; the catalog a fresh install starts with |
+| `entitlements.py::FREE`, `STARTER`, `PRO`, `DEFAULT_PLANS` | `Plan` constants | 50, 2,000 and 10,000 AI credits a month, none with an end date (`access_days` None; Free had 30 days before decision 111); the catalog a fresh install starts with |
 | `entitlements.py::UNLIMITED` | `Plan` constant | No limits; for workspaces with no plan row and the platform's own use |
 | `entitlements.py::Override` | dataclass | One customer-specific change: `monthly_credits`, `seats`, `mailboxes`, `active_campaigns`, `max_leads_per_run`, `max_prospect_budget`, `feature.<name>` |
 | `entitlements.py::Grant` | dataclass | Extra AI credits, added to each period's allowance while active; `step` is set only on grants made before migration 0029 |
@@ -68,6 +68,8 @@ flowchart LR
     Status["WorkspaceStatus +<br/>access_until"] --> Q
     Q --> Quota["Quota: credits left,<br/>AccessLevel, engine"]
 ```
+
+Welcome credits (decision 111): `services/workspaces.py::create_workspace` adds a 500-credit grant ("Welcome credits", `domain/credits.py::WELCOME_CREDITS`, ending `WELCOME_DAYS` later) with the workspace, once per person: `AuditRepository.exists("welcome_credits_granted", "user", user_id)` is the check, and the audit row survives deletion. `IdentityService._start_workspace` passes the person; `create_customer` (staff invite) passes `welcome_new_person`; the seed and scripts give none. After expiry `Grant.active` is false, so the allowance falls back to the plan's monthly credits (Free: 50 in code).
 
 A grant adds its credits to every period while it is active, so the console defaults a grant's expiry to the end of the current period ("this month only").
 

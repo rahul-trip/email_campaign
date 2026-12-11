@@ -218,7 +218,7 @@ def test_settings_saved_before_ai_credits_are_read_in_credits() -> None:
             "vendor_caps": {"hunter": 20_000_000},
         }
     )  # fmt: skip
-    assert old.plan("free").monthly_credits == 100  # the default for the plan
+    assert old.plan("free").monthly_credits == 50  # the default for the plan
     assert old.plan("free").max_prospect_budget_credits == 50  # $0.50 at a cent a credit
     assert old.vendor_caps == {"hunter": 2000}  # $20 at a cent a credit
 

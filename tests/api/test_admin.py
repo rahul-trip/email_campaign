@@ -117,9 +117,9 @@ def test_the_overview_and_customer_list_show_use_without_any_lead_content(
     [row] = [c for c in staff.get("/api/admin/customers").json() if c["id"] == free.workspace_id]
     credits = row["credits"]
     assert (credits["plan_monthly"], credits["used_milli"], credits["remaining_milli"]) == (
-        100,
+        50,
         90_000,
-        10_000,
+        0,
     )
     assert row["cost_micro_usd"] == 900_000
     assert row["plan_code"] == "free" and row["access"] == "full" and row["near_limit"] is True
@@ -203,7 +203,7 @@ def test_overrides_change_the_monthly_credits_at_once_and_unlimited_is_a_value(
     assert api.get("/api/usage").json()["seats"] is None
     ids = {o["key"]: o["id"] for o in detail["overrides"]}
     staff.delete(f"{base}/overrides/{ids['monthly_credits']}")
-    assert api.get("/api/usage").json()["credits"]["monthly"] == 100
+    assert api.get("/api/usage").json()["credits"]["monthly"] == 50
     for old in ("limit.manual", "limit.nonsense"):  # per-step limits are gone
         assert staff.put(f"{base}/overrides", json={"key": old, "value": 1}).status_code == 422
     assert staff.put(f"{base}/overrides", json={"key": "seats", "value": -1}).status_code == 422
@@ -436,7 +436,7 @@ def test_superadmins_edit_plans_with_a_version_check_and_choose_the_default(
     assert [p["code"] for p in catalog["plans"]] == ["free", "starter", "pro"]
     assert catalog["default_plan"] == "free" and catalog["can_edit"] is True
     free_plan = catalog["plans"][0]
-    assert free_plan["monthly_credits"] == 100 and free_plan["customers"] == 1
+    assert free_plan["monthly_credits"] == 50 and free_plan["customers"] == 1
     body = {"name": "Pro", "monthly_credits": 25_000, "seats": 10, "mailboxes": 5,
             "active_campaigns": None, "features": ["discovery", "directory_bypass"],
             "max_prospect_budget_credits": 100, "access_days": None,
@@ -730,7 +730,7 @@ def test_staff_see_how_a_new_customer_is_getting_on_as_counts_only(
         0, 0, 0, 0,
     )  # fmt: skip
     assert 0 <= before["setup_done"] <= before["setup_total"] and before["setup_total"] >= 5
-    assert before["credits_remaining_milli"] == 100_000  # the free plan's 100, none used
+    assert before["credits_remaining_milli"] == 50_000  # the free plan's 50, none used
     assert before["stage"] in ("day0", "day1", "day3", "day5")
     assert before["last_active"]  # the workspace admin signed in
 
@@ -748,7 +748,7 @@ def test_staff_see_how_a_new_customer_is_getting_on_as_counts_only(
     after = staff.get(url).json()
     assert after["leads"] == 3 and after["candidates"] == 1
     assert after["first_run_at"] and after["first_run_status"] in ("queued", "running")
-    assert after["credits_remaining_milli"] == 90_000
+    assert after["credits_remaining_milli"] == 40_000
     text = str(after)
     for secret in ("lead0.com", "found.example", "Found Ltd", ADMIN):
         assert secret not in text  # counts and times, never names, addresses or websites

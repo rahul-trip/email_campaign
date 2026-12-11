@@ -29,6 +29,12 @@ from outbound.domain.enums import LeadChargePart
 
 MILLI = 1000
 
+# Decision 111: every new person's first workspace gets these, once, expiring a month later.
+WELCOME_CREDITS = 500
+WELCOME_DAYS = 30
+WELCOME_NOTE = "Welcome credits"
+WELCOME_ACTION = "welcome_credits_granted"
+
 # The flat price of a lead, in whole AI credits (ADR 0045). A lead pays each part at most once.
 RESEARCHED_CREDITS = 4  # research done, whatever it found
 REACHED_CREDITS = 6  # its first email draft or LinkedIn message: 10 in all

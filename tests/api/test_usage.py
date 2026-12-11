@@ -57,11 +57,11 @@ def test_usage_shows_the_plan_its_ai_credits_and_when_they_renew(api: Api, free:
     body = api.get("/api/usage").json()
     assert (body["plan_code"], body["access"], body["engine"]) == ("free", "full", True)
     assert body["credits"] == {
-        "monthly": 100,
+        "monthly": 50,
         "granted": 50,
-        "allowance": 150,
+        "allowance": 100,
         "used_milli": 24_500,
-        "remaining_milli": 125_500,
+        "remaining_milli": 75_500,
     }
     assert [(g["amount"], g["step"]) for g in body["grants"]] == [(50, None)]
     assert body["period_end"] > body["period_start"] and body["access_until"]
