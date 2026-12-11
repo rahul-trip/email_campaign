@@ -10,7 +10,7 @@ test("the brief draft shows a thinking button only while it waits", { tag: ["@th
     await route.fulfill({ status: 422, contentType: "application/json", body: '{"detail":"no"}' });
   });
   await page.goto("/w/default/campaigns");
-  const draft = page.getByRole("button", { name: /Draft it|Regenerate brief/ }).first();
+  const draft = page.getByRole("button", { name: /^(Draft it|Regenerate brief)$/ }).first();
   await draft.click();
   await expect(draft).toHaveAttribute("aria-busy", "true");
   await expect(draft.locator("[data-thinking-dots=moving]")).toBeVisible();
@@ -24,7 +24,7 @@ test("reduced motion shows still dots", { tag: ["@thinking"] }, async ({ page })
   await signIn(page);
   await page.route(/\/brief\/regenerate$/, () => {});
   await page.goto("/w/default/campaigns");
-  const draft = page.getByRole("button", { name: /Draft it|Regenerate brief/ }).first();
+  const draft = page.getByRole("button", { name: /^(Draft it|Regenerate brief)$/ }).first();
   await draft.click();
   await expect(draft.locator("[data-thinking-dots=still]")).toBeVisible();
   await expect(draft.locator(".animate-think-dot")).toHaveCount(0);
