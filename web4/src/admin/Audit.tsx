@@ -18,11 +18,13 @@ const PRESETS = [
 ] as const;
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Where a workspace change came from (the web app or a chat app), when the entry says. */
+const channelOf = (data: unknown): string => (data && typeof data === "object" ? String((data as Record<string, unknown>).channel ?? "") : "");
 /** What an entry recorded, when it has no before/after table: each value in words, request ids left out. */
 const recorded = (data: unknown): [string, string][] =>
   data && typeof data === "object"
     ? Object.entries(data as Record<string, unknown>)
-        .filter(([k, v]) => k !== "request_id" && k !== "changes" && v !== null && v !== "")
+        .filter(([k, v]) => !["request_id", "changes", "channel"].includes(k) && v !== null && v !== "")
         .map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)])
     : [];
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
@@ -255,6 +257,7 @@ function EntryRow({ r, open, onToggle }: { r: Row; open: boolean; onToggle: () =
               {r.target_type && (<><dt className="text-muted">Target</dt><dd>{r.target_type} {r.target_id}</dd></>)}
               <dt className="text-muted">Time</dt><dd>{at.toISOString().replace("T", " ").slice(0, 19)} UTC</dd>
               <dt className="text-muted">Entry</dt><dd className="font-mono">{r.id.slice(-8)}</dd>
+              {channelOf(r.data) && (<><dt className="text-muted">Channel</dt><dd>{channelOf(r.data) === "mcp" ? "Chat app" : "Web app"}</dd></>)}
               {(r.changes ?? []).length === 0 &&
                 recorded(r.data).map(([k, v]) => (
                   <Fragment key={k}><dt className="text-muted">{k.replaceAll("_", " ")}</dt><dd className="break-words">{v}</dd></Fragment>
