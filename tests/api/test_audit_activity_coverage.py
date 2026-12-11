@@ -85,7 +85,9 @@ def test_changing_workspace_settings_records_field_names_and_plain_values(
     assert api.put("/api/settings/workspace", json={"few_shot_examples": 2}).status_code == 200
     [row] = audit(app, "workspace_settings_changed")
     assert row["data"]["fields"] == ["few_shot_examples"]
-    assert row["data"]["values"] == {"few_shot_examples": 2}
+    [changed] = row["data"]["changes"]
+    assert changed["field"] == "few_shot_examples" and changed["after"] == 2
+    assert changed["before"] != 2
     [event] = activity(app, "workspace_settings_changed")
     assert event["properties"]["fields"] == ["few_shot_examples"]
 

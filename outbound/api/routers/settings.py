@@ -22,6 +22,7 @@ from outbound.api.schemas import (
     WorkspaceSettingsIn,
 )
 from outbound.domain import activity as act
+from outbound.domain.audit import change
 from outbound.domain.brief import Brief, contradictions
 from outbound.domain.brief import gaps as brief_gaps
 from outbound.domain.entities import Campaign
@@ -195,15 +196,23 @@ def update_workspace_settings(
     ):
         if changes.get(name, "") is None:
             changes.pop(name)
+    before = svc.settings.workspace_settings()
     saved = svc.settings.update_workspace_settings(changes)
     fields = sorted(changes)
     record_activity(svc, act.WORKSPACE_SETTINGS_CHANGED, ActivityCategory.ACCOUNT, fields=fields)
+    # Before and after for the audit page; only plain values (no lists, no text a person wrote).
+    plain = (bool, int, float, type(None))
     record_audit(
         svc,
         "workspace_settings_changed",
         fields=fields,
-        values={k: v for k, v in changes.items() if isinstance(v, bool | int)},
-    )
+        changes=[
+            change(name, before.get(name), saved.get(name, value))
+            for name, value in sorted(changes.items())
+            if isinstance(value, plain) and isinstance(before.get(name), plain)
+            and before.get(name) != saved.get(name, value)
+        ],
+    )  # fmt: skip
     return saved
 
 
