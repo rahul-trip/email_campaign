@@ -1281,12 +1281,18 @@ class IdentityUnitOfWork:
             select(WorkspaceRow.status).where(WorkspaceRow.id == workspace_id)
         ).one_or_none()
 
-    def workspace_last_used(self, workspace_id: str) -> datetime | None:
-        """When a person last used the workspace, read in the same transaction as the status
-        (the key is already set to this workspace)."""
-        return self.session.scalars(
-            select(WorkspaceRow.last_used_at).where(WorkspaceRow.id == workspace_id)
+    def workspace_status_and_use(
+        self, workspace_id: str
+    ) -> tuple[WorkspaceStatus | None, datetime | None]:
+        """The status of one workspace and when a person last used it, in one statement (each
+        request's sign-in check reads both); ``(None, None)`` if there is no such workspace."""
+        bind_workspace(self.session, workspace_id)
+        row = self.session.execute(
+            select(WorkspaceRow.status, WorkspaceRow.last_used_at).where(
+                WorkspaceRow.id == workspace_id
+            )
         ).one_or_none()
+        return (row[0], row[1]) if row else (None, None)
 
     def workspace_kind(self, workspace_id: str) -> WorkspaceKind | None:
         """The kind of one workspace, or None if there is none (for the activity log)."""

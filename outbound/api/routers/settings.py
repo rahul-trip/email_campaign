@@ -200,8 +200,7 @@ def update_workspace_settings(
     "/campaigns", response_model=list[CampaignOut], dependencies=[Depends(require(P.SETTINGS_READ))]
 )
 def campaigns(svc: Annotated[Services, Depends(services)]) -> list[CampaignOut]:
-    found, kind, track = svc.settings.campaigns_with_kind()
-    stamp = svc.settings.profile_stamp()
+    found, kind, track, stamp = svc.settings.campaigns_with_kind()
     return [_campaign(c, kind, track, stamp) for c in found]
 
 

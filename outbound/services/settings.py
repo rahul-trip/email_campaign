@@ -457,14 +457,16 @@ class SettingsService:
         with self._uow(self._workspace_id) as uow:
             return uow.campaigns.all()
 
-    def campaigns_with_kind(self) -> tuple[list[Campaign], WorkspaceKind | None, Track]:
-        """The campaigns, the workspace's kind (for the words they are shown in) and a job
-        seeker's track (for what is weak in their job titles), one read."""
+    def campaigns_with_kind(self) -> tuple[list[Campaign], WorkspaceKind | None, Track, str]:
+        """The campaigns, the workspace's kind (for the words they are shown in), a job
+        seeker's track (for what is weak in their job titles) and the profile's stamp (to tell
+        a brief drafted from an older profile), one read."""
         with self._uow(self._workspace_id) as uow:
             workspace = uow.workspace()
             if workspace is None:
-                return uow.campaigns.all(), None, Track.ENGINEERING
-            return uow.campaigns.all(), workspace.kind, track_of(workspace.sender_profile)
+                return uow.campaigns.all(), None, Track.ENGINEERING, profile_stamp({})
+            profile = workspace.sender_profile
+            return uow.campaigns.all(), workspace.kind, track_of(profile), profile_stamp(profile)
 
     def profile_stamp(self) -> str:
         """The stamp of the sender profile as it is now (what a brief is drafted from)."""

@@ -328,8 +328,8 @@ class IdentityService:
                 m.workspace_id == target for m in memberships
             )
             if target and len(target) <= MAX_WORKSPACE_ID and may_look:
-                status = ids.workspace_status(target)
-                check = WorkspaceCheck(target, status, ids.workspace_last_used(target))
+                status, used = ids.workspace_status_and_use(target)
+                check = WorkspaceCheck(target, status, used)
         return CurrentUser(user, session.id, memberships, check)
 
     def logout(self, token: str | None) -> None:
