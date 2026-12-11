@@ -531,7 +531,7 @@ The corporate lints ran only when a note was written, so older notes showed "All
 
 ## Closed entries
 
-### R-108 · P2 · Correctness: Activity insights refused old time-zone names — fixed 2026-12-11
+### R-110 · P2 · Correctness: Activity insights refused old time-zone names — fixed 2026-12-11
 
 - **What:** the staff Activity page sends the browser's zone as `tz`. Chrome reports India as `Asia/Calcutta`, an old alias that the slim image's system zone files leave out (Debian moved aliases to `tzdata-legacy`). `GET /api/admin/activity/insights` therefore answered 422 "Unknown time zone" in production, and the Insights section failed to load. It passed locally because macOS ships every alias.
 - **Fix:** the `tzdata` package is a runtime dependency (`pyproject.toml`), so `zoneinfo` finds every IANA name and alias whatever the image holds. `tests/api/test_activity_insights.py::test_old_zone_names_browsers_send_are_accepted` checks that the package is installed and that the alias is accepted.
