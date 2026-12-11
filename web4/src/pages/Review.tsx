@@ -65,20 +65,37 @@ export function ReviewPage() {
 
   // Best fit first (hot ones lead a tie); drafts skipped for now sink to the end.
   // A note sent back to be written again stays in the list as "Rewriting…" until its new draft arrives.
+  // The server lists the rewrites still in flight, so a reload or another tab keeps them too.
   const [rewriting, setRewriting] = useState<ReviewItem[]>([]);
+  const [stopped, setStopped] = useState<string[]>([]);
+  const inFlight = useQuery({
+    queryKey: ["review", "rewriting"],
+    queryFn: () => ok(client.GET("/api/review/rewriting")),
+    ...poll.lists,
+  });
+  const sentBack = useMemo(() => {
+    const seen = new Set<string>();
+    return [...rewriting, ...(inFlight.data ?? [])].filter((r) => {
+      if (stopped.includes(r.message.id) || seen.has(r.message.id)) return false;
+      seen.add(r.message.id);
+      return true;
+    });
+  }, [rewriting, inFlight.data, stopped]);
   const waiting = useMemo(() => {
     // Kept until the queue holds a different note for the company: its new draft, or the earlier note restored.
     const here = new Map((queue.data ?? []).map((i) => [i.company.id, i.message.id]));
-    return rewriting.filter((r) => here.get(r.company.id) === undefined || here.get(r.company.id) === r.message.id);
-  }, [rewriting, queue.data]);
+    return sentBack.filter((r) => here.get(r.company.id) === undefined || here.get(r.company.id) === r.message.id);
+  }, [sentBack, queue.data]);
   useEffect(() => {
     // The new note (or the earlier one, restored) arrived: the selection follows it, not the list's top.
-    const done = rewriting.filter((r) => !waiting.includes(r));
+    const done = sentBack.filter((r) => !waiting.includes(r));
     if (!done.length) return;
     const gone = done.find((r) => r.message.id === message);
     const next = gone && (queue.data ?? []).find((i) => i.company.id === gone.company.id);
     if (next) pick(next.message.id);
-    setRewriting((all) => all.filter((r) => waiting.includes(r)));
+    const ids = new Set(done.map((r) => r.message.id));
+    if (rewriting.some((r) => ids.has(r.message.id))) setRewriting((all) => all.filter((r) => !ids.has(r.message.id)));
+    if (inFlight.data?.some((r) => ids.has(r.message.id))) void inFlight.refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting]);
   const items = useMemo(
@@ -160,7 +177,10 @@ export function ReviewPage() {
     : undefined;
 
   const panel = current && waiting.some((r) => r.message.id === current.message.id) ? (
-    <RewritingNote name={current.company.name ?? current.company.domain} onCancel={() => setRewriting((all) => all.filter((r) => r.message.id !== current.message.id))} />
+    <RewritingNote name={current.company.name ?? current.company.domain} onCancel={() => {
+        setStopped((all) => [...all, current.message.id]);
+        setRewriting((all) => all.filter((r) => r.message.id !== current.message.id));
+      }} />
   ) : current && (
     <DraftPanel
       key={current.message.id}

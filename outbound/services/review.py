@@ -368,6 +368,13 @@ class ReviewService:
             except KeyError as missing:  # a row the message points at is gone
                 raise NotFound(f"waiting email refers to a missing row {missing}") from None
 
+    def rewriting(self) -> list[QueueItem]:
+        """The notes a person sent back to be written again whose new draft has not come yet,
+        each shown with its earlier text. Review keeps them on screen as "Rewriting" across a
+        reload; once the new draft (or the earlier note, restored) is waiting, it leaves here."""
+        with self._uow(self._workspace_id) as uow:
+            return [self._item(uow, m) for m in uow.messages.rewrites_waiting()]
+
     def resolve(self, ref: str) -> str:
         """A full message id, or a unique start of one, from what the operator typed."""
         with self._uow(self._workspace_id) as uow:

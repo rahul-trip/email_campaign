@@ -88,6 +88,15 @@ def queue(
 
 
 @router.get(
+    "/rewriting", response_model=list[ReviewItemOut], dependencies=[Depends(require(P.REVIEW_READ))]
+)
+def rewriting(svc: Annotated[Services, Depends(services)]) -> list[ReviewItemOut]:
+    """Notes sent back to be written again whose new draft has not come yet, with their earlier
+    text (slim, like the queue). Review shows them as "Rewriting" until the new draft arrives."""
+    return [_item(svc, i, slim=True) for i in svc.review.rewriting()]
+
+
+@router.get(
     "/{message_id}", response_model=ReviewDetailOut, dependencies=[Depends(require(P.REVIEW_READ))]
 )
 def show(message_id: str, svc: Annotated[Services, Depends(services)]) -> ReviewDetailOut:

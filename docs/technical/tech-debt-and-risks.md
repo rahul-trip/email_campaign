@@ -470,6 +470,7 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Risk:** a rewrite cancels the waiting note and sends the lead back to the copy step. If the worker restarted or the writer failed, the lead stayed at `email_ready` with no draft (live run 10, bug 31).
 - **Mitigation:** the earlier note is never changed. `outbound/runner/runner.py::Runner._restore_rewrite` writes it back as a new waiting draft, flagged *The rewrite did not finish; your earlier note is kept*, when the copy stage fails; `Runner.recover_stale_rewrites` (every tick) does the same for a rewrite asked more than 20 minutes ago (`messages.rewrite_asked_at`, `MessageRepository.restore_rewritten`).
 - **Next:** none known; the restored note is flagged, and a person may ask again.
+- **Fixed 2026-12-11 (bug 34):** the *Rewriting* state lived only in the open page, so a reload hid a note being rewritten until its new draft came. `GET /api/review/rewriting` (`outbound/services/review.py::ReviewService.rewriting`, `outbound/db/repositories/messages.py::MessageRepository.rewrites_waiting`) lists them and `web4/src/pages/Review.tsx::ReviewPage` merges them into the queue.
 ### R-93 · P3 · Operations: no service worker yet, so no installable app or offline shell — open
 
 - **Risk:** a PWA is queued but nothing registers a service worker (`web4/` has none); phones get the plain site.

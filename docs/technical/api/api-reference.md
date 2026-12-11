@@ -204,6 +204,7 @@ Behind `require_platform`, never a workspace permission — see [identity and ac
 | Method and path | Auth | Request | Response | Errors | Calls |
 |---|---|---|---|---|---|
 | `GET /api/review` | login | query `limit` (1 to 100, default 100), `best` (best-fitting lead first instead of oldest first), `slim` (leave out each lead's research record) | 200 `list[ReviewItemOut]` (message, company, contact, `flagged`, `skips`) | 422 for a `limit` outside 1 to 100 | `ReviewService.queue` |
+| `GET /api/review/rewriting` | login | — | 200 `list[ReviewItemOut]` (slim): notes sent back to be written again whose new draft has not come yet, with their earlier text; Review shows them as *Rewriting* across a reload | — | `ReviewService.rewriting` |
 | `GET /api/review/{message_id}` | login | — | 200 `ReviewDetailOut` (item, notes) | — | `ReviewService.show` |
 | `POST /api/review/{message_id}/approve` | login + CSRF | `ApproveIn {edited_body?, row_version?, acknowledge_skips}` | 200 `MessageOut` | 409 `version_conflict`; 409 `action_not_allowed` (skips not acknowledged, address suppressed, footer removed, already reviewed); 422 `invalid_page`, field `private_term`, when the page to be published says a private term | `ReviewService.approve` |
 | `POST /api/review/{message_id}/check` | login + CSRF | `CheckIn {body}` | 200 `CheckOut {passes, reasons[]}` (reasons in plain words) | 404 | `ReviewService::check_text`; re-runs the corporate note checks on a person's edited text; saves and refuses nothing; Approve is what is gated |

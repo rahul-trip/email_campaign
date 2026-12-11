@@ -1122,6 +1122,10 @@ def test_an_email_can_be_thrown_away_and_written_again_to_the_same_person(
     moved = api.post(f"/api/review/{mid}/rewrite")
     assert moved.status_code == 200 and moved.json()["status"] == "email_ready"
     assert api.get("/api/review").json() == []  # nothing is waiting for review any more
+    # ...but Review still shows it as "Rewriting" after a reload, with its earlier text
+    (rewriting,) = api.get("/api/review/rewriting").json()
+    assert rewriting["message"]["id"] == mid and rewriting["company"]["id"] == cid
+    assert rewriting["company"]["research"] is None  # slim, like the queue
     lead = api.get(f"/api/companies/{cid}").json()
     assert [m["state"] for m in lead["messages"]] == ["cancelled"]
     assert lead["contacts"][0]["full_name"] == "Jane Doe"  # still the same person
