@@ -580,6 +580,81 @@ def test_the_audit_log_filters_and_exports_without_formula_injection(
     assert "'=HYPERLINK" in csv_text.text and ",=HYPERLINK" not in csv_text.text
 
 
+def _seed_audit(services: Services, actor: str | None) -> None:
+    with services.container.identity() as ids:
+        ids.audit.record(
+            "plan_changed", actor_user_id=actor, workspace_id=services.workspace_id,
+            data={"changes": [{"field": "plan", "before": "free", "after": "pro"}]},
+        )  # fmt: skip
+        ids.audit.record("user_deleted", actor_user_id=actor, note="Gone after a request")
+        ids.audit.record("totally_new_action", actor_user_id="deleted-user-id", note="odd")
+        ids.commit()
+
+
+def test_the_audit_page_searches_filters_pages_and_counts(
+    api: Api, staff: Api, free: Services
+) -> None:
+    staff.patch(f"/api/admin/customers/{free.workspace_id}/plan", json={"plan": "unlimited"})
+    _seed_audit(free, None)
+    page = staff.get("/api/admin/audit/page").json()
+    assert page["total"] == len(page["items"]) >= 3 and page["offset"] == 0
+    assert page["counts"]["destructive"] >= 1 and page["counts"]["other"] >= 1
+    by = {e["action"]: e for e in page["items"]}
+    plan = next(
+        e
+        for e in page["items"]
+        if e["action"] == "plan_changed" and e["changes"][0]["after"] == "Pro"
+    )
+    assert plan["category"] == "plans_credits" and plan["summary"]
+    assert plan["changes"] == [{"field": "plan", "label": "Plan", "before": "Free", "after": "Pro"}]
+    assert by["user_deleted"]["destructive"] is True
+    # No workspace gives a null customer; a deleted actor keeps empty names.
+    assert by["user_deleted"]["workspace_id"] is None and by["user_deleted"]["workspace"] == ""
+    assert by["totally_new_action"]["actor"] == "" and by["totally_new_action"]["actor_name"] == ""
+    # Search: the note, never the data.
+    assert [
+        e["action"] for e in staff.get("/api/admin/audit/page?q=gone after").json()["items"]
+    ] == ["user_deleted"]
+    # data is never searched: "pro" is only in a change value.
+    assert staff.get("/api/admin/audit/page?q=pro").json()["total"] == 0
+    # Category: counts ignore the category filter; "other" includes uncatalogued actions.
+    only = staff.get("/api/admin/audit/page?category=other").json()
+    assert "totally_new_action" in {e["action"] for e in only["items"]}
+    assert only["counts"] == staff.get("/api/admin/audit/page").json()["counts"]
+    destructive = staff.get("/api/admin/audit/page?category=destructive").json()
+    assert destructive["total"] and all(e["destructive"] for e in destructive["items"])
+    # Paging.
+    first = staff.get("/api/admin/audit/page?limit=1").json()
+    second = staff.get("/api/admin/audit/page?limit=1&offset=1").json()
+    assert first["total"] == page["total"] and len(first["items"]) == 1
+    assert first["items"][0]["id"] != second["items"][0]["id"]
+    # A date-only until is inclusive of that day; the day before excludes today.
+    today = datetime.now(UTC).date()
+    assert staff.get(f"/api/admin/audit/page?until={today}").json()["total"] == page["total"]
+    before = today - timedelta(days=1)
+    assert staff.get(f"/api/admin/audit/page?until={before}").json()["total"] == 0
+    # Customer filter, facets.
+    mine = staff.get(f"/api/admin/audit/page?workspace_id={free.workspace_id}").json()
+    assert 0 < mine["total"] < page["total"]
+    facets = staff.get("/api/admin/audit/facets").json()
+    assert any(c["id"] == free.workspace_id for c in facets["customers"])
+    assert any(a["email"] == STAFF for a in facets["actors"])
+    assert facets["categories"][0] == ["destructive", "Destructive"]
+    assert api.get("/api/admin/audit/page").status_code in (401, 403)
+
+
+def test_the_audit_csv_takes_the_page_filters_and_writes_json_details(
+    staff: Api, free: Services
+) -> None:
+    _seed_audit(free, None)
+    text = staff.get("/api/admin/audit.csv?category=destructive&q=gone").text
+    header, *rows = text.strip().splitlines()
+    assert header.startswith("time,who,customer,action,summary,category")
+    assert len(rows) == 1 and "user_deleted" in rows[0]
+    plan = staff.get(f"/api/admin/audit.csv?workspace_id={free.workspace_id}&q=plan_changed").text
+    assert '""field"": ""plan""' in plan
+
+
 # ---- a customer's people and mailboxes
 
 

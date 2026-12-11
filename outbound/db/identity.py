@@ -765,6 +765,131 @@ class AuditRepository:
             for row in self._session.scalars(stmt.limit(limit))
         ]
 
+    # -- the staff audit page: one filter set for the list, the total, the counts and the CSV
+
+    def _filtered(
+        self,
+        *,
+        q: str | None,
+        actions: frozenset[str] | None,
+        or_unknown: frozenset[str] | None,
+        actor_user_id: str | None,
+        workspace_id: str | None,
+        since: datetime | None,
+        until: datetime | None,
+    ) -> Any:
+        """``select(AuditRow, actor email, actor name, workspace name, workspace slug)`` with
+        every filter given applied. ``or_unknown``: also match any action not in this set."""
+        stmt = (
+            select(AuditRow, UserRow.email, UserRow.name, WorkspaceRow.name, WorkspaceRow.slug)
+            .outerjoin(UserRow, UserRow.id == AuditRow.actor_user_id)
+            .outerjoin(WorkspaceRow, WorkspaceRow.id == AuditRow.workspace_id)
+        )
+        if q and q.strip():
+            needle = q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            like = f"%{needle}%"
+            stmt = stmt.where(
+                or_(
+                    func.lower(AuditRow.action).like(like, escape="\\"),
+                    func.lower(func.coalesce(AuditRow.note, "")).like(like, escape="\\"),
+                    func.lower(func.coalesce(UserRow.email, "")).like(like, escape="\\"),
+                    func.lower(func.coalesce(UserRow.name, "")).like(like, escape="\\"),
+                    func.lower(func.coalesce(WorkspaceRow.name, "")).like(like, escape="\\"),
+                )
+            )
+        if actions is not None:
+            cond: Any = AuditRow.action.in_(sorted(actions))
+            if or_unknown is not None:
+                cond = or_(cond, AuditRow.action.not_in(sorted(or_unknown)))
+            stmt = stmt.where(cond)
+        if actor_user_id is not None:
+            stmt = stmt.where(AuditRow.actor_user_id == actor_user_id)
+        if workspace_id is not None:
+            stmt = stmt.where(AuditRow.workspace_id == workspace_id)
+        if since is not None:
+            stmt = stmt.where(AuditRow.created_at >= since)
+        if until is not None:
+            stmt = stmt.where(AuditRow.created_at < until)  # exclusive
+        return stmt
+
+    def search(
+        self,
+        *,
+        q: str | None = None,
+        actions: frozenset[str] | None = None,
+        or_unknown: frozenset[str] | None = None,
+        actor_user_id: str | None = None,
+        workspace_id: str | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        offset: int = 0,
+        limit: int = 50,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """A page of entries, newest first, and how many match in all."""
+        stmt = self._filtered(
+            q=q, actions=actions, or_unknown=or_unknown, actor_user_id=actor_user_id,
+            workspace_id=workspace_id, since=since, until=until,
+        )  # fmt: skip
+        total = self._session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+        page = stmt.order_by(AuditRow.created_at.desc(), AuditRow.id.desc()).offset(offset)
+        rows = [
+            {
+                "id": row.id,
+                "at": row.created_at,
+                "actor_user_id": row.actor_user_id,
+                "actor": email or "",
+                "actor_name": name or "",
+                "workspace_id": row.workspace_id,
+                "workspace": ws_name or "",
+                "workspace_slug": slug,
+                "action": row.action,
+                "target_type": row.target_type,
+                "target_id": row.target_id,
+                "note": row.note,
+                "data": row.data,
+            }
+            for row, email, name, ws_name, slug in self._session.execute(page.limit(limit))
+        ]
+        return rows, int(total)
+
+    def action_counts(
+        self,
+        *,
+        q: str | None = None,
+        actor_user_id: str | None = None,
+        workspace_id: str | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+    ) -> dict[str, int]:
+        """Entries per action under the filters (the caller groups them into chips)."""
+        stmt = self._filtered(
+            q=q, actions=None, or_unknown=None, actor_user_id=actor_user_id,
+            workspace_id=workspace_id, since=since, until=until,
+        )  # fmt: skip
+        sub = stmt.subquery()
+        rows = self._session.execute(select(sub.c.action, func.count()).group_by(sub.c.action))
+        return {action: int(n) for action, n in rows}
+
+    def facets(self) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+        """Who has acted (id, name, email) and which customers have entries (id, name)."""
+        actors = [
+            {"id": uid, "name": name or "", "email": email}
+            for uid, name, email in self._session.execute(
+                select(UserRow.id, UserRow.name, UserRow.email)
+                .where(UserRow.id.in_(select(AuditRow.actor_user_id).distinct()))
+                .order_by(UserRow.name, UserRow.email)
+            )
+        ]
+        customers = [
+            {"id": wid, "name": name}
+            for wid, name in self._session.execute(
+                select(WorkspaceRow.id, WorkspaceRow.name)
+                .where(WorkspaceRow.id.in_(select(AuditRow.workspace_id).distinct()))
+                .order_by(WorkspaceRow.name)
+            )
+        ]
+        return actors, customers
+
 
 class JoinRequestRepository:
     def __init__(self, session: Session) -> None:

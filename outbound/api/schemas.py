@@ -2067,6 +2067,13 @@ class ActivitySummaryOut(Out):
     sources: list[ActivitySourceOut]
 
 
+class AuditChangeOut(Out):
+    field: str
+    label: str
+    before: str
+    after: str
+
+
 class AuditOut(Out):
     id: str
     at: datetime
@@ -2078,6 +2085,39 @@ class AuditOut(Out):
     target_id: str | None
     note: str | None
     data: dict[str, Any]
+    # Plain words for the staff page (all derived from `action` and `data`).
+    category: str = "other"
+    destructive: bool = False
+    summary: str = ""
+    changes: list[AuditChangeOut] = []
+    actor_user_id: str | None = None
+    actor_name: str = ""
+    workspace_slug: str | None = None
+
+
+class AuditPageOut(Out):
+    items: list[AuditOut]
+    total: int
+    offset: int
+    limit: int
+    counts: dict[str, int]  # per chip key, including "destructive"
+
+
+class AuditActorOut(Out):
+    id: str
+    name: str
+    email: str
+
+
+class AuditCustomerOut(Out):
+    id: str
+    name: str
+
+
+class AuditFacetsOut(Out):
+    actors: list[AuditActorOut]
+    customers: list[AuditCustomerOut]
+    categories: list[list[str]]  # [key, label] in chip order
 
 
 class CustomerDetailOut(Out):
