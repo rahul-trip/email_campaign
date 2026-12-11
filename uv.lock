@@ -1676,6 +1676,7 @@ dependencies = [
     { name = "tenacity" },
     { name = "tldextract" },
     { name = "typer" },
+    { name = "tzdata" },
     { name = "uuid-utils" },
     { name = "uvicorn" },
 ]
@@ -1723,6 +1724,7 @@ requires-dist = [
     { name = "tenacity", specifier = ">=8.2" },
     { name = "tldextract", specifier = ">=5.1" },
     { name = "typer", specifier = ">=0.12" },
+    { name = "tzdata", specifier = ">=2026.5" },
     { name = "uuid-utils", specifier = ">=0.9" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]

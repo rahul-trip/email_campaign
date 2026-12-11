@@ -126,6 +126,18 @@ def test_insights_validate_window_and_zone(app: FastAPI, api: Api, staff: Api, w
     assert staff.get("/api/admin/activity/insights?kind=nope").status_code == 422
 
 
+def test_old_zone_names_browsers_send_are_accepted(
+    app: FastAPI, api: Api, staff: Api, ws: str
+) -> None:
+    """Chrome reports India as ``Asia/Calcutta``. The slim image's system zones lack such
+    old aliases, so the ``tzdata`` package must ship with the app (it has them all)."""
+    import importlib.resources
+
+    assert importlib.resources.files("tzdata.zoneinfo").joinpath("Asia/Calcutta").is_file()
+    for zone in ("Asia/Calcutta", "Asia/Kolkata", "US/Eastern"):
+        assert staff.get(f"/api/admin/activity/insights?days=7&tz={zone}").status_code == 200
+
+
 def test_insights_shape_and_staff_are_left_out(app: FastAPI, api: Api, staff: Api, ws: str) -> None:
     body = staff.get("/api/admin/activity/insights?days=7").json()
     assert len(body["trend"]) == 7 and len(body["channels"]) == 7
