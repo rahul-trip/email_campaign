@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Power } from "lucide-react";
-import { useState } from "react";
+import { Power, Search } from "lucide-react";
+import { useEffect, useState } from "react";
 import { client, ok, type Schemas } from "../api/client";
 import { ago, credits, usd, wholeCredits } from "../lib/format";
 import { DICTIONARY } from "../mode/dictionary";
 import { Button, Empty, PageHeader } from "../ui/core";
-import { Field, Input, Select } from "../ui/form";
+import { ChipToggle, Field, Input, Select } from "../ui/form";
 import { ConfirmDialog } from "../ui/overlay";
-import { A } from "./nav";
+import { A, useGo, useParam } from "./nav";
 import { Gate, KindBadge, KindOptions, Pill, PlanBadge, Problem, Section, Stat, Table, Td, Th, TypedConfirm, When, healthOf, type Kind } from "./kit";
 import { poll } from "../lib/poll";
 
@@ -178,10 +178,54 @@ function EngineCard({ part }: { part: "status" | "danger" }) {
   );
 }
 
-function WorkspacesTable({ rows }: { rows: Schemas["CustomerRowOut"][] }) {
+type WsRow = Schemas["CustomerRowOut"];
+/** Chips for the workspaces table: each says how many rows it would leave. */
+const WS_CHIPS: { key: string; label: string; test: (r: WsRow) => boolean }[] = [
+  { key: "problem", label: "Has a problem", test: (r) => healthOf(r).tone !== "good" },
+  { key: "seeker", label: DICTIONARY.job.name, test: (r) => r.kind === "job_seeker" },
+  { key: "seller", label: DICTIONARY.customer.name, test: (r) => r.kind === "seller" },
+  { key: "free", label: "Free", test: (r) => r.plan_code === "free" },
+  { key: "paid", label: "Paid plan", test: (r) => r.plan_code !== "free" },
+];
+
+function WorkspacesTable({ rows }: { rows: WsRow[] }) {
+  const go = useGo();
+  const [q, setQ] = useParam("ws_q");
+  const [show, setShow] = useParam("ws_show");
+  const [text, setText] = useState(q);
+  useEffect(() => setText(q), [q]);
+  useEffect(() => {
+    if (text === q) return;
+    const t = window.setTimeout(() => setQ(text), 300);
+    return () => window.clearTimeout(t);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName));
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        document.querySelector<HTMLInputElement>("input[data-workspace-search]")?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const live = rows.filter((r) => r.status !== "deleted");
-  // Problems first, then the most recently active.
-  const ranked = [...live].sort((a, b) => Number(healthOf(a).tone === "good") - Number(healthOf(b).tone === "good") || (b.last_active ?? "").localeCompare(a.last_active ?? "")).slice(0, 12);
+  const picked = show ? show.split(",").filter((k) => WS_CHIPS.some((f) => f.key === k)) : [];
+  const toggle = (key: string) => setShow((picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key]).join(","));
+  const needle = text.trim().toLowerCase();
+  const base = live.filter((r) => !needle || `${r.name} ${r.slug}`.toLowerCase().includes(needle));
+  const passes = (r: WsRow, keys: string[]) => keys.every((k) => WS_CHIPS.find((f) => f.key === k)!.test(r));
+  const matched = base.filter((r) => passes(r, picked));
+  const filtered = Boolean(needle || picked.length);
+  const clear = () => {
+    setText("");
+    setQ("");
+    setShow("");
+  };
+  // Problems first, then the most recently active; the filtered view is not capped at twelve.
+  const sorted = [...matched].sort((a, b) => Number(healthOf(a).tone === "good") - Number(healthOf(b).tone === "good") || (b.last_active ?? "").localeCompare(a.last_active ?? ""));
+  const ranked = filtered ? sorted : sorted.slice(0, 12);
   return (
     <section className="card min-w-0 overflow-hidden" aria-labelledby="workspaces">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
@@ -189,15 +233,53 @@ function WorkspacesTable({ rows }: { rows: Schemas["CustomerRowOut"][] }) {
           Workspaces
         </h2>
         <span className="flex flex-wrap items-center gap-3 text-small text-muted">
-          {live.length > 0 && <span className="tnum">Showing {ranked.length} of {live.length}</span>}
+          {live.length > 0 && <span className="tnum" role="status">Showing {ranked.length} of {filtered ? matched.length : live.length}</span>}
           <A to="/customers" className="font-semibold text-primary hover:underline">
             All customers
           </A>
         </span>
       </div>
+      {live.length > 0 && (
+        <div className="space-y-2 border-t border-line px-5 py-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+            <Input
+              data-workspace-search
+              type="search"
+              aria-label="Search workspaces"
+              value={text}
+              placeholder="Name or short name; Enter opens the only match"
+              title="Press / to search from anywhere on the page"
+              className="pr-9 pl-9"
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setText("");
+                if (e.key === "Enter" && matched.length === 1) void go({ to: "/customers/$id", params: { id: matched[0]!.id } });
+              }}
+            />
+            <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded border border-line bg-surface-2 px-1.5 font-mono text-label text-muted">/</kbd>
+          </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Show only">
+            {WS_CHIPS.map((f) => {
+              const on = picked.includes(f.key);
+              const count = base.filter((r) => passes(r, on ? picked : [...picked, f.key])).length;
+              return (
+                <ChipToggle key={f.key} picked={on} disabled={!on && count === 0} onToggle={() => toggle(f.key)}>
+                  {f.label} <span className="tnum text-muted">{count}</span>
+                </ChipToggle>
+              );
+            })}
+            {filtered && <Button variant="tertiary" size="sm" onClick={clear}>Clear filters</Button>}
+          </div>
+        </div>
+      )}
       {ranked.length === 0 ? (
         <div className="border-t border-line p-5">
-          <Empty title="No customers yet" action={<A to="/customers" className="font-semibold text-primary underline">Invite the first one</A>} />
+          {live.length === 0 ? (
+            <Empty title="No customers yet" action={<A to="/customers" className="font-semibold text-primary underline">Invite the first one</A>} />
+          ) : (
+            <Empty title="No workspace matches" action={<Button variant="secondary" onClick={clear}>Clear filters</Button>} />
+          )}
         </div>
       ) : (
         <Table className="relative rounded-none border-x-0 border-b-0">
