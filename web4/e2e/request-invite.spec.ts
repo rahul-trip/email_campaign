@@ -26,9 +26,9 @@ test("?kind=job pre-selects a job search, and the landing pages pass their kind 
   await expect(page.getByLabel(/Company website/)).toHaveCount(0);
 
   await page.goto("/welcome/customer");
-  await expect(page.locator("#hero").getByRole("link", { name: "Request an invite" })).toHaveAttribute("href", "/request-invite?kind=customer");
+  await expect(page.locator("#hero").getByRole("link", { name: "Request an invite" }).first()).toHaveAttribute("href", "/request-invite?kind=customer");
   await page.goto("/welcome/job");
-  await expect(page.locator("#hero").getByRole("link", { name: "Request an invite" })).toHaveAttribute("href", "/request-invite?kind=job");
+  await expect(page.locator("#hero").getByRole("link", { name: "Request an invite" }).first()).toHaveAttribute("href", "/request-invite?kind=job");
 });
 
 test("a field the server refuses shows its message by that field and takes the focus", { tag: ["@public"] }, async ({ page }) => {
