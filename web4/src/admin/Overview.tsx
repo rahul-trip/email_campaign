@@ -29,17 +29,6 @@ export function OverviewPage() {
           const waiting = attention.length + (requests.data?.length ?? 0);
           return (
             <div className="space-y-6">
-              <EngineCard />
-              <NoticeBoard />
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
-                <Stat label="Active workspaces" value={o.customers} hint={`${DICTIONARY.job.name} ${o.job_seekers ?? 0} · ${DICTIONARY.customer.name} ${o.sellers ?? 0}${o.expiring ? ` · ${o.expiring} end within 7 days` : ""}`} tone={o.expiring ? "attention" : undefined} />
-                {/* The server counts drafts made and credits used this month; it keeps no count of approvals today or of credits granted. */}
-                <Stat label="Drafts made this month" value={o.drafts_made.toLocaleString()} hint={`${o.leads_added.toLocaleString()} leads added`} />
-                <Stat label="Waiting on staff" value={waiting} hint={waiting ? "Requests, endings, mailboxes" : "Queue clear"} tone={waiting ? "attention" : undefined} />
-                <Stat label="AI credits used this month" value={credits(o.credits_milli, false)} hint={`Platform cost ${usd(o.cost_micro_usd)} (vendor bills)`} />
-                <Stat label="Waiting for credits" value={o.waiting.toLocaleString()} hint={o.waiting_customers === 1 ? "1 customer" : `${o.waiting_customers} customers`} tone={o.waiting ? "attention" : undefined} />
-              </div>
-              <RequestsCard requests={requests.data ?? []} />
               <Section title="Needs attention">
                 {attention.length === 0 ? (
                   <p className="text-body text-muted">Nothing needs you. Credit requests, access that is about to end and mailbox problems show here.</p>
@@ -61,6 +50,18 @@ export function OverviewPage() {
                   </ul>
                 )}
               </Section>
+              <EngineCard part="status" />
+              <WorkerCard worker={o.worker} />
+              <RequestsCard requests={requests.data ?? []} />
+              <NoticeBoard />
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+                <Stat label="Active workspaces" value={o.customers} hint={`${DICTIONARY.job.name} ${o.job_seekers ?? 0} · ${DICTIONARY.customer.name} ${o.sellers ?? 0}${o.expiring ? ` · ${o.expiring} end within 7 days` : ""}`} tone={o.expiring ? "attention" : undefined} />
+                {/* The server counts drafts made and credits used this month; it keeps no count of approvals today or of credits granted. */}
+                <Stat label="Drafts made this month" value={o.drafts_made.toLocaleString()} hint={`${o.leads_added.toLocaleString()} leads added`} />
+                <Stat label="Waiting on staff" value={waiting} hint={waiting ? "Requests, endings, mailboxes" : "Queue clear"} tone={waiting ? "attention" : undefined} />
+                <Stat label="AI credits used this month" value={credits(o.credits_milli, false)} hint={`Platform cost ${usd(o.cost_micro_usd)} (vendor bills)`} />
+                <Stat label="Waiting for credits" value={o.waiting.toLocaleString()} hint={o.waiting_customers === 1 ? "1 customer" : `${o.waiting_customers} customers`} tone={o.waiting ? "attention" : undefined} />
+              </div>
               <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
                 <WritingCard writing={o.writing} />
                 <ByVendorCard credits={o.credits_by_provider} cost={o.cost_by_provider} />
@@ -68,7 +69,6 @@ export function OverviewPage() {
               <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <Gate query={customers} rows={4}>{(rows) => <WorkspacesTable rows={rows} />}</Gate>
                 <div className="min-w-0 space-y-4">
-                  <WorkerCard worker={o.worker} />
                   <CapsCard />
                 </div>
               </div>
@@ -88,6 +88,7 @@ export function OverviewPage() {
                   </ul>
                 )}
               </Section>
+              <EngineCard part="danger" />
             </div>
           );
         }}
@@ -97,7 +98,7 @@ export function OverviewPage() {
 }
 
 /** The one place the engine is named for everyone: its real state, and the global stop. */
-function EngineCard() {
+function EngineCard({ part }: { part: "status" | "danger" }) {
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["admin", "settings"], queryFn: () => ok(client.GET("/api/admin/settings")) });
   const [asking, setAsking] = useState<"stop" | "start" | null>(null);
@@ -109,6 +110,39 @@ function EngineCard() {
     },
   });
   const stopped = settings.data?.kill_runs ?? false;
+  const dialogs = (
+    <>
+      {asking === "stop" && (
+        <TypedConfirm title="Stop the engine for everyone" typed="Stop the engine for everyone" confirmLabel="Stop the engine" busy={change.isPending} error={change.error} onCancel={() => setAsking(null)} onConfirm={() => change.mutate(true)}>
+          Every customer&rsquo;s research, email finding, writing and drafting stops at once. Leads are kept and continue when you start it again. To stop one customer only, suspend that customer on its page.
+        </TypedConfirm>
+      )}
+      <ConfirmDialog open={asking === "start"} title="Start the engine for everyone?" confirmLabel="Start the engine" busy={change.isPending} onCancel={() => setAsking(null)} onConfirm={() => change.mutate(false)}>
+        Work continues where it stopped for every customer whose own engine is on.
+        <Problem error={change.error} className="mt-2" />
+      </ConfirmDialog>
+    </>
+  );
+  if (part === "danger") {
+    return (
+      <section aria-labelledby="danger-zone" className="rounded-card border border-error bg-surface p-5">
+        <h2 id="danger-zone" className="text-heading font-semibold text-error">Danger zone</h2>
+        {!settings.data ? (
+          <p className="mt-2 text-body text-muted">{settings.isError ? "The engine state is not known right now." : "Checking the engine…"}</p>
+        ) : stopped ? (
+          <p className="mt-2 text-body text-muted">The engine is already stopped. Start it from the top of this page.</p>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button variant="danger" onClick={() => setAsking("stop")}>
+              <Power className="size-4" aria-hidden /> Stop the engine for everyone
+            </Button>
+            <span className="text-small text-muted">Asks you to type it to confirm</span>
+          </div>
+        )}
+        {dialogs}
+      </section>
+    );
+  }
   return (
     <section className="card p-5" aria-labelledby="engine">
       {settings.isError ? (
@@ -130,31 +164,16 @@ function EngineCard() {
               </p>
             </div>
           </div>
-          <div className="flex flex-col items-start gap-1">
-            {stopped ? (
+          {stopped && (
+            <div>
               <Button variant="primary" onClick={() => setAsking("start")}>
                 <Power className="size-4" aria-hidden /> Start the engine
               </Button>
-            ) : (
-              <>
-                <Button variant="danger" onClick={() => setAsking("stop")}>
-                  <Power className="size-4" aria-hidden /> Stop the engine for everyone
-                </Button>
-                <span className="text-small text-muted">Asks you to type it to confirm</span>
-              </>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
-      {asking === "stop" && (
-        <TypedConfirm title="Stop the engine for everyone" typed="Stop the engine for everyone" confirmLabel="Stop the engine" busy={change.isPending} error={change.error} onCancel={() => setAsking(null)} onConfirm={() => change.mutate(true)}>
-          Every customer&rsquo;s research, email finding, writing and drafting stops at once. Leads are kept and continue when you start it again. To stop one customer only, suspend that customer on its page.
-        </TypedConfirm>
-      )}
-      <ConfirmDialog open={asking === "start"} title="Start the engine for everyone?" confirmLabel="Start the engine" busy={change.isPending} onCancel={() => setAsking(null)} onConfirm={() => change.mutate(false)}>
-        Work continues where it stopped for every customer whose own engine is on.
-        <Problem error={change.error} className="mt-2" />
-      </ConfirmDialog>
+      {dialogs}
     </section>
   );
 }
@@ -201,7 +220,7 @@ function WorkspacesTable({ rows }: { rows: Schemas["CustomerRowOut"][] }) {
               return (
                 <tr key={r.id} className="hover:bg-surface-2">
                   <Td>
-                    <span className="font-semibold">{r.name}</span>
+                    <A to="/customers/$id" params={{ id: r.id }} className="font-semibold hover:underline">{r.name}</A>
                     <span className="block font-mono text-label text-muted">{r.slug}</span>
                   </Td>
                   <Td>
@@ -429,23 +448,24 @@ function WritingCard({ writing: w }: { writing: Schemas["WritingQualityOut"] }) 
 
 /** This month's AI credits per vendor, with what each billed the platform. */
 function ByVendorCard({ credits: byCredits, cost }: { credits: Record<string, number>; cost: Record<string, number> }) {
-  const rows = Object.entries(byCredits).sort((a, b) => b[1] - a[1]);
+  void byCredits;
+  const rows = Object.entries(cost).sort((a, b) => b[1] - a[1]);
   const top = rows[0]?.[1] ?? 0;
   return (
-    <Section title="AI credits by vendor" subtitle="This month, all customers, with what each vendor billed the platform.">
+    <Section title="Vendor cost this month" subtitle="What each vendor and model billed the platform, all customers." actions={<A to="/analytics" className="text-small font-semibold text-primary hover:underline">Analytics → Costs</A>}>
       {rows.length === 0 ? (
-        <p className="text-body text-muted">No vendor calls yet this month.</p>
+        <p className="text-body text-muted">No vendor cost yet this month.</p>
       ) : (
         <ul className="space-y-2.5 text-body">
-          {rows.map(([vendor, milli]) => (
+          {rows.map(([vendor, micro]) => (
             <li key={vendor}>
               <div className="flex justify-between gap-3">
                 <span className="min-w-0 truncate">{vendor.replaceAll("_", " ")}</span>
                 <span className="tnum shrink-0 text-ink-2">
-                  {credits(milli, false)} · {usd(cost[vendor] ?? 0)}
+                  {usd(micro)}
                 </span>
               </div>
-              <Bar share={top ? milli / top : 0} label={`${vendor} ${credits(milli, false)} credits`} />
+              <Bar share={top ? micro / top : 0} label={`${vendor} ${usd(micro)}`} />
             </li>
           ))}
         </ul>
