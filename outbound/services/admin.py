@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from outbound.db.errors import NotFound
@@ -23,6 +24,7 @@ from outbound.db.repositories.reports import WritingStats
 from outbound.db.repositories.workspaces import MailboxView
 from outbound.db.types import utcnow
 from outbound.db.uow import UnitOfWork, UnitOfWorkFactory
+from outbound.domain import audit as audit_catalogue
 from outbound.domain.activity import (
     CAMPAIGN_CREATED,
     CANDIDATE_SOURCE_ADDED,
@@ -1160,16 +1162,75 @@ class AdminService:
             for r in rows
         ]  # fmt: skip
 
+    def audit_page(
+        self,
+        *,
+        q: str | None = None,
+        category: str | None = None,
+        workspace_id: str | None = None,
+        actor_user_id: str | None = None,
+        since: datetime | None = None,
+        until: str | datetime | None = None,
+        offset: int = 0,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """One page of the audit log with its total and a count per chip. The counts leave out
+        the category filter itself, so every chip shows what it would add."""
+        end = _until_exclusive(until)
+        actions: frozenset[str] | None = None
+        or_unknown: frozenset[str] | None = None
+        if category:
+            actions = audit_catalogue.categories_of(category)
+            if category == "other":
+                or_unknown = frozenset(audit_catalogue.CATALOGUE)
+        with self._platform() as p:
+            rows, total = p.audit.search(
+                q=q, actions=actions, or_unknown=or_unknown, actor_user_id=actor_user_id,
+                workspace_id=workspace_id, since=since, until=end, offset=offset, limit=limit,
+            )  # fmt: skip
+            by_action = p.audit.action_counts(
+                q=q, actor_user_id=actor_user_id, workspace_id=workspace_id, since=since, until=end
+            )
+        counts: dict[str, int] = {key: 0 for key, _ in audit_catalogue.CATEGORIES}
+        for action, n in by_action.items():
+            kind = audit_catalogue.entry(action)
+            counts[kind.category.value] += n
+            if kind.destructive:
+                counts[audit_catalogue.DESTRUCTIVE_KEY] += n
+        return {"items": rows, "total": total, "offset": offset, "limit": limit, "counts": counts}
+
+    def audit_facets(self) -> dict[str, list[dict[str, str]]]:
+        with self._platform() as p:
+            actors, customers = p.audit.facets()
+        return {"actors": actors, "customers": customers}
+
     def audit_csv(self, **filters: Any) -> str:
         out = io.StringIO()
         writer = csv.writer(out)
-        writer.writerow(["time", "who", "customer", "action", "target", "note", "details"])
-        for r in self.audit(limit=5000, **filters):
+        writer.writerow(
+            [
+                "time",
+                "who",
+                "customer",
+                "action",
+                "summary",
+                "category",
+                "target",
+                "note",
+                "details",
+            ]
+        )
+        rows = self.audit_page(limit=5000, **filters)["items"]
+        for r in rows:
+            kind = audit_catalogue.entry(r["action"])
             writer.writerow(
                 [
                     r["at"].isoformat(), r["actor"], r["workspace"], r["action"],
+                    _csv_safe(audit_catalogue.summary(r["action"], r["data"])),
+                    kind.category.value,
                     f"{r['target_type'] or ''} {r['target_id'] or ''}".strip(),
-                    _csv_safe(r["note"] or ""), _csv_safe(str(r["data"])),
+                    _csv_safe(r["note"] or ""),
+                    _csv_safe(json.dumps(r["data"] or {}, sort_keys=True, default=str)),
                 ]
             )  # fmt: skip
         return out.getvalue()
@@ -1467,6 +1528,18 @@ class AdminService:
             assignment, plan, p.plans.overrides(workspace.id), p.plans.grants(workspace.id),
             p.plans.credits_used(workspace.id, start, end), workspace.status, now,
         )  # fmt: skip
+
+
+def _until_exclusive(until: str | datetime | None) -> datetime | None:
+    """A date-only ``until`` (2026-12-01) is inclusive: the query stops before the next day."""
+    if until is None or until == "":
+        return None
+    if isinstance(until, str):
+        if len(until) == 10:
+            day = datetime.fromisoformat(until).replace(tzinfo=UTC)
+            return day + timedelta(days=1)
+        until = datetime.fromisoformat(until)
+    return until if until.tzinfo else until.replace(tzinfo=UTC)
 
 
 def _assignment_of(

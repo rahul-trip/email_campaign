@@ -27,7 +27,10 @@ from outbound.api.schemas import (
     AdminUserOut,
     ApproveWorkspaceIn,
     AttentionOut,
+    AuditChangeOut,
+    AuditFacetsOut,
     AuditOut,
+    AuditPageOut,
     ChooseModelsIn,
     CountryRulesIn,
     CreditValueIn,
@@ -101,6 +104,7 @@ from outbound.api.schemas import (
     writing_quality,
 )
 from outbound.db.errors import NotFound
+from outbound.domain import audit as audit_catalogue
 from outbound.domain.entitlements import Grant, Plan
 from outbound.domain.enums import (
     ActivityCategory,
@@ -200,6 +204,7 @@ def _row(row: CustomerRow) -> CustomerRowOut:
 
 
 def _audit(entry: dict[str, Any]) -> AuditOut:
+    kind = audit_catalogue.entry(entry["action"])
     return AuditOut(
         id=entry["id"],
         at=entry["at"],
@@ -211,6 +216,21 @@ def _audit(entry: dict[str, Any]) -> AuditOut:
         target_id=entry["target_id"],
         note=entry["note"],
         data=entry["data"] or {},
+        category=kind.category.value,
+        destructive=kind.destructive,
+        summary=audit_catalogue.summary(entry["action"], entry["data"]),
+        changes=[
+            AuditChangeOut(
+                field=c.field,
+                label=audit_catalogue.label(c.field),
+                before=audit_catalogue.show(c.before),
+                after=audit_catalogue.show(c.after),
+            )
+            for c in audit_catalogue.changes(entry["action"], entry["data"])
+        ],
+        actor_user_id=entry.get("actor_user_id"),
+        actor_name=entry.get("actor_name", ""),
+        workspace_slug=entry.get("workspace_slug"),
     )
 
 
@@ -745,19 +765,55 @@ def audit(
     return [_audit(r) for r in rows]
 
 
+@router.get("/audit/page", response_model=AuditPageOut)
+def audit_page(
+    _: Reader,
+    service: Admin,
+    q: str | None = None,
+    category: str | None = None,
+    workspace_id: str | None = None,
+    actor: str | None = None,
+    since: datetime | None = None,
+    until: str | None = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> AuditPageOut:
+    """The staff audit page: a page of entries, the total, and a count per chip. A date-only
+    ``until`` is inclusive."""
+    found = service.audit_page(
+        q=q, category=category, workspace_id=workspace_id, actor_user_id=actor,
+        since=since, until=until, offset=offset, limit=limit,
+    )  # fmt: skip
+    return AuditPageOut(
+        items=[_audit(r) for r in found["items"]], total=found["total"],
+        offset=offset, limit=limit, counts=found["counts"],
+    )  # fmt: skip
+
+
+@router.get("/audit/facets", response_model=AuditFacetsOut)
+def audit_facets(_: Reader, service: Admin) -> AuditFacetsOut:
+    found = service.audit_facets()
+    return AuditFacetsOut(
+        actors=found["actors"], customers=found["customers"],
+        categories=[[k, label] for k, label in audit_catalogue.CATEGORIES],
+    )  # fmt: skip
+
+
 @router.get("/audit.csv")
 def audit_csv(
     _: Reader,
     service: Admin,
+    q: str | None = None,
+    category: str | None = None,
     workspace_id: str | None = None,
     actor: str | None = None,
-    action: str | None = None,
     since: datetime | None = None,
-    until: datetime | None = None,
+    until: str | None = None,
 ) -> Response:
     text = service.audit_csv(
-        workspace_id=workspace_id, actor_user_id=actor, action=action, since=since, until=until
-    )
+        q=q, category=category, workspace_id=workspace_id, actor_user_id=actor,
+        since=since, until=until,
+    )  # fmt: skip
     return Response(
         text,
         media_type="text/csv",

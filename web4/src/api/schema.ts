@@ -201,6 +201,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/audit/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit Facets */
+        get: operations["audit_facets_api_admin_audit_facets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/audit/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit Page
+         * @description The staff audit page: a page of entries, the total, and a count per chip. A date-only
+         *     ``until`` is inclusive.
+         */
+        get: operations["audit_page_api_admin_audit_page_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/customers": {
         parameters: {
             query?: never;
@@ -5086,6 +5124,42 @@ export interface components {
             /** Utm Term */
             utm_term?: string | null;
         };
+        /** AuditActorOut */
+        AuditActorOut: {
+            /** Email */
+            email: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** AuditChangeOut */
+        AuditChangeOut: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Field */
+            field: string;
+            /** Label */
+            label: string;
+        };
+        /** AuditCustomerOut */
+        AuditCustomerOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** AuditFacetsOut */
+        AuditFacetsOut: {
+            /** Actors */
+            actors: components["schemas"]["AuditActorOut"][];
+            /** Categories */
+            categories: string[][];
+            /** Customers */
+            customers: components["schemas"]["AuditCustomerOut"][];
+        };
         /** AuditOut */
         AuditOut: {
             /** Action */
@@ -5093,18 +5167,45 @@ export interface components {
             /** Actor */
             actor: string;
             /**
+             * Actor Name
+             * @default
+             */
+            actor_name?: string;
+            /** Actor User Id */
+            actor_user_id?: string | null;
+            /**
              * At
              * Format: date-time
              */
             at: string;
+            /**
+             * Category
+             * @default other
+             */
+            category?: string;
+            /**
+             * Changes
+             * @default []
+             */
+            changes?: components["schemas"]["AuditChangeOut"][];
             /** Data */
             data: {
                 [key: string]: unknown;
             };
+            /**
+             * Destructive
+             * @default false
+             */
+            destructive?: boolean;
             /** Id */
             id: string;
             /** Note */
             note: string | null;
+            /**
+             * Summary
+             * @default
+             */
+            summary?: string;
             /** Target Id */
             target_id: string | null;
             /** Target Type */
@@ -5113,6 +5214,23 @@ export interface components {
             workspace: string;
             /** Workspace Id */
             workspace_id: string | null;
+            /** Workspace Slug */
+            workspace_slug?: string | null;
+        };
+        /** AuditPageOut */
+        AuditPageOut: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Items */
+            items: components["schemas"]["AuditOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
         };
         /** AutoDiscoveryOut */
         AutoDiscoveryOut: {
@@ -10521,9 +10639,10 @@ export interface operations {
     audit_csv_api_admin_audit_csv_get: {
         parameters: {
             query?: {
+                q?: string | null;
+                category?: string | null;
                 workspace_id?: string | null;
                 actor?: string | null;
-                action?: string | null;
                 since?: string | null;
                 until?: string | null;
             };
@@ -10540,6 +10659,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    audit_facets_api_admin_audit_facets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditFacetsOut"];
+                };
+            };
+        };
+    };
+    audit_page_api_admin_audit_page_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                category?: string | null;
+                workspace_id?: string | null;
+                actor?: string | null;
+                since?: string | null;
+                until?: string | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPageOut"];
                 };
             };
             /** @description Validation Error */
