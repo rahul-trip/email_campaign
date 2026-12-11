@@ -6,11 +6,21 @@ from __future__ import annotations
 
 # ruff: noqa: F811  (fixtures are imported from test_open_roles, then used by name)
 from dataclasses import replace
+from datetime import UTC, datetime
 
 from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import Message
-from outbound.domain.enums import ContactSource, ContactStatus, LinkedInState, MessageState
+from outbound.domain.enums import (
+    CandidateVerdict,
+    CompanySource,
+    ContactSource,
+    ContactStatus,
+    LinkedInState,
+    MessageState,
+    PlanChoice,
+    RunKind,
+)
 from outbound.domain.enums import Provenance as Pv
 from outbound.services.leads import connect_people
 from tests.api.conftest import Api
@@ -132,3 +142,39 @@ def test_the_waiting_email_stands_for_the_person_and_the_forgotten_are_left_out(
     assert person.email is not None and person.email.id == second.id  # waiting wins
     [later] = connect_people([ann], [sent, cancelled], [])
     assert later.email is not None and later.email.id == first.id  # then the furthest along
+
+
+def test_the_search_that_found_a_lead_its_campaign_and_plan_come_with_it(
+    seller: Api, factory: UnitOfWorkFactory, ws: str
+) -> None:
+    with factory(ws) as uow:
+        campaign = uow.campaigns.create("Utilities in the UK", ["CTO"])
+        run_id = uow.runs.start(RunKind.PIPELINE, {"discover": 5})
+        made = uow.companies.create(
+            domain="found.example", source=CompanySource.DISCOVERY, campaign_id=campaign.id
+        )
+        uow.candidates.add(
+            campaign_id=campaign.id,
+            run_id=run_id,
+            name="Found Co",
+            name_key="found co",
+            verdict=CandidateVerdict.ACCEPTED,
+            company_id=made.id,
+        )
+        uow.lead_plans.set(
+            made.id, PlanChoice.WAIT, note="", until=datetime(2027, 1, 5, tzinfo=UTC), actor="t"
+        )
+        uow.commit()
+    body = seller.get(f"/api/companies/{made.id}/connections").json()
+    assert body["found_by"]["run_id"] == run_id and body["found_by"]["kind"] == "pipeline"
+    assert body["found_by"]["started_at"]
+    assert body["campaign"] == {"id": campaign.id, "name": campaign.name, "active": True}
+    assert body["plan"]["choice"] == "wait" and body["plan"]["until"].startswith("2027-01-05")
+
+
+def test_a_lead_added_by_hand_has_no_search_and_no_plan(
+    seller: Api, factory: UnitOfWorkFactory, ws: str
+) -> None:
+    cid = company(factory, ws, "byhand.example")
+    body = seller.get(f"/api/companies/{cid}/connections").json()
+    assert body["found_by"] is None and body["plan"] is None

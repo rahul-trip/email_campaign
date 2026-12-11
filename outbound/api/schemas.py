@@ -2960,6 +2960,29 @@ class ConnectionSignalOut(Out):
     date: str = ""
 
 
+class ConnectionRunOut(Out):
+    """The search that found a lead: its page is ``/runs/{run_id}``."""
+
+    run_id: str
+    kind: str
+    started_at: datetime | None = None
+
+
+class ConnectionCampaignOut(Out):
+    """The campaign a lead belongs to (its brief: an ideal customer or an ideal role)."""
+
+    id: str
+    name: str
+    active: bool
+
+
+class ConnectionPlanOut(Out):
+    """A person's own next step for a lead (see ``PlanOut``): the choice and its date."""
+
+    choice: PlanChoice
+    until: datetime | None = None
+
+
 class ConnectionsOut(Out):
     """One lead and how its parts connect: each person with their email and LinkedIn message,
     and the lead's matching open roles (a job seeker's) or buying signals (a seller's), the
@@ -2973,6 +2996,9 @@ class ConnectionsOut(Out):
     roles_total: int = 0
     signals: list[ConnectionSignalOut] = []
     signals_total: int = 0
+    found_by: ConnectionRunOut | None = None  # None for a lead added by hand
+    campaign: ConnectionCampaignOut | None = None
+    plan: ConnectionPlanOut | None = None
 
 
 class LinkedInDraftOut(Out):

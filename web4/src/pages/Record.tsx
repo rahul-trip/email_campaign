@@ -30,6 +30,7 @@ import { PlanCard } from "./records/Plan";
 import { ResearchCard } from "./records/Research";
 import { blockedByRule, ScoreCard } from "./records/Score";
 import { RecordStepper } from "./records/Stepper";
+import { CompanyLinks } from "../ui/Connections";
 
 /** One account or company: what research found, why it scored what it did, who to write to, and your own notes on it. */
 export function RecordPage() {
@@ -169,7 +170,6 @@ export function RecordPage() {
       {company.domain}
     </a>,
     !job ? `Priority: ${priorityBand(company.priority)}` : null,
-    !job && campaign ? `Campaign: ${campaign.name}` : null,
     company.created_at ? `Added ${ago(company.created_at)}${!job && company.source ? ` (${plainWords(company.source)})` : ""}` : null,
     !job && company.legal_entity_type && company.legal_entity_type !== "unknown" ? (
       <span key="type" className="rounded-full bg-surface-3 px-2 text-label text-ink-2">
@@ -205,6 +205,8 @@ export function RecordPage() {
                 </span>
               ))}
             </p>
+            {/* The search that found it and its campaign, as links (a plain line before). */}
+            <CompanyLinks companyId={company.id} here="record" />
             {company.manual_fields.length > 0 && <p className="mt-1 text-small text-muted">Set by you, kept as you set it: {company.manual_fields.map(plainWords).join(", ")}</p>}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {!archived && <StatusBadge kind={FAMILY_KIND[st.family]} label={st.label} />}

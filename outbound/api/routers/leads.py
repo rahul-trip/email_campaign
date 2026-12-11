@@ -14,9 +14,12 @@ from outbound.api.schemas import (
     CompanyOut,
     CompanyPage,
     CompanyRowOut,
+    ConnectionCampaignOut,
     ConnectionEmailOut,
     ConnectionLinkedInOut,
+    ConnectionPlanOut,
     ConnectionRoleOut,
+    ConnectionRunOut,
     ConnectionSignalOut,
     ConnectionsOut,
     ConsentIn,
@@ -68,6 +71,7 @@ from outbound.api.schemas import (
 from outbound.domain import activity as act
 from outbound.domain.enums import (
     ActivityCategory,
+    CampaignStatus,
     CompanySource,
     CompanyStatus,
     HoldReason,
@@ -384,9 +388,10 @@ def _connected(p: PersonConnection) -> PersonConnectionOut:
     dependencies=[Depends(require(P.LEADS_READ))],
 )
 def connections(company_id: str, svc: Annotated[Services, Depends(services)]) -> ConnectionsOut:
-    """One lead's people, each with the email and the LinkedIn message written for them, and
-    the lead's closest open roles (a job seeker's) or newest buying signals (a seller's), so a
-    screen can link from one to the other. Read only."""
+    """One lead's people, each with the email and the LinkedIn message written for them, the
+    lead's closest open roles (a job seeker's) or newest buying signals (a seller's), the search
+    that found it, its campaign and the person's plan for it, so a screen can link from one to
+    the other. Read only."""
     found = svc.leads.connections(company_id)
     out = ConnectionsOut(
         company_id=found.company.id,
@@ -394,6 +399,19 @@ def connections(company_id: str, svc: Annotated[Services, Depends(services)]) ->
         domain=found.company.domain,
         people=[_connected(p) for p in found.people],
     )
+    if found.found_by is not None:
+        run = found.found_by
+        out.found_by = ConnectionRunOut(
+            run_id=run.id, kind=run.kind, started_at=run.started_at or run.created_at
+        )
+    if found.campaign is not None:
+        out.campaign = ConnectionCampaignOut(
+            id=found.campaign.id,
+            name=found.campaign.name,
+            active=found.campaign.status is CampaignStatus.ACTIVE,
+        )
+    if found.plan is not None:
+        out.plan = ConnectionPlanOut(choice=found.plan.choice, until=found.plan.until)
     if found.kind is WorkspaceKind.JOB_SEEKER:
         roles = svc.roles.list(company_id=company_id, limit=CONNECTED)
         out.roles = [

@@ -1,12 +1,13 @@
 import { Thinking } from "../ui/Thinking";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Building2, FileText, Globe, Info, ListChecks, PencilLine, SlidersHorizontal, Sparkles, ThumbsUp, UserRound, X, Zap } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { client, ok } from "../api/client";
 import { isViewing, useCurrent } from "../app/session";
 import { useMode } from "../mode/ModeContext";
 import { StatusBadge } from "../ui/badges";
-import { Block, Button, Card, Empty, ErrorState, PageHeader } from "../ui/core";
+import { Block, Button, buttonClass, Card, Empty, ErrorState, PageHeader } from "../ui/core";
 import { ChipToggle, Field, Input, Segmented, Select, Switch } from "../ui/form";
 import { SpecificityMeter } from "../ui/Meter";
 import { Notice } from "../ui/Notice";
@@ -64,6 +65,11 @@ export function BriefPage() {
                   </option>
                 ))}
               </Select>
+            )}
+            {campaign && (
+              <Link to="/leads" search={{ campaign: campaign.id } as never} className={buttonClass("tertiary")} data-testid="campaign-leads">
+                See its {words.records.toLowerCase()}
+              </Link>
             )}
             {campaign && <Activation campaign={campaign} active={all.find((c) => c.status === "active")} />}
             {!creating && !viewing && (

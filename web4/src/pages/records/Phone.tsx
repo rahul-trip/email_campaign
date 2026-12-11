@@ -80,6 +80,7 @@ const SHEET_KEYS: FilterKey[] = [
   "hot",
   "roles",
   "added",
+  "campaign",
 ];
 
 /** Filters in a bottom sheet. A change applies at once, so the button always says how many it shows. */

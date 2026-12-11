@@ -24,7 +24,7 @@ import { RULE_OUT_EFFECT, RULE_OUT_MAX, ruleOutProblem, useRuleOut, useRuleOutWo
 import { diffCount, namedIn, readDraft, namesFor, removeSentence, scoreParts, splitFooter, splitTerms, wordDiff, writeDraft, type Term } from "./local";
 import { EmailBadge, emailOf } from "./Queue";
 import { ChecksFold, Fold, Kbd, ResearchFold, RoleLine } from "./Parts";
-import { PersonLinks } from "../../ui/Connections";
+import { CompanyLinks, PersonLinks } from "../../ui/Connections";
 import { addressTrouble, linkedIn, PagePreview, pageHint, ProofPane, usePageGate } from "./ProofPane";
 
 type Lint = { word_count?: number; reading_grade?: number; issues?: { rule: string; message: string }[] };
@@ -469,7 +469,13 @@ export function DraftPanel({
   // claim check and the tone, under the mode's accent edge.
   const compactJob = compact && job;
   // The same person's LinkedIn message, their place on the company's page, and its roles or signals.
-  const links = <PersonLinks companyId={company.id} contactId={contact.id} here="email" className="mt-1" />;
+  // Then the lead's own: the search that found it, its campaign and the person's plan for it.
+  const links = (
+    <>
+      <PersonLinks companyId={company.id} contactId={contact.id} here="email" className="mt-1" />
+      <CompanyLinks companyId={company.id} here="email" />
+    </>
+  );
   const cardHead = compactJob && (
     <div className="mb-4">
       <div className="flex items-start justify-between gap-3">

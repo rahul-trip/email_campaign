@@ -21,6 +21,7 @@ import { OUTCOME_LABEL, STAGES, countsOf, discoveryLine, phaseLabel, stageLabel,
 import { RunningSearch, useCancel } from "./finding/runs-ui";
 import { useUrlParam } from "./finding/useUrlParam";
 import { WhyNothingSeller } from "./finding/WhyNothingSeller";
+import { CompanyPeople } from "../ui/Connections";
 
 type Candidate = Schemas["CandidateOut"];
 type RunLead = Schemas["RunLeadOut"];
@@ -329,6 +330,8 @@ function CandidateCard({ candidate: c, runId }: { candidate: Candidate; runId: s
               {c.lead_fit != null ? `, fit ${c.lead_fit} after research` : ""}
             </p>
           )}
+          {/* Its people, each with their email and LinkedIn message: read only when opened. */}
+          {c.company_id && <CompanyPeople companyId={c.company_id} companyName={c.name} className="mt-1" />}
         </div>
         <div className="text-right">
           <div className="text-label font-semibold text-muted">{words.score}</div>
@@ -442,6 +445,7 @@ function TouchedLeads({ leads, live }: { leads: ReturnType<typeof useQuery<RunLe
                               {lead.name ?? lead.domain}
                             </Link>
                             {lead.name && <div className="text-label text-muted">{lead.domain}</div>}
+                            <CompanyPeople companyId={lead.company_id} companyName={lead.name ?? lead.domain} />
                           </div>
                         </div>
                       </Td>

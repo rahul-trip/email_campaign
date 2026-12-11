@@ -4,7 +4,7 @@ import { HOLD_REASONS, LEAD_STATUSES } from "../../lib/status";
 import { num, str, TAB_BUCKET, TAB_LABEL, type SearchBag, type TabKey } from "./data";
 
 /** The filters a list holds in its link, each of which can be taken away on its own. */
-export type FilterKey = "tab" | "q" | "status" | "hold" | "plan" | "outcome" | "country" | "source" | "fit" | "hot" | "roles" | "added";
+export type FilterKey = "tab" | "q" | "status" | "hold" | "plan" | "outcome" | "country" | "source" | "fit" | "hot" | "roles" | "added" | "campaign";
 export const PAGE_SIZE = 25;
 
 type ListParams = NonNullable<operations["companies_api_companies_get"]["parameters"]["query"]>;
@@ -69,6 +69,8 @@ export function listQuery(s: SearchBag, omit?: FilterKey) {
     hot: on("hot") && (yes(s.hot) || s.view === "hot") ? true : undefined,
     added_days: on("added") && oneOf(ADDED, String(s.added)) ? Number(s.added) : undefined,
     matching_roles: on("roles") && yes(s.roles) ? true : undefined,
+    // `?campaign=` from the campaign page's "See its leads": that campaign's leads only.
+    campaign_id: on("campaign") ? str(s.campaign) : undefined,
   };
 }
 
@@ -86,6 +88,7 @@ export const CLEAR: Record<FilterKey, SearchBag> = {
   hot: { hot: undefined, view: undefined },
   roles: { roles: undefined },
   added: { added: undefined },
+  campaign: { campaign: undefined },
 };
 
 export type View = { key: string; label: string; search: SearchBag };

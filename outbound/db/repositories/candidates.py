@@ -77,6 +77,21 @@ class CandidateRepository(ScopedRepository):
         )
         return [snapshot(row, DiscoveryCandidate) for row in self._session.scalars(stmt)]
 
+    def found_by(self, company_id: str) -> str | None:
+        """The search (run) that first found this lead, or None for a lead added by hand or
+        by an import."""
+        stmt = (
+            select(DiscoveryCandidateRow.run_id)
+            .where(
+                DiscoveryCandidateRow.workspace_id == self._workspace_id,
+                DiscoveryCandidateRow.company_id == company_id,
+                DiscoveryCandidateRow.run_id.is_not(None),
+            )
+            .order_by(DiscoveryCandidateRow.created_at, DiscoveryCandidateRow.id)
+            .limit(1)
+        )
+        return self._session.scalars(stmt).first()
+
     def waiting(self, campaign_id: str, limit: int) -> list[DiscoveryCandidate]:
         """Companies that fit but were not added: over an earlier run's limit, or with no website
         found then. Over-limit ones first, each best first: the next run adds these before it
