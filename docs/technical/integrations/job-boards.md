@@ -6,7 +6,7 @@ last_verified: 2026-12-04 (phase-6/hiring-sources)
 applies_to: Phase 6j
 ---
 
-# Public job boards: Ashby, Greenhouse, Lever, Workable and Keka
+# Public job boards: Ashby, Greenhouse, Lever, Workable, Keka and Workday
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ applies_to: Phase 6j
 | **Settings** | None: the feeds are public and need no key |
 | **Price** | `job_boards:postings` 0 |
 | **Cache** | 6 hours; *Check again* reads fresh, at most every 10 minutes |
-| **Status** | Ashby, Greenhouse and Lever called by hand on 2026-12-03; the adapter read Keka live on 2026-12-04 (three companies) and Workable's mapping was checked against a real response the same day. Workable throttles hard (429 after a few dozen requests from one address) |
+| **Status** | Ashby, Greenhouse and Lever called by hand on 2026-12-03; the adapter read Keka live on 2026-12-04 (three companies) and Workable's mapping was checked against a real response the same day. Workable throttles hard (429 after a few dozen requests from one address). Workday's career-site search was checked by hand on 2026-12-12 (Equinix, Mastercard); the adapter itself has only run against fixtures shaped like that answer |
 
 ## Endpoints used
 
@@ -27,6 +27,11 @@ applies_to: Phase 6j
 | Lever | `GET https://api.lever.co/v0/postings/{board}?mode=json` (and the `.eu.` host) |
 | Workable | `GET https://apply.workable.com/api/v1/widget/accounts/{account}` (a page link `apply.workable.com/{account}`) |
 | Keka | Three `GET`s on `https://{sub}.keka.com` only: `/careers/`, the career-portal document it names, then `/careers/api/embedjobs/default/active/{identifier}`. Undocumented: a change of shape makes the board fail (skipped), not the search |
+| Workday | `POST https://{tenant}.wd{N}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs` with `{"appliedFacets":{},"limit":20,"offset":0,"searchText":"..."}`. Undocumented. The board is named by a link on the company's own pages (`{tenant}.wd{N}.myworkdayjobs.com/[locale/]{site}`) and stored as `tenant.wdN.site`; the posting link is the career site plus each job's `externalPath` |
+
+### Workday: search, not the whole board
+
+A Workday board can hold thousands of roles and throttles (429) quickly, so `JobBoards._workday` never pages a whole board. Each of the person's role titles (at most three, `domain/job_boards.py::workday_terms`, set on `BoardRef.terms` by research and by *Check again*) is sent as `searchText` and its first two pages of twenty are read; with no titles, the first three pages. At most six requests per company, duplicates by `externalPath` dropped; a later request that fails keeps what was read, a first one that fails is a failed board. Places are kept as Workday words them (`2 Locations` stays); the detail endpoint is not read. "Posted N Days Ago" becomes a date; "30+ Days Ago" is no date. Web-search hits on a Workday host stay link-only (`job_boards.link_only_host`): only a board the company's own pages name is read.
 
 ## The company's own careers page
 
@@ -42,6 +47,7 @@ When no board is found, the titles the model reads off the careers page are kept
 
 - The board comes only from a link on the company's own pages, else the curated list's row for its domain. A search result, or the board discovery saw a role on, is never attached: a namesake's board looks the same (a company's website is often found by name alone).
 - Only those hosts are called, and a redirect is an error. Only title, place, team, date and link are kept (HTML entities unescaped for Workable and Keka); the posting's text is not read. Keka gives no remote flag, so remote is unknown unless the place says so.
+- Workday's cache key includes the search words, so a changed profile asks again.
 - Without a board, roles come from the careers page, and only titles that really stand on the page are kept (`outbound/domain/job_roles.py::page_roles`).
 
 ## When it fails

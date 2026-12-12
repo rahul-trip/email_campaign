@@ -10,6 +10,7 @@ exist.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -18,7 +19,7 @@ from outbound.db.uow import UnitOfWorkFactory
 from outbound.domain.actors import SYSTEM
 from outbound.domain.entities import Company
 from outbound.domain.enums import WorkspaceKind
-from outbound.domain.job_boards import BoardRef
+from outbound.domain.job_boards import BoardRef, workday_terms
 from outbound.domain.job_roles import (
     MAX_CAREERS_PAGES,
     MIN_AGAIN_SECONDS,
@@ -67,6 +68,8 @@ class OpenRoles:
                 "No job board is known for this company, so there is nothing to read again. "
                 "Research the company again to look for one."
             )
+        if board.vendor == "workday":  # too big to read whole: search it
+            board = replace(board, terms=workday_terms(wish.roles))
         try:
             with call_scope(company_id=company_id, fresh=True):
                 postings = self._job_board.postings(board)  # no transaction is open here

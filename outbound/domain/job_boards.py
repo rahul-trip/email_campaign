@@ -1,7 +1,7 @@
 """Which public job board a company uses, found from a link and never guessed (no I/O).
 
-Five applicant-tracking systems publish a company's open roles as a public, key-free feed:
-Ashby, Greenhouse, Lever, Workable and Keka. A company's own site
+Six applicant-tracking systems publish a company's open roles as a public, key-free feed:
+Ashby, Greenhouse, Lever, Workable, Keka and Workday. A company's own site
 links to its board at one of a few exact addresses. Only such a link names a board:
 
 - the host must be exactly one of ``BOARD_HOSTS`` (a look-alike such as ``jobs.lever.co.evil.com``
@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from outbound.domain.domains import registrable_domain
@@ -45,22 +45,39 @@ _PAGE_HOST = {
     ("lever", True): "jobs.eu.lever.co",
     ("workable", False): "apply.workable.com",
 }
-_VENDORS = frozenset(_PAGE_HOST) | {("keka", False)}
+# Workday gives each company ``{tenant}.wd{N}.myworkdayjobs.com/[{locale}/]{site}``; the board's
+# name is ``{tenant}.wd{N}.{site}`` (none of the three parts holds a dot).
+_WORKDAY_SUFFIX = ".myworkdayjobs.com"
+_WD_TENANT = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+_WD_POD = re.compile(r"^wd[0-9]{1,3}$")
+_WD_SITE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+_WD_LOCALE = re.compile(r"^[a-z]{2}(-[A-Za-z]{2,4})?$")
+MAX_WORKDAY_TERMS = 3
+_VENDORS = frozenset(_PAGE_HOST) | {("keka", False), ("workday", False)}
 _NAME = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 MIN_CONTAINED = 4  # characters a company's name must share with a board's name to count
 
 
 @dataclass(frozen=True)
 class BoardRef:
-    vendor: str  # "ashby", "greenhouse", "lever", "workable" or "keka"
+    vendor: str  # "ashby", "greenhouse", "lever", "workable", "keka" or "workday"
     name: str
     eu: bool = False
+    # Words to search a very large board for (Workday only); never stored, never compared.
+    terms: tuple[str, ...] = field(default=(), compare=False)
+
+    @property
+    def workday(self) -> tuple[str, str, str] | None:
+        """(tenant, pod, site) of a Workday board, else None."""
+        return workday_parts(self.name) if self.vendor == "workday" else None
 
     @property
     def page_host(self) -> str:
         """The host this board's own role links are on."""
         if self.vendor == "keka":
             return f"{self.name}{_KEKA_SUFFIX}"
+        if (wd := self.workday) is not None:
+            return f"{wd[0]}.{wd[1]}{_WORKDAY_SUFFIX}"
         return _PAGE_HOST[(self.vendor, self.eu)]
 
     @property
@@ -70,6 +87,8 @@ class BoardRef:
             return f"https://{self.page_host}/careers/"
         if self.vendor == "workable":
             return f"https://{self.page_host}/{self.name}/"
+        if (wd := self.workday) is not None:
+            return f"https://{self.page_host}/{wd[2]}"
         return f"https://{self.page_host}/{self.name}"
 
     def api_url(self) -> str:
@@ -81,6 +100,8 @@ class BoardRef:
             return f"https://{host}/v1/boards/{self.name}/jobs"
         if self.vendor == "workable":
             return f"https://apply.workable.com/api/v1/widget/accounts/{self.name}"
+        if (wd := self.workday) is not None:  # a POST (search words in the body) lists the jobs
+            return f"https://{self.page_host}/wday/cxs/{wd[0]}/{wd[2]}/jobs"
         if self.vendor == "keka":  # step one of two: the careers page names the job list
             return f"https://{self.page_host}/careers/"
         host = "api.eu.lever.co" if self.eu else "api.lever.co"
@@ -99,11 +120,34 @@ class BoardRef:
             return None
         if vendor == "keka" and not _KEKA_LABEL.match(name):
             return None
+        if vendor == "workday" and workday_parts(name) is None:
+            return None
         return cls(str(vendor), name, eu)
 
 
 def valid_name(name: str) -> bool:
     return bool(_NAME.match(name)) and name.strip(".") != ""
+
+
+def workday_parts(name: str) -> tuple[str, str, str] | None:
+    """(tenant, pod, site) from a Workday board's name ``tenant.wdN.site``, else None."""
+    parts = name.split(".")
+    if len(parts) != 3:
+        return None
+    tenant, pod, site = parts
+    if _WD_TENANT.match(tenant) and _WD_POD.match(pod) and _WD_SITE.match(site):
+        return tenant, pod, site
+    return None
+
+
+def workday_terms(roles: Iterable[str]) -> tuple[str, ...]:
+    """Up to ``MAX_WORKDAY_TERMS`` distinct role titles to search a Workday board for."""
+    seen: dict[str, str] = {}
+    for role in roles:
+        text = " ".join(str(role).split())[:60]
+        if text:
+            seen.setdefault(text.casefold(), text)
+    return tuple(seen.values())[:MAX_WORKDAY_TERMS]
 
 
 def board_of(url: str) -> BoardRef | None:
@@ -119,6 +163,15 @@ def board_of(url: str) -> BoardRef | None:
     if port not in (None, 443, 80):
         return None
     segments = [s for s in parts.path.split("/") if s]
+    if host.endswith(_WORKDAY_SUFFIX):
+        labels = host[: -len(_WORKDAY_SUFFIX)].split(".")
+        if len(labels) != 2 or not _WD_TENANT.match(labels[0]) or not _WD_POD.match(labels[1]):
+            return None
+        if segments and _WD_LOCALE.match(segments[0]):
+            segments = segments[1:]
+        if not segments or not _WD_SITE.match(segments[0]):
+            return None
+        return BoardRef("workday", f"{labels[0]}.{labels[1]}.{segments[0]}")
     if host.endswith(_KEKA_SUFFIX):
         label = host[: -len(_KEKA_SUFFIX)]
         if label == "www" or not _KEKA_LABEL.match(label):  # also refuses "a.b.keka.com"
@@ -183,7 +236,10 @@ def find_board(
 
 # --------------------------------------------------------------------------- link-only sites
 
-# Job sites we may not read: no page and no API of theirs is ever requested. A search hit's own
+# Job sites we may not read: no page and no API of theirs is ever requested. (Workday's tenants
+# are listed here too, so a web-search hit on one is only linked; a Workday board named by the
+# company's own page is read through ``BoardRef`` and its public feed, never through this list.)
+# A search hit's own
 # words are all that is used, and the person is linked there. Under these domains only a tenant's
 # host counts: the vendor's own site (the bare domain, "www") is an ordinary company website.
 _TENANT_DOMAINS = (

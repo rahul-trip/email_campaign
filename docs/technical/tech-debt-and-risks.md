@@ -544,6 +544,13 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Fix:** the `tzdata` package is a runtime dependency (`pyproject.toml`), so `zoneinfo` finds every IANA name and alias whatever the image holds. `tests/api/test_activity_insights.py::test_old_zone_names_browsers_send_are_accepted` checks that the package is installed and that the alias is accepted.
 - **Links:** decision 102, [API reference](api/api-reference.md).
 
+### R-115 · P3 · Job boards: Workday career sites are read through an undocumented search — closed 2026-12-12
+
+- **What:** large employers and Indian capability centres (Equinix, Mastercard, Ericsson, Lilly, TCS) post on Workday, so their roles were never seen (Workday hosts were link-only). Workday's career sites answer a public JSON search (`/wday/cxs/{tenant}/{site}/jobs`) that has no public documentation and throttles with 429.
+- **Fix:** `BoardRef("workday", "tenant.wdN.site")` is named only by a link on the company's own pages (`domain/job_boards.py::board_of`, host and site checked, a look-alike refused); `JobBoards._workday` searches the profile's role titles (at most three, two pages of twenty each; first three pages with no titles), at most six requests a company, through the shared `HttpClient` (429 honoured, no redirects). Web-search hits on Workday stay link-only.
+- **Residual:** the shape was checked by hand on 2026-12-12 and by fixtures, not by a live adapter run; a change of shape fails the board (skipped, `open_roles_feed_failed`). "N Locations" is not resolved from the detail endpoint. A tenant's own terms of use were not read.
+- **Links:** [job boards](integrations/job-boards.md), R-72.
+
 ### R-112 · P2 · Chat apps: the card's question buttons did nothing in a real chat app — fixed 2026-12-12
 
 - **What:** buttons such as *See all* and *Show them* on the MCP card (`outbound/api/mcp/app.html::ask`) sent `ui/message` with `content` as one block, but the MCP Apps spec (2026-01-26, `McpUiMessageRequest`) takes a list of content blocks, so the host refused it, and the card swallowed the error. The stand-in host in `web4/e2e/mcp-app.spec.ts` accepted the wrong shape, so the tests passed. The owner found it in a live chat app.

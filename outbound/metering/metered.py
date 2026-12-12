@@ -779,7 +779,12 @@ class MeteredJobBoard:
         return self._meter.call(
             provider=self.name,
             operation="postings",
-            request={"vendor": board.vendor, "board": board.name, "eu": board.eu},
+            request={
+                "vendor": board.vendor,
+                "board": board.name,
+                "eu": board.eu,
+                **({"terms": list(board.terms)} if board.terms else {}),
+            },
             run=lambda: self._inner.postings(board),
             encode=lambda found: {"items": [p.model_dump(mode="json") for p in found]},
             decode=lambda stored: [JobPosting.model_validate(i) for i in stored["items"]],
