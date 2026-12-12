@@ -59,7 +59,7 @@ test("Journey section shows headline, next step, 4 tiles, 8 numbered stages, and
   await expect(journey.getByText("Per-company charges", { exact: true })).toBeVisible();
   await expect(journey.getByText("Credits on calls", { exact: true })).toBeVisible();
 
-  const stagesList = journey.getByRole("list", { name: "Stages of this account" });
+  const stagesList = journey.getByRole("list", { name: "Stages of this company" });
   const stageItems = stagesList.locator("> li");
   await expect(stageItems).toHaveCount(8);
   for (let i = 0; i < SELLER_STAGES.length; i++) {
@@ -68,7 +68,7 @@ test("Journey section shows headline, next step, 4 tiles, 8 numbered stages, and
     await expect(item).toContainText(SELLER_STAGES[i]!);
   }
 
-  await expect(journey.getByRole("heading", { level: 3, name: "How this account was added" })).toBeVisible();
+  await expect(journey.getByRole("heading", { level: 3, name: "How this company was added" })).toBeVisible();
   await expect(journey.getByText(journeyData.origin.how, { exact: true })).toBeVisible();
   expect(await writes(page)).toEqual([]);
 });
