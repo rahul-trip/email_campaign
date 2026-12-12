@@ -795,6 +795,13 @@ Chat tests of the MCP server against the live workspace (2026-12-01 and 02) foun
 - **Evidence:** `tests/db/test_discovery.py` (a page that only mentions a company is not its website; a website holding the name is taken; an unresolved company waits to be looked up again), `tests/db/test_intake.py` (plain-name, ten-result lookup), `tests/domain/test_basics.py`.
 - **Still open:** (a) the article reader now also gets each page's links (`extract(urls, links=True)`, `domain/discovery.py::website_from_links`): a link whose domain is the company's name, or whose words are the name and goes to a front page, supplies the website with no search. It is modest: on the 7 real list pages one run read, it found 7 of 85 websites, all on one page (others are JavaScript-rendered or link to articles, not companies). (b) A same-named company in another country can win the lookup (Ecotricity, a UK company, resolved to `ecotricity.co.nz`). (c) A company whose own domain does not hold its whole name ("Zenobe Energy" at `zenobe.com`) ends *unresolved*, by design (the same rule stops `tata.com` standing in for Tata Power). How often this happens is unknown until a live run counts them.
 
+### R-114 · Job roles: corporate-track matches too loose (management titles, trainer and L&D) — closed 2026-12-12
+
+- **Was:** for a corporate job seeker (HR operations, total rewards, HRIS) about 30 of 40 roles marked a match were wrong: any manager or lead title matched when any sought role was a management role ("Program Manager", "Workplace Operations Manager"); the HR operations to learning and development "related" rule matched trainers and leadership-development roles; a narrative mention of training matched a learning role; "Head of Global Payroll and Stock Admin" did not match.
+- **Fixed by:** `outbound/domain/job_roles.py::_management_match` applies only when a sought role is itself a generalist management or operations role; the corporate history rule counts only jobs the person held; the two learning-and-development entries are gone from `role_families.py::RELATED`; "stock admin" and "stock administration" are total rewards phrases.
+- **Evidence:** `tests/domain/test_corporate_role_precision.py`.
+- **Still open:** roles already stored in `companies.research.open_roles[].match` keep their old mark until the company is researched again; the match is set when roles are saved and is not re-scored on read.
+
 ### R-02 · Pipeline: scheduled work never runs in production (B7) — closed 2026-10-23
 
 - **Was:** retries, the catch-all poller and the Sent-folder sync ran only inside a manually-invoked `outbound tick`, which nothing in production ever called.

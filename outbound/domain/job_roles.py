@@ -272,7 +272,16 @@ _MANAGEMENT_TITLE = re.compile(
 
 
 def _management_match(title: str, wish: Wish) -> RoleMatch:
-    if _MANAGEMENT_TITLE.search(title) and any(_MANAGEMENT_ROLE.search(r) for r in wish.roles):
+    """Only for a person who looks for a generalist management or operations role of their own
+    (an Operations Manager, a General Manager): a sought role that names a family of work
+    (HR operations, total rewards) does not count, so a specialist's "Manager" roles never open
+    this to a programme or operations manager of another line."""
+    generalist = any(
+        _MANAGEMENT_ROLE.search(r) and not families_of(r, wish.track) for r in wish.roles
+    )
+    if not generalist:
+        return RoleMatch(0)
+    if _MANAGEMENT_TITLE.search(title):
         return RoleMatch(2, "A management role close to what you look for")
     return RoleMatch(0)
 
@@ -299,8 +308,8 @@ def _corporate_match(title: str, wish: Wish, team: str) -> RoleMatch:
         for m in sorted(main):
             if why := related(m).get(family):
                 return RoleMatch(2, f"Related to your {label(m)} work: {why}")
-    for family in families:
-        if family in history:
+    for family in families:  # only jobs they held, never a word in their narrative
+        if family in history and history[family].startswith("you have worked"):
             return RoleMatch(2, f"Related: {history[family]}")
     if managed := _management_match(title, wish):
         return managed
