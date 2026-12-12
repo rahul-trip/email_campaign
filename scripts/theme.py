@@ -43,8 +43,10 @@ END = "/* theme: end */"
 _REF = re.compile(r"\{([\w-]+)\}")
 AA_TEXT = 4.5
 
-# The chat app's own variable each fallback stands behind (MCP Apps host styles).
-MCP_HOST = {
+# The chat app's own variable each fallback stands behind (MCP Apps host styles). The card keeps
+# the chat app's surfaces and text, and carries Outbound only in its accent: a role mapped to None
+# is ours in every chat app (decision 118).
+MCP_HOST: dict[str, str | None] = {
     "bg": "--color-background-primary",
     "bg2": "--color-background-secondary",
     "text": "--color-text-primary",
@@ -53,7 +55,10 @@ MCP_HOST = {
     "good": "--color-text-success",
     "warn": "--color-text-warning",
     "bad": "--color-text-danger",
-    "accent": "--color-text-info",
+    "accent": None,
+    "accent-ink": None,
+    "accent-soft": None,
+    "teal": None,
 }
 EMAIL_ROLES = ("page", "card", "text", "muted", "border", "brand", "button", "button-text")
 PROOF_ROLES = ("bg", "ink", "ink-2", "muted", "line", "me", "them", "chip")
@@ -222,6 +227,8 @@ def mcp_app(theme: Theme, current: str) -> str:
     dark = theme.roles("mcp_app", "dark", tuple(MCP_HOST))
     block = "".join(
         f"  --{role}: var({host}, light-dark({light[role]}, {dark[role]}));\n"
+        if host
+        else f"  --{role}: light-dark({light[role]}, {dark[role]});\n"
         for role, host in MCP_HOST.items()
     )
     start, end = current.find(BEGIN), current.find(END)

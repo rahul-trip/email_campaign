@@ -31,25 +31,32 @@
   --good: var(--color-text-success, light-dark(#047857, #34d399));
   --warn: var(--color-text-warning, light-dark(#a16207, #fbbf24));
   --bad: var(--color-text-danger, light-dark(#be123c, #fb7185));
-  --accent: var(--color-text-info, light-dark(#4e1e61, #ab74c4));
+  --accent: light-dark(#4e1e61, #ab74c4);
+  --accent-ink: light-dark(#fbf9f4, #13110e);
+  --accent-soft: light-dark(rgb(78 30 97 / 0.08), rgb(171 116 196 / 0.1));
+  --teal: light-dark(#0d9488, #2dd4bf);
   /* theme: end */
   --radius: var(--border-radius-md, 10px);
   --font: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); }
-main { padding: 14px 16px 16px; }
+main { padding: 12px 16px 16px; border-top: 3px solid var(--accent); }
+.brand { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--muted); padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.brand b { color: var(--text); font-weight: 600; }
+.brand svg { flex: none; }
 h1 { font-size: 16px; margin: 0 0 2px; font-weight: 600; }
-h2 { font-size: 12px; margin: 16px 0 6px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+h2 { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 16px 0 6px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+h2::before { content: ""; flex: none; width: 3px; height: 12px; border-radius: 2px; background: var(--accent); }
 .sub { color: var(--muted); font-size: 12.5px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .spread { justify-content: space-between; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
 .tile { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
-.tile b { display: block; font-size: 20px; font-weight: 600; }
+.tile b { display: block; font-size: 20px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
 .tile span { color: var(--muted); font-size: 12px; }
 .pill { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; font-size: 12px; line-height: 20px; color: var(--muted); white-space: nowrap; }
-.pill.good { color: var(--good); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); } .pill.hot { color: var(--accent); }
+.pill.good { color: var(--good); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); } .pill.hot { color: var(--accent); background: var(--accent-soft); border-color: transparent; font-weight: 600; }
 .list { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .item { padding: 9px 12px; border-top: 1px solid var(--line); }
 .item:first-child { border-top: 0; }
@@ -58,6 +65,13 @@ h2 { font-size: 12px; margin: 16px 0 6px; font-weight: 600; text-transform: uppe
 .body.open { max-height: none; }
 button, a.btn { font: inherit; font-size: 12.5px; color: var(--text); background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 3px 10px; cursor: pointer; text-decoration: none; }
 button:hover { border-color: var(--muted); }
+button:focus-visible, a.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.primary:hover { filter: brightness(1.08); }
+button.link { background: none; border: 0; padding: 0; font-size: inherit; color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+button.link.name { font-weight: 600; }
+button.link.sub { color: var(--muted); font-size: 12.5px; }
+button.link:hover, button.link:focus-visible { color: var(--accent); text-decoration-color: currentColor; }
 button:disabled { opacity: .5; cursor: default; }
 .empty { color: var(--muted); padding: 12px; }
 .err { color: var(--bad); margin-top: 8px; }
@@ -71,7 +85,8 @@ th { color: var(--muted); font-weight: 500; border-top: 0; }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 ul.plain { margin: 4px 0 0; padding-left: 18px; }
 .follow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
-.follow button.chip { border-radius: 999px; padding: 3px 12px; color: var(--accent); }
+.follow button.chip { border-radius: 999px; padding: 3px 12px; color: var(--text); background: var(--accent-soft); border-color: transparent; }
+.follow button.chip:hover { border-color: var(--accent); }
 .engine-note { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .fallback { margin-top: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px; }
 .blockers { border: 1px solid var(--warn); border-radius: var(--radius); padding: 8px 12px; margin-top: 10px; color: var(--warn); }
@@ -166,6 +181,20 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
   }
   const pill = (text, tone) => el("span", { class: "pill" + (tone ? " " + tone : "") }, text);
 
+  // The Outbound mark (web4/src/ui/Logo.tsx): a loop that closes into an O, an arrow that leaves it.
+  function mark() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    for (const [k, v] of Object.entries({ viewBox: "0 0 88 88", width: "16", height: "16", fill: "none", "aria-hidden": "true" })) svg.setAttribute(k, v);
+    for (const [d, color] of [["M42 74C25 74 14 62 14 46C14 30 25 18 42 18", "var(--accent)"], ["M36 52L68 20", "var(--teal)"], ["M48 20H68V40", "var(--teal)"]]) {
+      const path = document.createElementNS(ns, "path");
+      for (const [k, v] of Object.entries({ d, stroke: color, "stroke-width": "9", "stroke-linecap": "round", "stroke-linejoin": "round" })) path.setAttribute(k, v);
+      svg.append(path);
+    }
+    return svg;
+  }
+  const brand = () => el("div", { class: "brand" }, mark(), el("b", {}, "Outbound"));
+
   function openLink(url) {
     if (typeof url !== "string" || !/^https?:\/\//.test(url)) return;
     request("ui/open-link", { url }).catch(() => {});
@@ -195,6 +224,11 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
   const words = (value) => String(value || "").replace(/_/g, " ");
   const fit = (score) => (score === null || score === undefined ? null : pill((score > 80 ? "🔥 " : "") + "Fit " + score, score > 80 ? "hot" : ""));
   const company = (c) => (c && (c.name || c.company || c.domain)) || "A lead";
+  // A company's name opens it in the chat (its lead card) when the row knows which lead it is.
+  const coLink = (label, id, cls) => (id && label
+    ? el("button", { class: "link" + (cls ? " " + cls : ""), type: "button", title: "Ask about " + label,
+        onclick: () => ask("Tell me about " + label + " (company_id " + id + ").") }, label)
+    : el("span", { class: cls || "name" }, label || ""));
   // The tone of a lead's state: ready is good, a stop or a hold asks for attention.
   const tone = (state) => {
     const s = String(state || "");
@@ -242,7 +276,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       name === "list_linkedin_messages" || (first && "linkedin_id" in first) ? linkedin :
       name === "list_runs" || (first && "outcome" in first && "what" in first) ? runs :
       Array.isArray(data.items) ? leads : null;
-    root.replaceChildren(view ? view(data) : el("p", { class: "empty" }, "Nothing to show here."), followUps(data));
+    root.replaceChildren(brand(), view ? view(data) : el("p", { class: "empty" }, "Nothing to show here."), followUps(data));
   }
 
   /** What the person may ask next (``follow_ups``): chips that send the question to the chat. */
@@ -277,7 +311,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         ? "Not searching by itself now: " + d.paused_because
         : "Searching for new companies by itself" + (d.searches_next ? ", next around " + when(d.searches_next) : "") + "."),
       el("div", { class: "row", style: "margin-top:12px" },
-        data.emails_to_approve ? el("button", { onclick: () => ask("Show me the emails waiting for approval in Review.") }, "Show emails to approve") : null,
+        data.emails_to_approve ? el("button", { class: "primary", onclick: () => ask("Show me the emails waiting for approval in Review.") }, "Show emails to approve") : null,
         decision ? el("button", { onclick: () => ask("Which leads need a decision, and why?") }, "What needs a decision?") : null),
       engineLine(data.engine));
   }
@@ -288,7 +322,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       el("div", { class: "row spread" }, el("h1", {}, "Leads"), el("span", { class: "sub" }, range(page))),
       items.length ? el("div", { class: "list" }, items.map((c) => el("div", { class: "item" },
         el("div", { class: "row spread" },
-          el("div", {}, c.n ? el("span", { class: "sub" }, c.n + ". ") : null, el("span", { class: "name" }, company(c)), " ", el("span", { class: "sub" }, c.name && c.domain && c.name !== c.domain ? c.domain : "")),
+          el("div", {}, c.n ? el("span", { class: "sub" }, c.n + ". ") : null, coLink(company(c), c.id, "name"), " ", el("span", { class: "sub" }, c.name && c.domain && c.name !== c.domain ? c.domain : "")),
           el("div", { class: "row" }, state(c.state), fit(c.fit_score), c.country ? pill(c.country) : null)),
         c.contact ? el("div", { class: "sub" }, c.contact + (c.email ? " · email " + c.email.toLowerCase() : "")) : null,
         because(c),
@@ -309,7 +343,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         counts.map(([a, n]) => pill(a + " " + n, tone(a)))) : null,
       items.length ? el("div", { class: "list", style: "margin-top:8px" }, items.map((r) => el("div", { class: "item" },
         el("div", { class: "row spread" },
-          el("div", {}, r.n ? el("span", { class: "sub" }, r.n + ". ") : null, el("span", { class: "name" }, r.name || "A lead"),
+          el("div", {}, r.n ? el("span", { class: "sub" }, r.n + ". ") : null, coLink(r.name || "A lead", r.id, "name"),
             r.fit_score !== undefined && r.fit_score !== null ? el("span", { class: "sub" }, " (" + r.fit_score + ")") : null,
             el("span", { class: "sub" }, " — "), el("b", {}, r.action || "")),
           el("div", { class: "row" }, r.email_waiting ? pill("Email waiting", "good") : null, r.linkedin_ready ? pill("LinkedIn ready") : null)),
@@ -329,7 +363,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       el("div", { class: "sub" }, "Approving and editing happen in Outbound's Review."),
       items.length ? el("div", { class: "list", style: "margin-top:8px" }, items.map((i) => el("div", { class: "item" },
         el("div", { class: "row spread" },
-          el("div", {}, el("span", { class: "name" }, i.to || "Someone"), " ", el("span", { class: "sub" }, i.company || "")),
+          el("div", {}, el("span", { class: "name" }, i.to || "Someone"), " ", coLink(i.company, i.company_id, "sub")),
           el("div", { class: "row" }, fit(i.fit_score), i.check_this ? pill("Check", "warn") : null, i.follow_up ? pill("Follow-up") : null)),
         el("div", { style: "margin-top:4px;font-weight:600" }, i.subject || ""),
         i.preview ? el("div", { class: "body" }, i.preview) : null,
@@ -380,7 +414,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       el("h2", {}, title + " (" + total + ")"),
       el("div", { class: "list" }, rows.slice(0, 3).map((r) => el("div", { class: "item row spread" }, line(r)))),
       el("div", { class: "row", style: "margin-top:6px" },
-        total > 3 ? el("button", { onclick: () => ask(more) }, "See all " + total) : null,
+        total > 3 ? el("button", { class: "primary", onclick: () => ask(more) }, "See all " + total) : null,
         linkButton("Open in Outbound", url))) : null;
     const groups = data.decisions_by_reason || [];
     return el("div", {},
@@ -395,10 +429,10 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         tile(n.need_a_decision || 0, "need a decision"),
         tile(c.unlimited ? "∞" : credits(c.left), "AI credits left")),
       section("Emails to approve", data.review, n.to_approve || 0, (i) => [
-        el("span", {}, el("span", { class: "name" }, i.to || "Someone"), " ", el("span", { class: "sub" }, (i.company || "") + (i.subject ? " · " + i.subject : ""))),
+        el("span", {}, el("span", { class: "name" }, i.to || "Someone"), " ", coLink(i.company, i.company_id, "sub"), i.subject ? el("span", { class: "sub" }, " · " + i.subject) : null),
         fit(i.fit_score)], "Show me all the emails waiting for approval.", links.review),
       section("LinkedIn to send", data.linkedin, n.linkedin_to_send || 0, (r) => [
-        el("span", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, r.company || "")),
+        el("span", {}, el("span", { class: "name" }, r.person || "Someone"), " ", coLink(r.company, r.company_id, "sub")),
         fit(r.fit_score)], "Show me all the LinkedIn messages I still need to send.", links.linkedin),
       groups.length ? el("div", {},
         el("h2", {}, "Need a decision (" + (n.need_a_decision || 0) + ")"),
@@ -407,10 +441,10 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
           (g.examples || []).length ? el("div", { class: "sub" }, g.examples.join(", ") + (g.count > g.examples.length ? " and " + (g.count - g.examples.length) + " more" : "")) : null,
           g.next_step ? el("div", { class: "sub" }, el("b", {}, "Next: "), g.next_step) : null))),
         el("div", { class: "row", style: "margin-top:6px" },
-          el("button", { onclick: () => ask("Which leads need a decision, and why?") }, "Show them"),
+          el("button", { class: "primary", onclick: () => ask("Which leads need a decision, and why?") }, "Show them"),
           linkButton("Open in Outbound", links.failed_leads)))
         : section("Need a decision", data.decisions, n.need_a_decision || 0, (l) => [
-          el("span", {}, el("span", { class: "name" }, company(l)), " ", el("span", { class: "sub" }, l.state || "")),
+          el("span", {}, coLink(company(l), l.id, "name"), " ", el("span", { class: "sub" }, l.state || "")),
           fit(l.fit_score)], "Which leads need a decision, and why?", links.failed_leads),
       engineLine(data.engine));
   }
@@ -444,7 +478,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         } }, "Mark sent") : null;
         return el("div", { class: "item" },
           el("div", { class: "row spread" },
-            el("div", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, (r.title ? r.title + " · " : "") + (r.company || ""))),
+            el("div", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, r.title ? r.title + " · " : ""), coLink(r.company, r.company_id, "sub")),
             el("div", { class: "row" }, fit(r.fit_score),
               r.email_waiting ? pill("Email waiting", "warn") : null,
               r.others_here ? pill("+" + r.others_here + " more here") : null, chip)),
@@ -487,7 +521,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       moved.length ? el("div", { class: "list" }, moved.map((l) => {
         const last = (l.steps || []).slice(-1)[0];
         return el("div", { class: "item" },
-          el("div", { class: "row spread" }, el("span", { class: "name" }, l.company || ""), el("div", { class: "row" }, l.now ? pill(l.now) : null, l.outcome ? pill(l.outcome) : null)),
+          el("div", { class: "row spread" }, coLink(l.company, l.company_id, "name"), el("div", { class: "row" }, l.now ? pill(l.now) : null, l.outcome ? pill(l.outcome) : null)),
           last ? el("div", { class: "sub" }, last.what + (last.times ? " (" + last.times + " times)" : "")) : null);
       })) : el("p", { class: "empty" }, "It moved no leads."),
       (data.leads_total || 0) > moved.length ? el("div", { class: "row", style: "margin-top:10px" },
@@ -566,7 +600,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       try {
         const result = await request("tools/call", { name: tool, arguments: { ...toolArgs, offset: to, limit } });
         toolArgs = { ...toolArgs, offset: to, limit };
-        if (result && result.structuredContent && !result.isError) root.replaceChildren(view(result.structuredContent));
+        if (result && result.structuredContent && !result.isError) root.replaceChildren(brand(), view(result.structuredContent));
         else event.target.disabled = false;
       } catch (error) {
         event.target.disabled = false;

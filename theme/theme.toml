@@ -209,6 +209,9 @@ good = "{good}"
 warn = "{attention}"
 bad = "{error}"
 accent = "{primary}"
+accent-ink = "{primary-ink}"
+accent-soft = "{primary-soft}"
+teal = "{teal}"
 
 # ------------------------------------------------------------------ the small logo
 
