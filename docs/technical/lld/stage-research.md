@@ -205,3 +205,5 @@ grep -n "add_node\|add_edge\|add_conditional_edges" outbound/stages/research/gra
 grep -n "strong=" outbound/stages/research/facts.py
 uv run pytest tests/stages/test_research_graph.py tests/db/test_research_stage.py -q
 ```
+
+**Job seekers: open roles in the fit.** The roles are read before `fit`. A role in the seeker's line of work (strength 3) is a met signal `R1` (the title is the evidence) and lifts the score to at least 60; a related one (2) is a met signal only. Rule-outs still win (R-116).

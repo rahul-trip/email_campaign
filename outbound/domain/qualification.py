@@ -13,6 +13,10 @@ it found it. ``qualify`` turns those answers into the fit score and a reason a p
 - a must-have that is not met or not known costs its share of those points and nothing more: few
   companies match everything, so there is no cap, and the reason names what is missing or unknown
   for a person to decide (ADR 0046);
+- a job seeker's open role counts as a buying signal (``OpenRole``): one in their own line of
+  work (strength 3) is met and lifts the score to at least ``OPEN_ROLE_FLOOR``, the gate's default
+  minimum, so unknown must-haves about the company cannot screen out a company that is hiring for
+  them; a related role (strength 2) is a met signal only. A rule-out still gives 0 first;
 - a company is **hot** above 75 (``HOT_ABOVE``).
 
 The scale meets the gate's default minimum of 60: every must-have met passes, and a company
@@ -35,6 +39,8 @@ NO_MUST_HAVES = 60
 SIGNAL_POINTS = 10
 MAX_SIGNAL_POINTS = 20
 MAX_TEXT = 300
+OPEN_ROLE_FLOOR = 60  # the gate's default minimum fit score
+OPEN_ROLE_ID = "R1"
 HOT_ABOVE = 75  # a fit score above this is a hot lead; 75 itself and below is cold
 
 
@@ -190,8 +196,18 @@ def _assess(check: Check, answer: object) -> Assessed:
     )
 
 
+@dataclass(frozen=True)
+class OpenRole:
+    strength: int  # 2 related, 3 same line of work
+    title: str
+    url: str = ""
+
+
 def qualify(
-    brief: Brief, answers: Mapping[str, object], kind: WorkspaceKind = WorkspaceKind.SELLER
+    brief: Brief,
+    answers: Mapping[str, object],
+    kind: WorkspaceKind = WorkspaceKind.SELLER,
+    open_role: OpenRole | None = None,
 ) -> Qualification:
     """The fit score and reason from the model's answer to each check; a check it did not
     answer, or answered with nonsense, is unknown."""
@@ -210,6 +226,17 @@ def qualify(
             why = f" ({item.evidence})" if item.evidence else ""
             return Qualification(0, f"Ruled out: {item.check.text}{why}", True, items)
 
+    if kind is WorkspaceKind.JOB_SEEKER and open_role is not None:
+        kindly = "in your line of work" if open_role.strength >= 3 else "related to your work"
+        items = (
+            *items,
+            Assessed(
+                Check(OPEN_ROLE_ID, "signal", f"Has an open role {kindly}", 1),
+                Verdict.MET,
+                open_role.title,
+                open_role.url,
+            ),
+        )
     musts = [i for i in items if i.check.kind == "must_have"]
     signals = [i.check.text for i in items if i.check.kind == "signal" and i.verdict is Verdict.MET]
     total = sum(i.check.weight for i in musts)
@@ -220,6 +247,8 @@ def qualify(
     else:
         base = NO_MUST_HAVES
     score = min(100, base + min(MAX_SIGNAL_POINTS, SIGNAL_POINTS * len(signals)))
+    if kind is WorkspaceKind.JOB_SEEKER and open_role is not None and open_role.strength >= 3:
+        score = max(score, OPEN_ROLE_FLOOR)
 
     parts: list[str] = []
     if musts:
