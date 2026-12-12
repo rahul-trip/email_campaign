@@ -651,7 +651,10 @@ def engine(raw: dict[str, Any]) -> dict[str, Any]:
     who = "the Outbound team" if by == "platform" else "an admin of this workspace"
     return {
         "running": False,
-        "stopped": f"Stopped by {who}; runs you start by hand still work.",
+        "stopped": (
+            f"The engine is stopped by {who}, so nothing new is found or written. "
+            "Searches you start yourself still run."
+        ),
         "since": raw.get("stopped_at"),
     }
 
