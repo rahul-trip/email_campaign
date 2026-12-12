@@ -199,7 +199,9 @@ class FakeJobBoard:
         self.calls.append(board)
         if "down" in board.name:
             raise ProviderError(self.name, "the feed is down")
-        if "quiet" in board.name:
+        if (
+            "quiet" in board.name or "lowfit" in board.name
+        ):  # a company that does not fit hires nobody
             return []
         sales = JobPosting(title="Account Executive", place="London", published="2026-11-20")
         if "mismatch" in board.name:

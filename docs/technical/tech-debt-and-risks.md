@@ -551,6 +551,12 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Residual:** the shape was checked by hand on 2026-12-12 and by fixtures, not by a live adapter run; a change of shape fails the board (skipped, `open_roles_feed_failed`). "N Locations" is not resolved from the detail endpoint. A tenant's own terms of use were not read.
 - **Links:** [job boards](integrations/job-boards.md), R-72.
 
+### R-116 · P2 · Correctness: a job seeker's fit check screened out companies hiring for their own work — fixed 2026-12-12
+
+- **What:** a live corporate seeker (HR operations, total rewards) had GitLab disqualified at fit 46 with "Senior Manager, Total Rewards Operations" open to Remote India, Stripe at 50 and Okta at 59, each with a role in their line. The must-haves about the company (an office in their city, a large workforce) were unknown or not met and the open role did not count.
+- **Fix:** the open roles are read before `fit` (the news worker feeds the fit node), so `research/graph.py::role_for` picks the best stored role by `match_strength`, and `domain/qualification.py::qualify` takes it (`OpenRole`). A role in the seeker's own line (strength 3) is a met signal `R1` with the title as evidence and lifts the score to at least `OPEN_ROLE_FLOOR` (60, the gate's default minimum); a related role (strength 2) is a met signal only (+10). A met rule-out still gives 0; sellers are unchanged. The recheck after the deep read uses it too. A campaign minimum above 60 still applies. `tests/domain/test_seeker_open_role_fit.py`.
+- **Links:** [stage research](lld/stage-research.md), decision 50.
+
 ### R-112 · P2 · Chat apps: the card's question buttons did nothing in a real chat app — fixed 2026-12-12
 
 - **What:** buttons such as *See all* and *Show them* on the MCP card (`outbound/api/mcp/app.html::ask`) sent `ui/message` with `content` as one block, but the MCP Apps spec (2026-01-26, `McpUiMessageRequest`) takes a list of content blocks, so the host refused it, and the card swallowed the error. The stand-in host in `web4/e2e/mcp-app.spec.ts` accepted the wrong shape, so the tests passed. The owner found it in a live chat app.

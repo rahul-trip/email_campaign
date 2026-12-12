@@ -43,6 +43,7 @@ from outbound.domain.job_roles import (
     Posting,
     Wish,
     build_roles,
+    match_strength,
     page_roles,
     roles_evidence,
 )
@@ -63,7 +64,14 @@ from outbound.domain.placement import (
     profile_matches,
     role_from_snippet,
 )
-from outbound.domain.qualification import Check, checks, denies, merge_rechecked, qualify
+from outbound.domain.qualification import (
+    Check,
+    OpenRole,
+    checks,
+    denies,
+    merge_rechecked,
+    qualify,
+)
 from outbound.domain.ranking import is_decision_maker, is_role
 from outbound.domain.site_pages import SEEKER_LEAD_WORDS, SELLER_LEAD_WORDS, pick_pages
 from outbound.domain.vendor_words import source_words_in
@@ -880,6 +888,19 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         answers.update({k: v for k, v in early.items() if k not in answers})
         return reply, answers
 
+    def role_for(state: ResearchState) -> OpenRole | None:
+        """A job seeker's best open role in their line of work (read before the fit)."""
+        inp = state["inp"]
+        if inp.kind is not WorkspaceKind.JOB_SEEKER:
+            return None
+        best: OpenRole | None = None
+        for r in state.get("open_roles") or []:
+            title = str(r.get("title") or "")
+            strength = match_strength(title, inp.wish, str(r.get("team") or "")) if title else 0
+            if strength >= 2 and (best is None or strength > best.strength):
+                best = OpenRole(strength, title[:300], str(r.get("url") or ""))
+        return best
+
     def qualify_node(state: ResearchState, criteria: list[Check]) -> ResearchState:
         inp = state["inp"]
         brief = inp.brief or Brief()
@@ -889,14 +910,14 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         if early and not inp.operator_chosen:
             # The pages already rule it out: no model call is worth making.
             result, why_now, risks = (
-                qualify(brief, linked(state, early), inp.kind),
+                qualify(brief, linked(state, early), inp.kind, role_for(state)),
                 "",
                 [],
             )
         else:
             reply, answers = ask_qualify(state, criteria, early)
             kept = linked(state, answers)
-            result = qualify(brief, kept, inp.kind)
+            result = qualify(brief, kept, inp.kind, role_for(state))
             why_now = " ".join(reply.why_now.split())
             risks = [" ".join(r.split()) for r in reply.risks if r.strip()]
         return {
@@ -1025,7 +1046,7 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
             return {}
         merged, changed = merge_rechecked(first, linked(wider, answers), set(pages))
         before = state["qualification"]
-        result = qualify(inp.brief or Brief(), merged, inp.kind)
+        result = qualify(inp.brief or Brief(), merged, inp.kind, role_for(state))
         qualification = source_words_in(
             {
                 **before,
