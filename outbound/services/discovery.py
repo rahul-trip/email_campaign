@@ -24,6 +24,7 @@ Every paid call is metered: the sources, the searches and the model arrive behin
 from __future__ import annotations
 
 import contextvars
+import re
 from collections import deque
 from collections.abc import Callable, Generator, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -39,6 +40,7 @@ from outbound.domain.brief import Brief, fill_gaps, lacks_substance
 from outbound.domain.company_size import size_classes
 from outbound.domain.discovery import (
     ARTICLES,
+    ROLE_SEARCH,
     YIELD_DAYS,
     article_queries,
     clean,
@@ -46,7 +48,9 @@ from outbound.domain.discovery import (
     for_places,
     name_key,
     plan_sources,
+    role_misfit,
     search_terms,
+    seeks_seniority,
     share,
     sources_found_in,
     website_from_links,
@@ -729,6 +733,12 @@ class Discoverer:
         def settle(group: Sequence[Found]) -> None:
             self._settle(campaign, run_id, brief, group, count, tally, known_domains, kind, track)
 
+        corporate = seeker and track is Track.CORPORATE
+        sought = profile.get("roles_sought") or []
+        if isinstance(sought, str):
+            sought = re.split(r"[;,\n]", sought)
+        senior = corporate and seeks_seniority(str(r) for r in sought)
+
         def take(mentions: Iterable[CompanyMention]) -> None:
             """Settle what a source has just returned, now: merged, less what is known or this
             run has settled already (by website or by name)."""
@@ -739,6 +749,8 @@ class Discoverer:
                 and f.key not in tally.settled
                 and not self.avoided.has(f.name, f.domain)
             ]
+            if corporate:
+                group = self._role_gate(campaign, run_id, brief, group, senior, tally)
             tally.found += len(group)
             settle(group)
 
@@ -759,7 +771,7 @@ class Discoverer:
         for name in plan_sources(brief, available=available, yields=yields, kind=kind, track=track):
             if done():
                 break
-            weight = share(name, yields)
+            weight = share(name, yields, track)
             if name == ARTICLES and self.llm is not None:
                 searches = max(1, round(MAX_SEARCHES * weight))
                 tally.calls += self._articles(
@@ -786,6 +798,40 @@ class Discoverer:
                  unscreened=tally.unscreened, stopped=tally.stopped)  # fmt: skip
         return Discovery(tally.added, tally.already, tally.calls, tally.found, tally.rejected,
                          tally.unscreened, tally.taken, tally.stopped)  # fmt: skip
+
+    def _role_gate(
+        self,
+        campaign: Campaign,
+        run_id: str | None,
+        brief: Brief,
+        group: list[Found],
+        senior: bool,
+        tally: _Tally,
+    ) -> list[Found]:
+        """Corporate seekers only: a company the role search alone named stays only if one of
+        its roles suits the place and level; else it is kept as a rejected candidate with the
+        reason. Roles that do not suit are dropped from companies other sources also named."""
+        kept: list[Found] = []
+        for item in group:
+            if ROLE_SEARCH not in item.sources or not item.roles:
+                kept.append(item)
+                continue
+            reasons = [
+                why
+                for role in item.roles
+                if (why := role_misfit(role, brief.regions, remote_ok=brief.remote, senior=senior))
+            ]
+            suited = [r for r in item.roles if not role_misfit(
+                r, brief.regions, remote_ok=brief.remote, senior=senior)]  # fmt: skip
+            if suited or item.sources != [ROLE_SEARCH]:
+                item.roles = suited
+                kept.append(item)
+                continue
+            tally.found += 1
+            tally.rejected += 1
+            self._settled(tally, item)
+            self._keep(campaign, run_id, item, None, CandidateVerdict.REJECTED, reasons[0])
+        return kept
 
     def _paused(self, tally: _Tally, phase: RunPhase) -> bool:
         """Between sources and batches: show the run is alive, and say whether to stop (a

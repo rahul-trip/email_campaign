@@ -58,6 +58,10 @@ A customer's first discovery run took 28 minutes with nothing to see: every sour
 - **Trade-off.** Stopping early takes the *first* good fits, not the best of the whole pool: a strong company that only a later source names is not seen by this run (the next run may find it). We accept this because sources are already asked in order of past yield, so the first sources are the likeliest to give good leads, and the run is shorter and cheaper. A company named by several sources loses some corroboration bonus, since the second naming is not merged into a row already settled.
 - Between sources and batches the run beats its heartbeat, records its phase (looking, screening, then researching) in its counts, and stops on cancel or when AI credits or a spend limit run out.
 
+## Amendment (2026-12-12): corporate seekers, lists before role search
+
+Public applicant-tracking boards are used almost only by technology firms, so for a corporate-track job seeker the role search is asked last at the minimum share and a company it alone names must have a role in the brief's places (or remote) at a suitable level, else it is kept as a rejected candidate with the reason (`role_misfit`, `Discoverer._role_gate`, R-119). Engineering seekers and sellers are unchanged.
+
 ## Evidence in the code
 
 - `outbound/domain/brief.py`, `outbound/domain/discovery.py` (`plan_sources`, `article_queries`, `name_key`).
