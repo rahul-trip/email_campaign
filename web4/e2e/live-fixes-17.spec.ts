@@ -61,9 +61,15 @@ test("a rewrite still in flight is shown as Rewriting after a reload", { tag: ["
   fresh.company.id = first.company.id;
   fresh.company.name = first.company.name;
   let arrived = false;
-  // The server says the note is being rewritten; the queue has nothing for it yet.
-  await page.route(/\/api\/review(\?.*)?$/, (route) => route.fulfill({ json: arrived ? [fresh] : [] }));
-  await page.route(/\/api\/review\/rewriting$/, (route) => route.fulfill({ json: arrived ? [] : [first] }));
+  let queueServedFresh = false;
+  // The server says the note is being rewritten; the queue has nothing for it yet. The real server
+  // drops the note from the rewriting list only once its new draft is in the queue, and the page polls
+  // the two lists separately, so the mock does the same: "rewriting" ends only after the queue showed the new draft.
+  await page.route(/\/api\/review(\?.*)?$/, (route) => {
+    if (arrived) queueServedFresh = true;
+    return route.fulfill({ json: arrived ? [fresh] : [] });
+  });
+  await page.route(/\/api\/review\/rewriting$/, (route) => route.fulfill({ json: queueServedFresh ? [] : [first] }));
   await page.route(/\/api\/review\/stand-in-2$/, (route) => route.fulfill({ json: { item: fresh, notes: [], history: [] } }));
 
   await page.goto(`/w/default/review?message=${first.message.id}`, { waitUntil: "networkidle" });
