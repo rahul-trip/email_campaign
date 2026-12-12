@@ -141,6 +141,8 @@ To try the app against Supabase from your laptop first, see [section 5.1](#51-th
 
 Migrations are additive. A rollback to an older commit does not undo them, and the older code runs on the newer schema.
 
+The image installs three system packages for the job search report's PDF (ADR 0066): `libpango-1.0-0`, `libpangoft2-1.0-0` and `fonts-dejavu-core`. They are in the `Dockerfile`'s first `apt-get install` and add a few MB. A VM running the app outside the image needs them too; on a Mac, `brew install pango`.
+
 ### 1.3 Doppler
 
 1. Create a project `outbound` with a `prd` config.

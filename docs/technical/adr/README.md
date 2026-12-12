@@ -83,6 +83,7 @@ An ADR records one architecturally significant decision: the context, what was d
 | [0063](0063-last-use-is-stamped-on-the-request-path.md) | A workspace's last use is stamped on the request path, at most once an hour | Accepted | 2026-12-11 |
 | [0064](0064-hot-leads-are-fact-checked-and-rescored-once.md) | Hot leads are fact-checked against their deep pages and rescored once | Accepted | 2026-12-11 |
 | [0065](0065-cost-in-dollars-price-in-credits.md) | Cost in dollars, price in credits: every model call records its real cost | Accepted | 2026-12-11 |
+| [0066](0066-server-made-pdf-job-search-report.md) | A server-made PDF job search report, drawn by WeasyPrint from the workspace's own data | Accepted | 2026-12-12 |
 | [0058](0058-vendor-and-source-statistics-live-only-in-a-staff-analytics-dashboard.md) | Vendor and source statistics live only in a staff analytics dashboard; each call records its key | Accepted; API built, UI pending | 2026-12-11 |
 | [0059](0059-one-key-in-use-per-vendor-from-one-store.md) | One key in use per vendor, from one store, every key tried before any is tried again | Accepted
 | [0056](0056-keep-every-vendor-answer-whole.md) | The directory keeps everything vendors tell us: whole answers, people known by LinkedIn, company facts, and what a deleted lead or customer held | Accepted | 2026-12-10 |
