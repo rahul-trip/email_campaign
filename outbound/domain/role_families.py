@@ -177,7 +177,8 @@ CORPORATE_FAMILIES: tuple[Family, ...] = (
         ("Total Rewards Manager", "Compensation and Benefits Manager", "Global Equity Manager",
          "Compensation Analyst", "Total Rewards Specialist"),
         ("total rewards", "compensation", "global equity", "equity compensation",
-         "equity administration", "equity plan", "stock plan", "share plan", "rewards manager",
+         "equity administration", "equity plan", "stock plan", "stock admin",
+         "stock administration", "equity", "share plan", "rewards manager",
          "rewards lead", "rewards specialist", "rewards analyst", "benefits manager",
          "benefits lead", "benefits specialist", "benefits analyst"),
         ("total rewards", "compensation benchmarking", "salary benchmarking",
@@ -307,8 +308,6 @@ RELATED: dict[frozenset[str], str] = {
     frozenset({"qa", "frontend"}): "test engineers write code against the same stack",
     frozenset({"hr_total_rewards", "hr_ops_hris"}): "HR work run on the same systems and data",
     frozenset({"hr_ops_hris", "ops_process_gbs"}): "shared services and process work",
-    frozenset({"hr_ops_hris", "learning_dev"}): "both run people programmes",
-    frozenset({"ops_process_gbs", "learning_dev"}): "process change includes training teams",
 }
 
 _GENDER = re.compile(
