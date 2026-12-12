@@ -3365,6 +3365,12 @@ class ConversationItemOut(Out):
     count: int | None = None  # how many times an issue happened
     has_screenshot: bool = False
     messages: int = 0
+    credits: int | None = None  # a credits request: the amount asked for
+
+
+class BoardCountsOut(Out):
+    people_waiting: int  # conversations waiting on staff plus pending invite requests
+    platform_open: int  # platform issues not dismissed
 
 
 class ConversationMessageOut(Out):

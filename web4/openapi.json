@@ -2237,6 +2237,24 @@
         "title": "BestRoleOut",
         "type": "object"
       },
+      "BoardCountsOut": {
+        "properties": {
+          "people_waiting": {
+            "title": "People Waiting",
+            "type": "integer"
+          },
+          "platform_open": {
+            "title": "Platform Open",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people_waiting",
+          "platform_open"
+        ],
+        "title": "BoardCountsOut",
+        "type": "object"
+      },
       "Body_upload_source_api_candidate_sources__kind__upload_post": {
         "properties": {
           "file": {
@@ -4490,6 +4508,17 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "credits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credits"
           },
           "has_screenshot": {
             "default": false,
@@ -20426,6 +20455,7 @@
               "default": "all",
               "enum": [
                 "all",
+                "people",
                 "requests",
                 "feedback",
                 "platform"
@@ -20483,6 +20513,27 @@
           }
         },
         "summary": "Board",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/board/counts": {
+      "get": {
+        "operationId": "board_counts_api_admin_board_counts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardCountsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Board Counts",
         "tags": [
           "admin"
         ]
@@ -21184,6 +21235,53 @@
           }
         },
         "summary": "Access States",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/customers/{workspace_id}/conversations": {
+      "get": {
+        "description": "Everything one customer's people said to the team, all statuses, newest first.",
+        "operationId": "customer_conversations_api_admin_customers__workspace_id__conversations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationItemOut"
+                  },
+                  "title": "Response Customer Conversations Api Admin Customers  Workspace Id  Conversations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Customer Conversations",
         "tags": [
           "admin"
         ]

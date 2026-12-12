@@ -253,7 +253,7 @@ def test_done_and_dismiss_close_a_conversation_and_are_audited(
     member: Api, staff: Api, services: Services
 ) -> None:
     a = member.post("/api/requests", json={"kind": "more_time"}).json()["id"]
-    b = member.post("/api/requests", json={"kind": "more_time"}).json()["id"]
+    b = member.post("/api/requests", json={"kind": "credits", "credits": 9}).json()["id"]
     assert staff.post(f"/api/admin/conversations/{a}/done").json()["status"] == "done"
     dismissed = staff.post(f"/api/admin/conversations/{b}/dismiss", json={"reason": "duplicate"})
     assert dismissed.json()["dismiss_reason"] == "duplicate"
@@ -399,3 +399,36 @@ def test_an_answered_request_is_not_carried(services: Services, ws: str, member:
     engine = services.container.engine
     with engine.begin() as connection:
         assert migration.backfill(connection) == 0
+
+
+# ------------------------------------------------------------------ board follow-ups
+
+
+def test_people_filter_counts_and_customer_conversations(
+    member: Api, staff: Api, services: Services
+) -> None:
+    feedback(member)
+    member.post("/api/requests", json={"kind": "credits", "credits": 500})
+    people = staff.get("/api/admin/board?filter=people").json()
+    assert sorted(i["kind"] for i in people) == ["credits", "feedback"]
+    assert staff.get("/api/admin/board/counts").json() == {"people_waiting": 2, "platform_open": 0}
+    mine = member.get("/api/me/conversations").json()
+    credits = next(i for i in mine if i["kind"] == "credits")
+    assert credits["credits"] == 500 and credits["status"] == "waiting" and credits["created_at"]
+    theirs = staff.get(f"/api/admin/customers/{services.workspace_id}/conversations").json()
+    assert {i["id"] for i in theirs} == {i["id"] for i in mine}
+    assert member.get("/api/admin/board/counts").status_code in (401, 403)
+
+
+def test_a_second_waiting_request_is_refused_and_a_reply_reopens(member: Api, staff: Api) -> None:
+    first = member.post("/api/requests", json={"kind": "credits", "credits": 100}).json()["id"]
+    again = member.post("/api/requests", json={"kind": "credits", "credits": 200})
+    assert again.status_code == 409
+    assert again.json()["code"] == "already_waiting"
+    assert again.json()["conversation_id"] == first
+    assert member.post("/api/requests", json={"kind": "more_time"}).status_code == 201
+    staff.post(f"/api/admin/conversations/{first}/reply", json={"body": "On it"})
+    assert member.post("/api/requests", json={"kind": "credits", "credits": 5}).status_code == 201
+    staff.post(f"/api/admin/conversations/{first}/done")
+    back = member.post(f"/api/me/conversations/{first}/messages", json={"body": "Thanks"})
+    assert back.status_code == 200 and back.json()["status"] == "waiting"

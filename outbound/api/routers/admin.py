@@ -38,6 +38,7 @@ from outbound.api.schemas import (
     AuditFacetsOut,
     AuditOut,
     AuditPageOut,
+    BoardCountsOut,
     ChooseModelsIn,
     ConversationItemOut,
     CountryRulesIn,
@@ -402,7 +403,7 @@ def board(
     _: Reader,
     conversations: Conv,
     filter_: Annotated[
-        Literal["all", "requests", "feedback", "platform"], Query(alias="filter")
+        Literal["all", "people", "requests", "feedback", "platform"], Query(alias="filter")
     ] = "all",
     status: Annotated[Literal["waiting", "answered", "done"] | None, Query()] = None,
 ) -> list[ConversationItemOut]:
@@ -414,6 +415,21 @@ def board(
         return [item_out(i, now) for i in conversations.board(filter_, status)]
     except AdminError as error:
         raise ApiError(error.status, error.code, error.detail) from None
+
+
+@router.get("/board/counts", response_model=BoardCountsOut)
+def board_counts(_: Reader, conversations: Conv) -> BoardCountsOut:
+    people, platform = conversations.board_counts()
+    return BoardCountsOut(people_waiting=people, platform_open=platform)
+
+
+@router.get("/customers/{workspace_id}/conversations", response_model=list[ConversationItemOut])
+def customer_conversations(
+    workspace_id: str, _: Reader, conversations: Conv
+) -> list[ConversationItemOut]:
+    """Everything one customer's people said to the team, all statuses, newest first."""
+    now = utcnow()
+    return [item_out(i, now) for i in conversations.for_workspace(workspace_id)]
 
 
 @router.get("/conversations/{conversation_id}", response_model=AdminConversationOut)
