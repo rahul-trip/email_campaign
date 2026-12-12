@@ -55,8 +55,8 @@ test("Journey section shows headline, next step, 4 tiles, 8 numbered stages, and
   const doneCount = journeyData.stages.filter((s) => s.state === "done").length;
   await expect(journey.getByText("Stages done", { exact: true })).toBeVisible();
   await expect(journey.getByText(`${doneCount} of ${journeyData.stages.length}`, { exact: true })).toBeVisible();
-  await expect(journey.getByText("Credits used on this account", { exact: true })).toBeVisible();
-  await expect(journey.getByText("Per-account charges", { exact: true })).toBeVisible();
+  await expect(journey.getByText("Credits used on this company", { exact: true })).toBeVisible();
+  await expect(journey.getByText("Per-company charges", { exact: true })).toBeVisible();
   await expect(journey.getByText("Credits on calls", { exact: true })).toBeVisible();
 
   const stagesList = journey.getByRole("list", { name: "Stages of this account" });
@@ -96,7 +96,7 @@ test("clicking a step in RecordStepper opens and scrolls to that stage in Journe
   const researchFold = page.locator("#journey-stage-research");
   await expect(researchFold).toHaveJSProperty("open", false);
 
-  await page.getByRole("region", { name: "Account pipeline" }).getByRole("button", { name: /Research/ }).click();
+  await page.getByRole("region", { name: "Company pipeline" }).getByRole("button", { name: /Research/ }).click();
   await expect(researchFold).toHaveJSProperty("open", true);
   await expect(researchFold.locator("summary")).toBeInViewport();
   await expect(researchFold.getByText("What happened", { exact: true })).toBeVisible();
