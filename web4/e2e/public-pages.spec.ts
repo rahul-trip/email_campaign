@@ -41,6 +41,8 @@ test("a reset link sets a new password once, signs in, and then cannot be used a
   await save.click();
   expect((await answer).ok()).toBe(true);
   await expect(page).not.toHaveURL(/reset-password|sign-in/);
+  // Let the page's own post-sign-in navigation and requests finish, or the next goto cancels them (ERR_ABORTED).
+  await page.waitForLoadState("networkidle");
 
   // The new password works and the old one does not.
   const login = (password: string) => page.request.post("/api/auth/login", { data: { email: person, password }, headers: WRITE });

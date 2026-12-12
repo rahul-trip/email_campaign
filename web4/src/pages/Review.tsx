@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { client, ok } from "../api/client";
 import { useCurrent } from "../app/session";
@@ -98,6 +98,19 @@ export function ReviewPage() {
     if (inFlight.data?.some((r) => ids.has(r.message.id))) void inFlight.refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting]);
+  // The two lists are polled separately: the note may leave "rewriting" before the queue shows its new draft.
+  // Remember the sent-back notes, and when one the page is on is gone, follow the company's note once it is in the queue.
+  const lastSent = useRef<ReviewItem[]>([]);
+  useEffect(() => {
+    const gone = lastSent.current.find((r) => !sentBack.some((s) => s.message.id === r.message.id) && r.message.id === message);
+    if (gone) {
+      const next = (queue.data ?? []).find((i) => i.company.id === gone.company.id && i.message.id !== gone.message.id);
+      if (!next) return;
+      pick(next.message.id);
+    }
+    lastSent.current = sentBack;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sentBack, queue.data]);
   const items = useMemo(
     () =>
       [...(queue.data ?? []).filter((i) => !waiting.some((r) => r.message.id === i.message.id)), ...waiting]
