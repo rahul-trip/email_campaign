@@ -463,6 +463,16 @@ def _note(company: _Company, hit: SearchHit) -> None:
 def _merge(old: list[dict[str, object]], new: list[dict[str, object]]) -> list[dict[str, object]]:
     """The roles of two hits at one company, once each (by posting link, else title and place)."""
     out = list(old)
+    # A role kept without a link takes the posting link of the same title from the other hit.
+    for i, kept in enumerate(out):
+        if not kept.get("url"):
+            title = str(kept.get("title") or "").casefold()
+            twin = next(
+                (r for r in new if r.get("url") and str(r.get("title") or "").casefold() == title),
+                None,
+            )
+            if twin is not None:
+                out[i] = {**kept, "url": twin["url"]}
     keys = {_role_key(r) for r in out}
     for role in new:
         if _role_key(role) not in keys:
