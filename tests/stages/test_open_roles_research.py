@@ -101,7 +101,9 @@ def test_a_board_linked_from_their_own_pages_gives_the_roles_matches_first() -> 
     ]
     assert [r["match"] for r in roles] == [True, True, False]
     assert roles[0]["source"] == "board" and roles[0]["url"] == "https://jobs.lever.co/acme/1"
-    assert roles[1]["url"] == "https://jobs.lever.co/acme"  # off-host link dropped; the board page that was read stands in
+    assert (
+        roles[1]["url"] == "https://jobs.lever.co/acme"
+    )  # off-host link dropped; the board page read stands in
     assert out.matching_roles == 2
     assert out.research["open_roles_board"] == {"vendor": "lever", "name": "acme", "eu": False}
     assert out.research["open_roles_read_at"].endswith("+00:00")
