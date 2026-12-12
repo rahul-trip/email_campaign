@@ -476,6 +476,13 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Risk:** a PWA is queued but nothing registers a service worker (`web4/` has none); phones get the plain site.
 - **Next:** build it with a cache that never holds `/api` answers.
 
+### R-113 · P2 · People: corporate seekers' emails went to non-HR people, other regions and namesakes — closed 2026-12-12
+
+- **Was:** for a corporate job seeker, `rank_contacts` put any director, vice president or C-level (function unknown, or media, COO, CEO) ahead of HR staff, ignored the seeker's country (a Chile profile before India ones), and `place_by_rules` (R-42) let through people whose first name is the company's first word ("Nga" at "NGA Human Resources") and a title naming another unnamed employer ("Head of HR in an Autofinance Company").
+- **Fixed by:** `domain/ranking.py::rank_contacts` (corporate: people-function titles first, then the focus country by LinkedIn subdomain, `region` from the brief's regions); `domain/placement.py::place_by_rules` (first-name namesake and "in a ... company" rules, both NOT_HERE).
+- **Evidence:** `tests/domain/test_ranking.py`, `tests/domain/test_placement.py`.
+- **Still open:** leads already ranked keep their order until re-run; no review flag yet when only non-HR people exist.
+
 ### R-105 · P2 · Privacy: an opt-out with no email address could be contacted again — closed 2026-12-10
 
 - **Risk:** a person who opted out with no address was kept from contact only by their contact row (status `opted_out`). Deleting the lead, or staff's Empty all leads, removed the row; a later search could find them again and write a LinkedIn message.
