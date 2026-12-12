@@ -304,6 +304,12 @@ test("a question the chat app will not take is shown to type, never lost", { tag
   await expect(app.getByRole("status")).toContainText("Type it in the chat: Show me the emails waiting for approval in Review.");
 });
 
+test("a company's name opens it in the chat", { tag: ["@mcp"] }, async ({ page }) => {
+  const app = await open(page, "outbound_search_leads", { items: [LEAD(2)], total: 1, offset: 0, limit: 10, showing: "1 of 1" });
+  await press(app.getByRole("button", { name: "Company 2", exact: true }));
+  await expectSent(page, { method: "ui/message", params: { role: "user", content: [{ type: "text", text: "Tell me about Company 2 (company_id c2)." }] } });
+});
+
 test("a list says where its page sits", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_search_leads", { items: [LEAD(1)], total: 37, offset: 0, limit: 10, next_offset: 10, showing: "1 to 10 of 37" });
   await expect(app.getByText("1 to 10 of 37")).toBeVisible();

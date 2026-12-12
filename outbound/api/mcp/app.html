@@ -58,6 +58,10 @@ h2 { font-size: 12px; margin: 16px 0 6px; font-weight: 600; text-transform: uppe
 .body.open { max-height: none; }
 button, a.btn { font: inherit; font-size: 12.5px; color: var(--text); background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 3px 10px; cursor: pointer; text-decoration: none; }
 button:hover { border-color: var(--muted); }
+button.link { background: none; border: 0; padding: 0; font-size: inherit; color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+button.link.name { font-weight: 600; }
+button.link.sub { color: var(--muted); font-size: 12.5px; }
+button.link:hover, button.link:focus-visible { color: var(--accent); text-decoration-color: currentColor; }
 button:disabled { opacity: .5; cursor: default; }
 .empty { color: var(--muted); padding: 12px; }
 .err { color: var(--bad); margin-top: 8px; }
@@ -195,6 +199,11 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
   const words = (value) => String(value || "").replace(/_/g, " ");
   const fit = (score) => (score === null || score === undefined ? null : pill((score > 80 ? "🔥 " : "") + "Fit " + score, score > 80 ? "hot" : ""));
   const company = (c) => (c && (c.name || c.company || c.domain)) || "A lead";
+  // A company's name opens it in the chat (its lead card) when the row knows which lead it is.
+  const coLink = (label, id, cls) => (id && label
+    ? el("button", { class: "link" + (cls ? " " + cls : ""), type: "button", title: "Ask about " + label,
+        onclick: () => ask("Tell me about " + label + " (company_id " + id + ").") }, label)
+    : el("span", { class: cls || "name" }, label || ""));
   // The tone of a lead's state: ready is good, a stop or a hold asks for attention.
   const tone = (state) => {
     const s = String(state || "");
@@ -288,7 +297,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       el("div", { class: "row spread" }, el("h1", {}, "Leads"), el("span", { class: "sub" }, range(page))),
       items.length ? el("div", { class: "list" }, items.map((c) => el("div", { class: "item" },
         el("div", { class: "row spread" },
-          el("div", {}, c.n ? el("span", { class: "sub" }, c.n + ". ") : null, el("span", { class: "name" }, company(c)), " ", el("span", { class: "sub" }, c.name && c.domain && c.name !== c.domain ? c.domain : "")),
+          el("div", {}, c.n ? el("span", { class: "sub" }, c.n + ". ") : null, coLink(company(c), c.id, "name"), " ", el("span", { class: "sub" }, c.name && c.domain && c.name !== c.domain ? c.domain : "")),
           el("div", { class: "row" }, state(c.state), fit(c.fit_score), c.country ? pill(c.country) : null)),
         c.contact ? el("div", { class: "sub" }, c.contact + (c.email ? " · email " + c.email.toLowerCase() : "")) : null,
         because(c),
@@ -309,7 +318,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         counts.map(([a, n]) => pill(a + " " + n, tone(a)))) : null,
       items.length ? el("div", { class: "list", style: "margin-top:8px" }, items.map((r) => el("div", { class: "item" },
         el("div", { class: "row spread" },
-          el("div", {}, r.n ? el("span", { class: "sub" }, r.n + ". ") : null, el("span", { class: "name" }, r.name || "A lead"),
+          el("div", {}, r.n ? el("span", { class: "sub" }, r.n + ". ") : null, coLink(r.name || "A lead", r.id, "name"),
             r.fit_score !== undefined && r.fit_score !== null ? el("span", { class: "sub" }, " (" + r.fit_score + ")") : null,
             el("span", { class: "sub" }, " — "), el("b", {}, r.action || "")),
           el("div", { class: "row" }, r.email_waiting ? pill("Email waiting", "good") : null, r.linkedin_ready ? pill("LinkedIn ready") : null)),
@@ -329,7 +338,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       el("div", { class: "sub" }, "Approving and editing happen in Outbound's Review."),
       items.length ? el("div", { class: "list", style: "margin-top:8px" }, items.map((i) => el("div", { class: "item" },
         el("div", { class: "row spread" },
-          el("div", {}, el("span", { class: "name" }, i.to || "Someone"), " ", el("span", { class: "sub" }, i.company || "")),
+          el("div", {}, el("span", { class: "name" }, i.to || "Someone"), " ", coLink(i.company, i.company_id, "sub")),
           el("div", { class: "row" }, fit(i.fit_score), i.check_this ? pill("Check", "warn") : null, i.follow_up ? pill("Follow-up") : null)),
         el("div", { style: "margin-top:4px;font-weight:600" }, i.subject || ""),
         i.preview ? el("div", { class: "body" }, i.preview) : null,
@@ -395,10 +404,10 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         tile(n.need_a_decision || 0, "need a decision"),
         tile(c.unlimited ? "∞" : credits(c.left), "AI credits left")),
       section("Emails to approve", data.review, n.to_approve || 0, (i) => [
-        el("span", {}, el("span", { class: "name" }, i.to || "Someone"), " ", el("span", { class: "sub" }, (i.company || "") + (i.subject ? " · " + i.subject : ""))),
+        el("span", {}, el("span", { class: "name" }, i.to || "Someone"), " ", coLink(i.company, i.company_id, "sub"), i.subject ? el("span", { class: "sub" }, " · " + i.subject) : null),
         fit(i.fit_score)], "Show me all the emails waiting for approval.", links.review),
       section("LinkedIn to send", data.linkedin, n.linkedin_to_send || 0, (r) => [
-        el("span", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, r.company || "")),
+        el("span", {}, el("span", { class: "name" }, r.person || "Someone"), " ", coLink(r.company, r.company_id, "sub")),
         fit(r.fit_score)], "Show me all the LinkedIn messages I still need to send.", links.linkedin),
       groups.length ? el("div", {},
         el("h2", {}, "Need a decision (" + (n.need_a_decision || 0) + ")"),
@@ -410,7 +419,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
           el("button", { onclick: () => ask("Which leads need a decision, and why?") }, "Show them"),
           linkButton("Open in Outbound", links.failed_leads)))
         : section("Need a decision", data.decisions, n.need_a_decision || 0, (l) => [
-          el("span", {}, el("span", { class: "name" }, company(l)), " ", el("span", { class: "sub" }, l.state || "")),
+          el("span", {}, coLink(company(l), l.id, "name"), " ", el("span", { class: "sub" }, l.state || "")),
           fit(l.fit_score)], "Which leads need a decision, and why?", links.failed_leads),
       engineLine(data.engine));
   }
@@ -444,7 +453,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         } }, "Mark sent") : null;
         return el("div", { class: "item" },
           el("div", { class: "row spread" },
-            el("div", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, (r.title ? r.title + " · " : "") + (r.company || ""))),
+            el("div", {}, el("span", { class: "name" }, r.person || "Someone"), " ", el("span", { class: "sub" }, r.title ? r.title + " · " : ""), coLink(r.company, r.company_id, "sub")),
             el("div", { class: "row" }, fit(r.fit_score),
               r.email_waiting ? pill("Email waiting", "warn") : null,
               r.others_here ? pill("+" + r.others_here + " more here") : null, chip)),
@@ -487,7 +496,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
       moved.length ? el("div", { class: "list" }, moved.map((l) => {
         const last = (l.steps || []).slice(-1)[0];
         return el("div", { class: "item" },
-          el("div", { class: "row spread" }, el("span", { class: "name" }, l.company || ""), el("div", { class: "row" }, l.now ? pill(l.now) : null, l.outcome ? pill(l.outcome) : null)),
+          el("div", { class: "row spread" }, coLink(l.company, l.company_id, "name"), el("div", { class: "row" }, l.now ? pill(l.now) : null, l.outcome ? pill(l.outcome) : null)),
           last ? el("div", { class: "sub" }, last.what + (last.times ? " (" + last.times + " times)" : "")) : null);
       })) : el("p", { class: "empty" }, "It moved no leads."),
       (data.leads_total || 0) > moved.length ? el("div", { class: "row", style: "margin-top:10px" },
