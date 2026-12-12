@@ -455,7 +455,7 @@ function Frame({ children }: { children: ReactNode }) {
             <div className="hidden shrink-0 lg:block">
               <Credits />
             </div>
-            {!viewing && <div className="shrink-0"><FeedbackButton open={menu === "feedback"} onOpen={feedback} /></div>}
+            {!viewing && <div className="hidden shrink-0 sm:block"><FeedbackButton open={menu === "feedback"} onOpen={feedback} /></div>}
             <div className="shrink-0"><Bell open={menu === "bell"} onOpen={bell} /></div>
             <div className="shrink-0"><AccountMenu open={menu === "account"} onOpen={account} /></div>
           </header>
