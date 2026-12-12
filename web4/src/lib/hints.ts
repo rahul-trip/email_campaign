@@ -26,6 +26,7 @@ export const HINTS = {
   "engine.search": "A search is running now.",
   credits: "AI credits pay for research and writing; open your plan.",
   bell: "Notices about what the engine did.",
+  feedback: "Tell us what is wrong or what could be better.",
   add: "Add companies by hand or paste a list.",
   mailbox: "Emails cannot be sent until this is fixed.",
   copy: "Copy to the clipboard.",

@@ -11,6 +11,7 @@ import { useMode } from "../mode/ModeContext";
 import { AccountMenu } from "./AccountMenu";
 import { Banner } from "./Banner";
 import { Bell } from "./Bell";
+import { FEEDBACK_EVENT, FeedbackButton } from "../feedback/Feedback";
 import { CampaignGate } from "./gate/CampaignGate";
 import { useGate } from "./gate/useGate";
 import { initials, ModeTag, type MenuName } from "./menus";
@@ -327,6 +328,14 @@ function Frame({ children }: { children: ReactNode }) {
   const phoneSwitcher = useCallback((open: boolean) => opener("phone-switcher")(open), [opener]);
   const account = useCallback((open: boolean) => opener("account")(open), [opener]);
   const bell = useCallback((open: boolean) => opener("bell")(open), [opener]);
+  const feedback = useCallback((open: boolean) => opener("feedback")(open), [opener]);
+  const viewing = isViewing(workspace);
+  // The account menu and the palette open the feedback panel with an event.
+  useEffect(() => {
+    const show = () => setMenu("feedback");
+    window.addEventListener(FEEDBACK_EVENT, show);
+    return () => window.removeEventListener(FEEDBACK_EVENT, show);
+  }, []);
   useEffect(() => setMenu(null), [pathname]);
   // Folding the sidebar closes an open switcher and says what happened to a screen reader.
   const fold = useRef(() => {});
@@ -446,6 +455,7 @@ function Frame({ children }: { children: ReactNode }) {
             <div className="hidden shrink-0 lg:block">
               <Credits />
             </div>
+            {!viewing && <div className="hidden shrink-0 sm:block"><FeedbackButton open={menu === "feedback"} onOpen={feedback} /></div>}
             <div className="shrink-0"><Bell open={menu === "bell"} onOpen={bell} /></div>
             <div className="shrink-0"><AccountMenu open={menu === "account"} onOpen={account} /></div>
           </header>
