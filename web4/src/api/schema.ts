@@ -338,6 +338,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/board/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Board Counts */
+        get: operations["board_counts_api_admin_board_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/conversations/{conversation_id}": {
         parameters: {
             query?: never;
@@ -553,6 +570,26 @@ export interface paths {
         };
         /** Access States */
         get: operations["access_states_api_admin_customers__workspace_id__access_states_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/customers/{workspace_id}/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer Conversations
+         * @description Everything one customer's people said to the team, all statuses, newest first.
+         */
+        get: operations["customer_conversations_api_admin_customers__workspace_id__conversations_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5921,6 +5958,13 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** BoardCountsOut */
+        BoardCountsOut: {
+            /** People Waiting */
+            people_waiting: number;
+            /** Platform Open */
+            platform_open: number;
+        };
         /** Body_upload_source_api_candidate_sources__kind__upload_post */
         Body_upload_source_api_candidate_sources__kind__upload_post: {
             /** File */
@@ -6644,6 +6688,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Credits */
+            credits?: number | null;
             /**
              * Has Screenshot
              * @default false
@@ -12047,7 +12093,7 @@ export interface operations {
     board_api_admin_board_get: {
         parameters: {
             query?: {
-                filter?: "all" | "requests" | "feedback" | "platform";
+                filter?: "all" | "people" | "requests" | "feedback" | "platform";
                 status?: ("waiting" | "answered" | "done") | null;
             };
             header?: never;
@@ -12072,6 +12118,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_counts_api_admin_board_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardCountsOut"];
                 };
             };
         };
@@ -12498,6 +12564,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessStateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    customer_conversations_api_admin_customers__workspace_id__conversations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationItemOut"][];
                 };
             };
             /** @description Validation Error */

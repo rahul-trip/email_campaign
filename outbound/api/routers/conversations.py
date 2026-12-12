@@ -27,6 +27,7 @@ from outbound.domain.enums import ConversationKind
 from outbound.domain.permissions import Permission as P
 from outbound.services.admin import AdminError
 from outbound.services.conversations import (
+    AlreadyWaiting,
     BoardItem,
     ConversationService,
     Thread,
@@ -66,7 +67,7 @@ def item_out(item: BoardItem, now: datetime | None = None) -> ConversationItemOu
         updated_at=item.updated_at,
         age_seconds=max(0, int((moment - item.created_at).total_seconds())),
         advice=item.advice, count=item.count, has_screenshot=item.has_screenshot,
-        messages=item.messages,
+        messages=item.messages, credits=item.credits,
     )  # fmt: skip
 
 
@@ -133,6 +134,10 @@ def send_request(
             user_id, ctx.workspace_id, ConversationKind(body.kind),
             text=body.text, credits=body.credits,
         )  # fmt: skip
+    except AlreadyWaiting as error:
+        raise ApiError(
+            409, error.code, error.detail, {"conversation_id": error.conversation_id}
+        ) from None
     except AdminError as error:
         raise ApiError(error.status, error.code, error.detail) from None
     return ConversationCreatedOut(id=made)

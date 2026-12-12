@@ -1152,6 +1152,14 @@ class ConversationRepository:
         )
         return [snapshot(r, Conversation) for r in rows]
 
+    def for_workspace(self, workspace_id: str) -> list[Conversation]:
+        rows = self._session.scalars(
+            select(ConversationRow)
+            .where(ConversationRow.workspace_id == workspace_id)
+            .order_by(ConversationRow.updated_at.desc(), ConversationRow.id.desc())
+        )
+        return [snapshot(r, Conversation) for r in rows]
+
     def listed(
         self,
         *,

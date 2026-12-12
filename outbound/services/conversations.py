@@ -59,7 +59,7 @@ REQUEST_KINDS = (
     ConversationKind.NEW_WORKSPACE,
     ConversationKind.QUESTION,
 )
-FILTERS = ("all", "requests", "feedback", "platform")
+FILTERS = ("all", "requests", "feedback", "platform", "people")
 STAFF_LINK = "/admin/board"
 
 
@@ -84,6 +84,7 @@ class BoardItem:
     count: int | None = None  # how many times an issue happened
     has_screenshot: bool = False
     messages: int = 0
+    credits: int | None = None  # the amount a credits request asked for
 
 
 @dataclass(frozen=True)
@@ -95,6 +96,16 @@ class Thread:
     person: str | None  # the person's email, for staff only
     messages: list[ConversationMessage]
     has_screenshot: bool
+
+
+class AlreadyWaiting(AdminError):
+    """The person already has a request of this kind waiting in this workspace."""
+
+    def __init__(self, conversation_id: str) -> None:
+        super().__init__(
+            409, "already_waiting", "You already have a request like this waiting for the team."
+        )
+        self.conversation_id = conversation_id
 
 
 def decode_screenshot(data_url: str) -> Screenshot:
@@ -122,6 +133,11 @@ def _too_big() -> AdminError:
     return AdminError(
         413, "screenshot_too_big", "The screenshot is too large. Send your note without it."
     )
+
+
+def _credits(c: Conversation) -> int | None:
+    amount = c.data.get("credits") if c.kind is ConversationKind.CREDITS else None
+    return amount if isinstance(amount, int) else None
 
 
 class ConversationService:
@@ -198,6 +214,17 @@ class ConversationService:
             raise AdminError(422, "text_required", "Write your question.")
         if kind is ConversationKind.CREDITS and not (credits or body):
             raise AdminError(422, "credits_required", "Say how many AI credits, or write a note.")
+        if kind in (ConversationKind.CREDITS, ConversationKind.MORE_TIME):
+            with self._identity() as ids:
+                waiting = [
+                    c
+                    for c in ids.conversations.open_for(
+                        kind, user_id=user_id, workspace_id=workspace_id
+                    )
+                    if c.status is ConversationStatus.WAITING
+                ]
+            if waiting:
+                raise AlreadyWaiting(waiting[0].id)
         data: dict[str, Any] = {"credits": credits} if kind is ConversationKind.CREDITS else {}
         created = self._start(user_id, workspace_id, kind, data, body, alert=alert)
         self._activity.record(
@@ -266,9 +293,34 @@ class ConversationService:
                 "conversation", c.id, c.kind.value, words.title(c.kind, c.data), c.workspace_id,
                 names.get(c.workspace_id or ""), c.status.value, c.created_at, c.updated_at,
                 has_screenshot=c.id in shots, messages=counts.get(c.id, 0),
+                credits=_credits(c),
             )
             for c in found
         ]  # fmt: skip
+
+    def for_workspace(self, workspace_id: str) -> list[BoardItem]:
+        """Every conversation of one workspace, all statuses, newest activity first."""
+        with self._identity() as ids:
+            found = ids.conversations.for_workspace(workspace_id)
+            shown = [c.id for c in found]
+            counts = ids.conversations.message_counts(shown)
+            shots = ids.conversations.with_attachments(shown)
+        names = self._workspace_names({workspace_id})
+        return [
+            BoardItem(
+                "conversation", c.id, c.kind.value, words.title(c.kind, c.data), c.workspace_id,
+                names.get(workspace_id), c.status.value, c.created_at, c.updated_at,
+                has_screenshot=c.id in shots, messages=counts.get(c.id, 0), credits=_credits(c),
+            )
+            for c in found
+        ]  # fmt: skip
+
+    def board_counts(self) -> tuple[int, int]:
+        """(people waiting on staff, open platform issues) for the Overview."""
+        with self._identity() as ids:
+            waiting = ids.conversations.listed(status=ConversationStatus.WAITING, limit=10_000)
+            invites = ids.invite_requests.recent(InviteRequestStatus.OPEN)
+        return len(waiting) + len(invites), len(self._admin.notice_board())
 
     def thread_for(self, user_id: str, conversation_id: str) -> Thread:
         with self._identity() as ids:
@@ -303,12 +355,15 @@ class ConversationService:
         ``status``, every conversation that is not done; ``status=done`` lists the closed ones.
         Issues have the status ``open`` and show only without a status filter."""
         if filter_ not in FILTERS:
-            raise AdminError(422, "bad_filter", "Filter by all, requests, feedback or platform.")
+            raise AdminError(
+                422, "bad_filter", "Filter by all, people, requests, feedback or platform."
+            )
         wanted = ConversationStatus(status) if status else None
         items: list[BoardItem] = []
         if filter_ != "platform":
             kinds = {
                 "all": None,
+                "people": None,
                 "requests": REQUEST_KINDS,
                 "feedback": (ConversationKind.FEEDBACK,),
             }[filter_]
@@ -323,13 +378,13 @@ class ConversationService:
                     "conversation", c.id, c.kind.value, words.title(c.kind, c.data),
                     c.workspace_id, names.get(c.workspace_id or ""), c.status.value,
                     c.created_at, c.updated_at, has_screenshot=c.id in shots,
-                    messages=counts.get(c.id, 0),
+                    messages=counts.get(c.id, 0), credits=_credits(c),
                 )
                 for c in found
             ]  # fmt: skip
         if filter_ in ("all", "platform") and wanted is None:
             items += self._issue_items()
-        if filter_ in ("all", "requests"):
+        if filter_ in ("all", "requests", "people"):
             items += self._invite_items(wanted)
         return sorted(items, key=lambda i: i.updated_at, reverse=True)
 
@@ -654,4 +709,10 @@ class ConversationHousekeeping:
         return removed
 
 
-__all__ = ["BoardItem", "ConversationHousekeeping", "ConversationService", "Thread"]
+__all__ = [
+    "AlreadyWaiting",
+    "BoardItem",
+    "ConversationHousekeeping",
+    "ConversationService",
+    "Thread",
+]
