@@ -60,7 +60,9 @@ h3 { font-size: 10.5pt; margin: 12pt 0 4pt; break-after: avoid; }
 table { width: 100%; border-collapse: collapse; font-size: 8.5pt; background: var(--card); }
 th { text-align: left; background: var(--soft); color: var(--muted); font-size: 7.5pt; text-transform: uppercase; padding: 4pt 6pt; }
 td { padding: 4pt 6pt; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead { display: table-header-group; }
 tr { break-inside: avoid; }
+table { break-before: avoid; }
 .mail { background: var(--card); border: 1px solid var(--line); border-top: 3pt solid var(--good); border-radius: 8pt; padding: 9pt; margin: 8pt 0; }
 .mail.check { border-top-color: var(--warn); }
 .head { background: var(--bg); border-radius: 5pt; padding: 5pt 7pt; font-size: 8.5pt; margin: 5pt 0; }
@@ -180,7 +182,7 @@ def _roles(d: ReportData) -> str:
     )
     return (
         f"{best}<h2>Every open role in your field ({len(d.roles)})</h2>"
-        "<table><tr><th>Company</th><th>Role</th><th>Place</th><th>Posted</th><th></th></tr>"
+        "<table><thead><tr><th>Company</th><th>Role</th><th>Place</th><th>Posted</th><th></th></tr></thead>"
         f"{body}</table>"
     )
 
@@ -311,7 +313,7 @@ def _companies(d: ReportData) -> str:
         )
         out.append(
             f"<h2>Screened out ({len(d.screened_out)})</h2><p class=lead>Researched, then set "
-            f"aside, with the reason.</p><table><tr><th>Company</th><th>Fit</th><th>Why</th></tr>{rows}</table>"
+            f"aside, with the reason.</p><table><thead><tr><th>Company</th><th>Fit</th><th>Why</th></tr></thead>{rows}</table>"
         )
     if d.passed_on:
         rows = "".join(
@@ -321,7 +323,7 @@ def _companies(d: ReportData) -> str:
         )
         out.append(
             f"<h2>Companies the search passed on ({len(d.passed_on)})</h2><p class=lead>Looked at "
-            f"and judged a poor fit before any research.</p><table><tr><th>Company</th><th>Score</th><th>Why</th></tr>{rows}</table>"
+            f"and judged a poor fit before any research.</p><table><thead><tr><th>Company</th><th>Score</th><th>Why</th></tr></thead>{rows}</table>"
         )
     return "".join(out)
 

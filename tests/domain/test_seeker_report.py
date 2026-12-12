@@ -138,3 +138,12 @@ def test_week_steps_only_those_that_apply() -> None:
     )
     assert len(full) == 5 and full[0].startswith("Fix 2 profile items")
     assert "15 LinkedIn notes" in full[-1]
+
+
+def test_week_steps_use_singular_and_plural() -> None:
+    one = week_steps(roles_to_apply=1, emails_ready=1, emails_to_check=1, linkedin_notes=1, gaps=0)
+    assert "Read the 1 email marked Check first, and fix or reject it." in one
+    assert "Send 1 LinkedIn note today, and mark it sent." in one
+    many = week_steps(roles_to_apply=2, emails_ready=2, emails_to_check=2, linkedin_notes=2, gaps=0)
+    assert "Read the 2 emails marked Check first, and fix or reject them." in many
+    assert "Send 2 LinkedIn notes today, and mark them sent." in many

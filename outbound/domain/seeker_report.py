@@ -246,7 +246,7 @@ def week_steps(
     if emails_to_check:
         steps.append(
             f"Read the {emails_to_check} {'email' if emails_to_check == 1 else 'emails'} "
-            "marked Check first, and fix or reject them."
+            f"marked Check first, and fix or reject {'it' if emails_to_check == 1 else 'them'}."
         )
     if emails_ready:
         steps.append(
@@ -256,7 +256,8 @@ def week_steps(
     if linkedin_notes:
         steps.append(
             f"Send {min(linkedin_notes, 15)} LinkedIn "
-            f"{'note' if min(linkedin_notes, 15) == 1 else 'notes'} today, and mark them sent."
+            f"{'note' if min(linkedin_notes, 15) == 1 else 'notes'} today, and mark "
+            f"{'it' if min(linkedin_notes, 15) == 1 else 'them'} sent."
         )
     return steps[:5]
 
