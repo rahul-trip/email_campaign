@@ -16,7 +16,8 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   // The machine's own Chrome, as scripts/browser-pass.mjs uses: no browser download.
-  use: { baseURL: url, channel: process.env.PLAYWRIGHT_CHANNEL || "chrome", trace: "retain-on-failure" },
+  // Specs must never get cached pages; e2e/pwa.spec.ts alone allows the service worker.
+  use: { serviceWorkers: "block", baseURL: url, channel: process.env.PLAYWRIGHT_CHANNEL || "chrome", trace: "retain-on-failure" },
   webServer: {
     command: `cd .. && E2E_PORT=${new URL(url).port || "8765"} uv run python -m scripts.e2e_server`,
     url: `${url}/api/health`,

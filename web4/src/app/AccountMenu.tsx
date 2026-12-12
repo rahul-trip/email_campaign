@@ -1,3 +1,4 @@
+import { clearCaches } from "../lib/pwa";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Compass, LogOut, MessageSquare, MessageSquareText, ShieldCheck, UserRound } from "lucide-react";
@@ -73,7 +74,7 @@ export function AccountMenu({ open, onOpen }: MenuProps) {
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => onOpen(false), [onOpen]);
   useDismiss(root, open, close);
-  const signOut = useMutation({ mutationFn: () => client.POST("/api/auth/logout"), onSuccess: () => go("/sign-in") });
+  const signOut = useMutation({ mutationFn: () => client.POST("/api/auth/logout"), onSuccess: () => { void clearCaches(); go("/sign-in"); } });
   const name = me.user.name || me.user.email;
   return (
     <div ref={root} className="relative">

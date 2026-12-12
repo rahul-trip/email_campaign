@@ -30,6 +30,10 @@ try {
   for (const [file, size, mark, ground] of [
     ["public/favicon-32.png", 32, 32, "transparent"],
     ["public/apple-touch-icon.png", 180, 135, tile],
+    ["public/icon-192.png", 192, 144, tile],
+    ["public/icon-512.png", 512, 384, tile],
+    // Maskable: the mark stays inside the central safe zone (a circle of 80% of the tile).
+    ["public/icon-maskable-512.png", 512, 282, tile],
   ]) {
     await page.setViewportSize({ width: size, height: size });
     await page.setContent(

@@ -13,6 +13,8 @@
 #   outbound/api/mcp/app.html            the chat-app card's fallback colours (between its theme marks)
 #   web4/public/favicon.svg              the small logo, and its PNG fallbacks favicon-32.png and
 #                                        apple-touch-icon.png (rendered with web4's Playwright)
+#   web4/public/manifest.webmanifest     the installed app's manifest, and its icon-192, icon-512 and
+#                                        icon-maskable-512 PNGs
 #
 # A value is a colour ("#rrggbb", "rgb(r g b / a)"), a shadow, or "{token}": another token of the
 # same mode. The web app keeps "{token}" as var(--token); the proof page, the emails and the logo
@@ -148,6 +150,14 @@ scrim = "rgb(6 5 3 / 0.6)"
 aurora-a = "rgb(171 116 196 / 0.14)"
 aurora-b = "rgb(171 116 196 / 0.08)"
 aurora-c = "rgb(237 235 231 / 0.04)"
+
+# ------------------------------------------------------------------ the installed app
+
+# web4/public/manifest.webmanifest: the title bar and the splash screen when the app is installed
+# (the manifest takes one value, so the light one).
+[pwa]
+theme = "{bg}"
+background = "{bg}"
 
 # ------------------------------------------------------------------ the public proof page
 

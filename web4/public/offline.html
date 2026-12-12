@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Outbound is offline</title>
+  </head>
+  <body style="font-family: sans-serif; max-width: 28rem; margin: 20vh auto; padding: 0 1rem">
+    <h1>Outbound is offline</h1>
+    <p>You are not connected to the internet. Outbound will open again when you are.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+    <script>
+      addEventListener("online", () => location.reload());
+    </script>
+  </body>
+</html>

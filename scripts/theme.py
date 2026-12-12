@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import struct
 import subprocess
@@ -33,8 +34,18 @@ WEB_CSS = ROOT / "web4/src/theme.generated.css"
 TOKENS_PY = ROOT / "outbound/domain/theme_tokens.py"
 MCP_APP = ROOT / "outbound/api/mcp/app.html"
 FAVICON = ROOT / "web4/public/favicon.svg"
-PNGS = (ROOT / "web4/public/favicon-32.png", ROOT / "web4/public/apple-touch-icon.png")
-GENERATED = (WEB_CSS, TOKENS_PY, FAVICON)
+MANIFEST = ROOT / "web4/public/manifest.webmanifest"
+PNGS = tuple(
+    ROOT / "web4/public" / name
+    for name in (
+        "favicon-32.png",
+        "apple-touch-icon.png",
+        "icon-192.png",
+        "icon-512.png",
+        "icon-maskable-512.png",
+    )
+)
+GENERATED = (WEB_CSS, TOKENS_PY, FAVICON, MANIFEST)
 
 MADE = "Made by scripts/theme.py from theme/theme.toml. Do not edit"
 BEGIN = "/* theme: made by scripts/theme.py from theme/theme.toml; do not edit */"
@@ -278,6 +289,34 @@ def png_stamp(path: Path) -> str:
     return ""
 
 
+def manifest(theme: Theme) -> str:
+    """The installed app's manifest: the name, how it opens, its colours and icons."""
+    pwa = theme.roles("pwa", "light", ("theme", "background"))
+    icons = [
+        {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+        {
+            "src": "/icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable",
+        },
+    ]
+    data = {
+        "id": "/",
+        "name": "Outbound",
+        "short_name": "Outbound",
+        "description": "Find companies that fit, and write personal emails a person approves.",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "theme_color": pwa["theme"],
+        "background_color": pwa["background"],
+        "icons": icons,
+    }
+    return json.dumps(data, indent=2) + "\n"
+
+
 def outputs(theme: Theme) -> dict[Path, str]:
     """Every text output as it should be."""
     return {
@@ -285,6 +324,7 @@ def outputs(theme: Theme) -> dict[Path, str]:
         TOKENS_PY: tokens_py(theme),
         MCP_APP: mcp_app(theme, MCP_APP.read_text(encoding="utf-8")),
         FAVICON: favicon(theme),
+        MANIFEST: manifest(theme),
     }
 
 

@@ -51,7 +51,8 @@ def test_signing_in_sets_a_strict_http_only_cookie_and_signing_out_ends_the_sess
     assert me["user"]["email"] == ADMIN
     assert [(w["id"], w["role"]) for w in me["workspaces"]] == [(ws, "admin")]
     token = anonymous.cookies.get("outbound_session")
-    anonymous.post("/api/auth/logout", headers=HEADERS)
+    out = anonymous.post("/api/auth/logout", headers=HEADERS)
+    assert out.headers["clear-site-data"] == '"cache"'
     assert anonymous.get("/api/auth/me").status_code == 401
     # the old token is dead on the server, not just forgotten by this browser
     replay = TestClient(anonymous.app)

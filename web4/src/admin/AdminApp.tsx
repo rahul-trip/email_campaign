@@ -3,6 +3,7 @@
  * mistake it for a customer's workspace. Only platform staff get in. It has its own small router
  * (basepath /admin) because main.tsx renders it outside any workspace.
  */
+import { clearCaches } from "../lib/pwa";
 import { useMutation } from "@tanstack/react-query";
 import { Outlet, RouterProvider, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { Activity, ArrowLeft, BarChart3, Bot, ClipboardList, Database, KeyRound, LayoutDashboard, LogOut, Megaphone, Settings, ShieldCheck, SlidersHorizontal, UserCog, Users } from "lucide-react";
@@ -69,7 +70,7 @@ const linkActive = "bg-primary-soft font-semibold !text-primary-on-soft hover:bg
 
 function Layout() {
   const { me, role } = useStaff();
-  const signOut = useMutation({ mutationFn: () => client.POST("/api/auth/logout"), onSuccess: () => go("/sign-in") });
+  const signOut = useMutation({ mutationFn: () => client.POST("/api/auth/logout"), onSuccess: () => { void clearCaches(); go("/sign-in"); } });
   const groups = GROUPS.map((g) => ({ label: g.label, items: g.items as readonly { to: string; label: string; icon: typeof Users }[] })).filter((g) => g.items.length);
   const items = groups.flatMap((g) => g.items);
   const [bell, setBell] = useState(false);

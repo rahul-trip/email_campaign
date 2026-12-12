@@ -91,3 +91,18 @@ def test_a_colour_written_outside_the_theme_is_found(tmp_path: Path) -> None:
         "outbound/mail.py:1  colour function: rgb(2",
         "outbound/app.html:4  named colour: background: white",
     ]
+
+
+def test_the_manifest_follows_the_theme_and_lists_stamped_icons() -> None:
+    import json
+
+    loaded = theme.load()
+    data = json.loads(theme.MANIFEST.read_text(encoding="utf-8"))
+    bg = loaded.roles("pwa", "light", ("theme", "background"))
+    assert data["theme_color"] == bg["theme"] == loaded.light["bg"]
+    assert data["background_color"] == bg["background"]
+    assert data["display"] == "standalone" and data["start_url"] == "/"
+    assert {i["purpose"] for i in data["icons"]} == {"any", "maskable"}
+    for icon in data["icons"]:
+        path = theme.ROOT / "web4/public" / icon["src"].lstrip("/")
+        assert theme.png_stamp(path) == theme.icon_stamp(loaded), icon["src"]
