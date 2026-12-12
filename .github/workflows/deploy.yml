@@ -41,6 +41,11 @@ on:
         required: false
         default: true
         type: boolean
+      force:
+        description: Redeploy even if this commit is already live (e.g. after a secret changed)
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: deploy-${{ inputs.host }}
@@ -157,8 +162,9 @@ jobs:
       - name: Build, migrate and start on the VM
         env:
           SHA: ${{ steps.release.outputs.sha }}
+          FORCE: ${{ inputs.force && '1' || '' }}
         run: |
-          ssh target "OUTBOUND_HOME='$APP_DIR' OUTBOUND_PORT='$PORT' bash '$APP_DIR/releases/$SHA/deploy/remote-deploy.sh' '$SHA'"
+          ssh target "OUTBOUND_HOME='$APP_DIR' OUTBOUND_PORT='$PORT' OUTBOUND_FORCE='$FORCE' bash '$APP_DIR/releases/$SHA/deploy/remote-deploy.sh' '$SHA'"
 
       - name: Summary
         if: always()
