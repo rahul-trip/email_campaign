@@ -9,8 +9,7 @@ import { planText } from "../../lib/plan";
 import { useKind } from "../../lib/words";
 import { countryName } from "../records/fields";
 import { SOURCES } from "../records/query";
-import { useMode } from "../../mode/ModeContext";
-import { StatusBadge } from "../../ui/badges";
+import { ScoreChip, StatusBadge } from "../../ui/badges";
 import { Card } from "../../ui/core";
 import { LeadIcon } from "../../ui/LeadIcon";
 import type { Row } from "../records/data";
@@ -36,9 +35,8 @@ export const Pill = ({ icon: Icon, label, tone }: PillDef) => (
 export const textButton =
   "inline-flex min-h-8 items-center rounded-lg px-2 text-left text-small font-semibold text-primary hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11";
 
-/** One card: name and pill, why, a line of facts, the actions at the right, and room below. */
+/** One card: name and pill, why, a line of facts, the fit ring above the actions at the right, and room below. */
 export function NeedCard({ company: c, pill, why, note, actions, children }: { company: Row; pill?: PillDef; why: ReactNode; note?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
-  const { words } = useMode();
   const kind = useKind();
   const title = c.name ?? c.domain;
   // Shared with the other pages that read the campaigns; only the minimum fit is used here.
@@ -48,7 +46,6 @@ export function NeedCard({ company: c, pill, why, note, actions, children }: { c
   const spent = c.summary?.credits_milli ?? 0;
   const facts = [
     person || null,
-    c.fit_score != null ? `${words.score} ${c.fit_score}` : null,
     SOURCES[c.source as keyof typeof SOURCES] ?? null,
     spent ? `${credits(spent)} used so far` : null,
     c.updated_at ? `Last change ${shortDay(c.updated_at)}` : null,
@@ -100,7 +97,13 @@ export function NeedCard({ company: c, pill, why, note, actions, children }: { c
               )}
             </div>
           </div>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          {(actions || c.fit_score != null) && (
+            // The score sits above the buttons; a lead with no score shows no ring, never a 0.
+            <div className="flex flex-col items-start gap-2 sm:items-end">
+              {c.fit_score != null && <ScoreChip value={c.fit_score} minimum={minimum} />}
+              {actions && <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div>}
+            </div>
+          )}
         </div>
         {children}
       </Card>

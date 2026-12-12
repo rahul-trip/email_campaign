@@ -89,7 +89,10 @@ export function Queue({
   all,
   only,
   onOnly,
+  toggle,
 }: {
+  /** The button that hides this list (wide screens). */
+  toggle?: React.ReactNode;
   all: ReviewItem[];
   only: Only | undefined;
   onOnly: (o: Only | undefined) => void;
@@ -104,7 +107,7 @@ export function Queue({
   const { mode, words } = useMode();
   const job = mode === "job";
   return (
-    <nav aria-label={`${words.messages} to approve`} className="overflow-hidden rounded-card border border-line bg-surface">
+    <nav id="review-queue" aria-label={`${words.messages} to approve`} className="overflow-hidden rounded-card border border-line bg-surface">
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
         <div className="min-w-0">
           <h2 className="text-body font-semibold text-ink">
@@ -112,13 +115,16 @@ export function Queue({
           </h2>
           <ReviewedToday reviewed={reviewed} />
         </div>
-        <Select aria-label="Sort" value={sort} onChange={(e) => onSort(e.target.value as Sort)} className="!min-h-9 !w-auto text-small">
-          {SORTS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
+        <div className="flex shrink-0 items-center gap-1">
+          <Select aria-label="Sort" value={sort} onChange={(e) => onSort(e.target.value as Sort)} className="!min-h-9 !w-auto text-small">
+            {SORTS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+          {toggle}
+        </div>
       </div>
       <NarrowChips all={all} only={only} onOnly={onOnly} className="border-b border-line px-4 py-2" />
       <ul className="divide-y divide-line">

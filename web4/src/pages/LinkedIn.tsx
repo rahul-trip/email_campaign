@@ -12,10 +12,11 @@ import { Segmented, Select } from "../ui/form";
 import { FilterPill } from "../ui/nav";
 import { ActiveChips, PhoneControls, ScrollTabs, SortSheet } from "../ui/phone";
 import { usePhone } from "../ui/usePhone";
+import { ListRail, ListToggle, useListShown } from "../ui/ListToggle";
 import { LINKEDIN_SORTS, LinkedInFilterSheet } from "./linkedin/Phone";
 import { countryLabel, groupByCompany, PAGE, STATES, type State } from "./linkedin/data";
 import { flag, ResetFilters, SCORE_MIN, SearchField, str, useUrlState, type Bag } from "./linkedin/filters";
-import { GRID, Queue, Skeleton } from "./linkedin/Queue";
+import { GRID, Queue, RAIL_GRID, Skeleton } from "./linkedin/Queue";
 import { Reader } from "./linkedin/Reader";
 import { useWide } from "./review/local";
 import { poll } from "../lib/poll";
@@ -52,11 +53,13 @@ export function LinkedInPage() {
   const queryClient = useQueryClient();
   const wide = useWide();
   const phone = usePhone();
+  const listPref = useListShown("linkedin");
+  const listShown = !wide || listPref.shown; // hiding the list is for wide screens only
   const [sheet, setSheet] = useState<"filters" | "sort" | null>(null);
   const { search, set } = useUrlState();
   const [limit, setLimit] = useState(PAGE);
   const state: State = STATES.includes(search.state as State) ? (search.state as State) : "drafted";
-  const sort: Sort = SORTS.some((o) => o.value === search.sort) ? (search.sort as Sort) : state === "drafted" ? "fit" : "newest";
+  const sort: Sort = SORTS.some((o) => o.value === search.sort) ? (search.sort as Sort) : "fit";
   const usual = sort === "company" ? "asc" : "desc";
   const direction = search.dir === "asc" || search.dir === "desc" ? search.dir : usual;
   const f = filtersOf(search);
@@ -302,9 +305,14 @@ export function LinkedInPage() {
       ) : (
         <>
           {state === "drafted" && <ChatAppsHint />}
-          <div className={cx(GRID, list.isPlaceholderData && "opacity-60")}>
-            <div className="min-w-0">
-              <Queue groups={groups} current={current?.item.id} onPick={open} />
+          <div className={cx(listShown ? GRID : RAIL_GRID, list.isPlaceholderData && "opacity-60")}>
+            {!listShown && (
+              <ListRail count={groups.length}>
+                <ListToggle shown={false} onToggle={listPref.toggle} focusRef={listPref.focusRef} noun={words.records.toLowerCase()} />
+              </ListRail>
+            )}
+            {listShown && <div className="min-w-0">
+              <Queue groups={groups} current={current?.item.id} onPick={open} hideButton={wide ? <ListToggle shown onToggle={listPref.toggle} focusRef={listPref.focusRef} controls="linkedin-queue" noun={words.records.toLowerCase()} /> : undefined} />
               {total > rows.length && (
                 <div className="mt-3 flex justify-center">
                   <Button variant="secondary" busy={list.isFetching} onClick={() => setLimit(limit + PAGE)}>
@@ -312,7 +320,7 @@ export function LinkedInPage() {
                   </Button>
                 </div>
               )}
-            </div>
+            </div>}
             <div ref={detail} className="min-w-0 scroll-mt-20">
               {current && <Reader row={current} people={rows.filter((r) => r.item.company_id === current.item.company_id).length} readOnly={readOnly} onChanged={refresh} onRestored={pick} at={index} of={ordered.length} onStep={step} />}
             </div>
