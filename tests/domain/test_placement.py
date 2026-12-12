@@ -196,3 +196,27 @@ def test_a_profile_address_must_be_the_persons_own() -> None:
     assert not ok("Jordan Cornish", "https://www.linkedin.com/in/jordancornishjournalist", "CEO")
     assert ok("Jordan Cornish", "https://www.linkedin.com/in/jordancornishjournalist", "Journalist")
     assert not ok("Shridhar Ramaswamy", "https://www.linkedin.com/in/mark-lee-99", "CTO")
+
+
+def test_a_first_name_that_is_the_companys_first_word_is_not_a_mention() -> None:
+    placed = place_by_rules(
+        name="Nga Tran",
+        headline="Human Resources Lead",
+        employer="",
+        snippet="Nga is a people leader in Hanoi",
+        company="NGA Human Resources",
+        domain="ngahr.example",
+    )
+    assert placed.placement is Placement.NOT_HERE
+
+
+def test_a_title_naming_another_unnamed_employer_is_not_here() -> None:
+    placed = place_by_rules(
+        name="Ravi Test",
+        headline="Head of HR in an Autofinance Company",
+        employer="",
+        snippet="",
+        company="Zorbo Capital",
+        domain="zorbo.example",
+    )
+    assert placed.placement is Placement.NOT_HERE

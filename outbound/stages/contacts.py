@@ -102,7 +102,9 @@ class ContactsStage:
                 ),
                 FailureKind.NO_PERSON,
             )
-        ranked = rank_contacts(usable, wanted, chosen, seeker=seeker, track=track)
+        brief = (ctx.campaign.icp_brief or {}) if ctx.campaign else {}
+        region = " ".join(str(r) for r in (brief.get("regions") or []))
+        ranked = rank_contacts(usable, wanted, chosen, seeker=seeker, track=track, region=region)
         written = self._drafts(ctx, [r.contact for r in ranked], wanted, chosen)
         return StageResult(
             CompanyStatus.CONTACTS_FOUND,

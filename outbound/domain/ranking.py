@@ -303,6 +303,38 @@ def can_be_written_to(
     )
 
 
+def is_people_function(title: str | None) -> bool:
+    """Whether a title is HR, people, talent, rewards or recruiting work."""
+    text = normalise_title(title or "", Track.CORPORATE)
+    return bool(_PEOPLE_FUNCTION.search(text)) and not never_target(title)
+
+
+_COUNTRY_CODES = {
+    "india": "in", "united kingdom": "uk", "uk": "uk", "britain": "uk", "england": "uk",
+    "united states": "us", "usa": "us", "us": "us", "canada": "ca", "australia": "au",
+    "germany": "de", "france": "fr", "ireland": "ie", "singapore": "sg", "chile": "cl",
+    "netherlands": "nl", "spain": "es", "italy": "it", "brazil": "br", "uae": "ae",
+    "united arab emirates": "ae", "south africa": "za", "japan": "jp", "china": "cn",
+    "delhi": "in", "mumbai": "in", "bangalore": "in", "bengaluru": "in", "gurgaon": "in",
+    "gurugram": "in", "noida": "in", "hyderabad": "in", "pune": "in", "chennai": "in",
+    "london": "uk", "dublin": "ie",
+}  # fmt: skip
+
+
+def focus_codes(region: str) -> frozenset[str]:
+    """Country subdomain codes a seeker's geographic focus names ("Delhi NCR, India" gives in)."""
+    text = f" {re.sub(r'[^a-z ]+', ' ', region.lower())} "
+    return frozenset(c for name, c in _COUNTRY_CODES.items() if f" {name} " in text)
+
+
+def is_abroad(url: str | None, region: str) -> bool:
+    """Whether a LinkedIn address's country subdomain is outside the focus. No focus, no
+    subdomain or ``www`` is unknown, never abroad."""
+    focus = focus_codes(region)
+    match = re.match(r"https?://([a-z]{2})\.linkedin\.com/", (url or "").lower())
+    return bool(focus and match and match.group(1) not in focus and match.group(1) != "ww")
+
+
 @dataclass(frozen=True)
 class RankedContact:
     contact: Contact
@@ -332,6 +364,7 @@ def rank_contacts(
     *,
     seeker: bool = False,
     track: Track = Track.ENGINEERING,
+    region: str = "",
 ) -> list[RankedContact]:
     """Best first. Ranks are consecutive from 1.
 
@@ -348,7 +381,7 @@ def rank_contacts(
     def key(contact: Contact) -> tuple[int, ...]:
         chosen = contact.source is ContactSource.OPERATOR or contact.id in chosen_ids
         if chosen:
-            return (0, 0, 0, contact.rank, 0, 0, 0, 0)
+            return (0, 0, 0, 0, 0, contact.rank, 0, 0, 0, 0)
         level = _level_index(seniority_of(contact.title, reading))
         if seeker and _outranked(contact.title, corporate, executives):
             level = _level_index(OTHER)  # founders and CTOs come first, whoever else was found
@@ -368,7 +401,22 @@ def rank_contacts(
                 else 0
             )
         )
-        return (1, tier, matched if not seeker else 0, off, wanted, level, close, contact.rank)
+        # A corporate seeker writes to HR, people and talent staff first, and to those in their
+        # own country first (a profile address "in." or "uk." says where; "www." says nothing).
+        hr = int(corporate and not is_people_function(contact.title))
+        abroad = int(corporate and is_abroad(contact.linkedin_url, region))
+        return (
+            1,
+            hr,
+            abroad,
+            tier,
+            matched if not seeker else 0,
+            off,
+            wanted,
+            level,
+            close,
+            contact.rank,
+        )
 
     ordered = sorted(contacts, key=key)
     return [

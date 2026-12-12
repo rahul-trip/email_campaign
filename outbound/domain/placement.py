@@ -153,6 +153,11 @@ def _works_at(rest: str, wanted: list[str], label: str) -> bool:
     return False
 
 
+# "Head of HR in an Autofinance Company": a title that points at some other, unnamed employer.
+_ANOTHER_EMPLOYER = re.compile(
+    r"\b(?:in|at|for|with)\s+(?:an?|the)\s+(?:[\w&\-]+\s+){0,3}"
+    r"(?:company|firm|startup|start-up|organi[sz]ation|corporation|conglomerate)\b"
+)
 _WORKS_CUES = frozenset({"at", "for", "of", "with", "joined"})
 _ROLE_AFTER = frozenset(
     {"founder", "cofounder", "ceo", "cto", "coo", "cfo", "cmo", "chief", "vp", "head",
@@ -178,9 +183,21 @@ def place_by_rules(
     for part in (employer, *_segments(headline)):
         if part and _same_company(part, company, domain):
             return Placed(Placement.WORKS_HERE, "their profile names this company")
+    if _ANOTHER_EMPLOYER.search(headline.lower()):
+        return Placed(Placement.NOT_HERE, "their profile says they work at another company")
     rest = without_name(f"{headline} {employer} {snippet}", name)
     wanted = company_tokens(company)
     label = domain_label(domain)
+    # The company's name starts with their own first name ("Nga" for "NGA Human Resources"): a
+    # first name is not a mention, so only an "at <company>" cue places them.
+    first_is_company = bool(who) and who[0] in {wanted[0] if wanted else "", label}
+    if first_is_company and not (
+        all(w in rest.split() for w in wanted) and _works_at(rest, wanted, label)
+    ):
+        return Placed(
+            Placement.NOT_HERE,
+            "their first name is the company's first word, nothing says they work there",
+        )
     in_name = bool(wanted) and all(w in who for w in wanted)
     in_name = in_name or (len(label) >= 3 and label in who)
     mentioned = bool(wanted) and all(w in rest.split() for w in wanted)

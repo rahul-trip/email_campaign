@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from outbound.domain.entities import Contact
-from outbound.domain.enums import ContactSource, ContactStatus
+from outbound.domain.enums import ContactSource, ContactStatus, Track
 from outbound.domain.ranking import (
     normalise_title,
     rank_contacts,
@@ -195,3 +197,34 @@ def test_founders_count_however_they_are_spelt() -> None:
         assert seniority_of(title) == "c_level", title
         assert is_decision_maker(title, []), title
     assert seniority_of("Software Engineer") == "other"
+
+
+CORP = {"seeker": True, "track": Track.CORPORATE}
+
+
+def _linked(name: str, title: str, url: str | None = None) -> Contact:
+    return replace(contact(name, title), linkedin_url=url)
+
+
+def _corporate(contacts: list[Contact], region: str = "") -> list[str]:
+    ranked = rank_contacts(contacts, ["HR Director", "Head of HR"], region=region, **CORP)  # type: ignore[arg-type]
+    return [r.contact.id for r in ranked]
+
+
+@pytest.mark.parametrize(
+    "other",
+    ["Director", "Associate Vice President", "COO and Head of Europe", "CEO, Co-founder",
+     "Assistant Director, Media Relations"],
+)  # fmt: skip
+def test_a_corporate_seeker_writes_to_hr_before_any_other_title(other: str) -> None:
+    got = _corporate([_linked("Other", other), _linked("Hana", "HR Manager")])
+    assert got[0] == "Hana"
+
+
+def test_a_corporate_seeker_prefers_people_in_the_focus_country() -> None:
+    chile = _linked("Cara", "Head HR", "https://cl.linkedin.com/in/cara-x")
+    india = _linked("Indu", "Head HR", "https://in.linkedin.com/in/indu-x")
+    unknown = _linked("Una", "Head HR", "https://www.linkedin.com/in/una-x")
+    got = _corporate([chile, unknown, india], region="Delhi NCR, India")
+    assert got[-1] == "Cara"
+    assert _corporate([chile, india]) == ["Cara", "Indu"]  # no focus, no change

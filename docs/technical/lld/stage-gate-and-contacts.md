@@ -87,7 +87,7 @@ flowchart TD
    - "no decision-maker was found on the site or in a public search", otherwise;
    - "people were found, but none is a decision-maker … add the person you want to write to on the lead page, then retry", when people exist but none can decide (`ranking.can_be_written_to`: a decision-maker, or someone the operator added or chose).
 3. Work out who the operator chose (`operator_chosen`: an active consent, or an `operator_given` address).
-4. `rank_contacts(usable, campaign.target_titles, chosen)`. The rules are in [domain: ranking](domain.md#ranking).
+4. `rank_contacts(usable, campaign.target_titles, chosen, region=...)`. The rules are in [domain: ranking](domain.md#ranking). For a corporate job seeker, HR, people, talent and rewards titles (`ranking.is_people_function`) rank above every other title, and within that, people whose LinkedIn country subdomain (`in.`, `uk.`...) is outside the campaign brief's `regions` come last (`www.` is unknown, not foreign). With no HR person, the order is as before.
 5. Return `contacts_found`. The write saves each person's rank and seniority.
 
 Only the top three ranked people who can be written to are tried by the email stage (`ranking.can_be_written_to`, with the person ranked first always counting: a lead ranked here has a decision-maker or an operator's choice first, and *Write to someone else* puts the chosen person there).
