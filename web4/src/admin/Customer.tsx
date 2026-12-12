@@ -683,9 +683,9 @@ function PlanAndLimits({ d, onChange }: { d: Detail; onChange: () => void }) {
           <tbody>
             {numbers.map(([key, value]) => (
               <tr key={key}>
-                <Td className="font-medium">{OVERRIDE_LABELS[key]}</Td>
-                <Td className="tnum whitespace-nowrap">{value ?? "No limit"}</Td>
-                <Td className="text-right">
+                <Td label="Allowance" className="font-medium">{OVERRIDE_LABELS[key]}</Td>
+                <Td label="Limit" className="tnum whitespace-nowrap">{value ?? "No limit"}</Td>
+                <Td className="text-right max-sm:justify-end">
                   <Button variant="tertiary" size="sm" disabled={gone} onClick={() => setEdit(key)}>Edit</Button>
                 </Td>
               </tr>
@@ -1124,18 +1124,18 @@ function People({ d, onChange }: { d: Detail; onChange: () => void }) {
         <tbody>
           {d.members.map((m) => (
             <tr key={m.user_id}>
-              <Td>
+              <Td label="Person">
                 <span className="font-medium">{m.name || m.email}</span>
                 {m.name && <span className="block text-label text-muted">{m.email}</span>}
               </Td>
-              <Td>
+              <Td label="Role">
                 <Select aria-label={`Role of ${m.email}`} value={m.role} onChange={(e) => setChanging({ id: m.user_id, label: m.email, role: e.target.value as "admin" | "member" })} className="w-36">
                   <option value="admin">Admin</option>
                   <option value="member">Member</option>
                 </Select>
               </Td>
-              <Td className="text-muted"><When iso={m.last_login_at} time /></Td>
-              <Td className="text-right">
+              <Td label="Last signed in" className="text-muted"><When iso={m.last_login_at} time /></Td>
+              <Td className="text-right max-sm:justify-end">
                 <button type="button" onClick={() => setRemoving({ id: m.user_id, label: m.email })} className="min-h-8 rounded-md px-2 text-small font-semibold text-error hover:bg-error-soft">
                   Remove
                 </button>

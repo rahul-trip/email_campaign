@@ -53,10 +53,10 @@ export function DirectoryPage() {
                     <tbody>
                       {data.flags.map((flag) => (
                         <tr key={flag.id}>
-                          <Td className="font-mono text-small">{flag.target_key}</Td>
-                          <Td>{flag.field.replaceAll("_", " ")}</Td>
-                          <Td className="text-muted"><When iso={flag.created_at} time /></Td>
-                          <Td className="text-right whitespace-nowrap">
+                          <Td label="Fact" className="font-mono text-small">{flag.target_key}</Td>
+                          <Td label="What is wrong">{flag.field.replaceAll("_", " ")}</Td>
+                          <Td label="Reported" className="text-muted"><When iso={flag.created_at} time /></Td>
+                          <Td className="text-right whitespace-nowrap max-sm:justify-end">
                             <Button variant="secondary" size="sm" busy={resolve.isPending && resolve.variables?.id === flag.id && resolve.variables.accept} onClick={() => resolve.mutate({ id: flag.id, accept: true })}>Accept correction</Button>
                             <Button variant="tertiary" size="sm" busy={resolve.isPending && resolve.variables?.id === flag.id && !resolve.variables.accept} onClick={() => resolve.mutate({ id: flag.id, accept: false })}>Reject</Button>
                           </Td>

@@ -172,7 +172,7 @@ function Body({ data }: { data: Listing }) {
                 const inUse = used.length > 0;
                 return (
                   <tr key={m.code} className="align-top">
-                    <Td>
+                    <Td label="Model">
                       <div className="flex flex-wrap items-center gap-1.5 font-medium">
                         {m.label}
                         {m.code === current && <Pill tone="good">Default</Pill>}
@@ -194,12 +194,12 @@ function Body({ data }: { data: Listing }) {
                         <div role="status" className={`mt-1 text-label ${tested[m.code]!.ok ? "text-good" : "text-error"}`}>{tested[m.code]!.message}</div>
                       )}
                     </Td>
-                    <Td className="text-small">
+                    <Td label="Provider and address" className="text-small">
                       {m.provider.replaceAll("_", " ")}
                       <div className="max-w-56 truncate font-mono text-label text-muted" title={m.base_url}>{m.base_url || "the provider's own address"}</div>
                     </Td>
-                    <Td className="text-small">{m.key ? <span className="font-mono">{m.key}</span> : <span className="text-muted">Shared key</span>}</Td>
-                    <Td className="text-right whitespace-nowrap">
+                    <Td label="Key" className="text-small">{m.key ? <span className="font-mono">{m.key}</span> : <span className="text-muted">Shared key</span>}</Td>
+                    <Td className="text-right whitespace-nowrap max-sm:justify-end">
                       <Button variant="tertiary" size="sm" busy={test.isPending && test.variables === m.code} onClick={() => test.mutate(m.code)} title="One tiny real call to the model">Test</Button>
                       <Button variant="tertiary" size="sm" onClick={() => setEditing(m)}>Edit</Button>
                       <Button variant="tertiary" size="sm" title="A new model with these settings and key; change what differs" onClick={() => setEditing({ copyOf: m })}>Copy</Button>

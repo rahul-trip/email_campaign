@@ -274,9 +274,9 @@ function FreeServices({ services }: { services: Schemas["FreeServiceOut"][] }) {
         <tbody>
           {services.map((s) => (
             <tr key={s.name}>
-              <Td className="font-medium">{FREE_NAMES[s.name] ?? s.name}</Td>
-              <Td className="tnum text-right">{s.calls_24h}</Td>
-              <Td className={cx("tnum text-right", s.errors_24h ? "font-semibold text-error" : "text-muted")}>{s.errors_24h}</Td>
+              <Td label="Service" className="font-medium">{FREE_NAMES[s.name] ?? s.name}</Td>
+              <Td label="Calls" className="tnum text-right">{s.calls_24h}</Td>
+              <Td label="Errors" className={cx("tnum text-right", s.errors_24h ? "font-semibold text-error" : "text-muted")}>{s.errors_24h}</Td>
             </tr>
           ))}
         </tbody>

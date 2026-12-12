@@ -219,8 +219,9 @@ function EntryRow({ r, open, onToggle }: { r: Row; open: boolean; onToggle: () =
             {r.destructive && <Pill tone="error">Destructive</Pill>}
           </span>
           {r.note && <span className="mt-0.5 block truncate text-small text-muted">{r.note}</span>}
+          <span className="mt-0.5 block truncate text-small text-muted sm:hidden">{r.workspace_id ? r.workspace : "Platform"}</span>
         </button>
-        <span className="w-44 shrink-0 truncate text-small">
+        <span className="w-44 shrink-0 truncate text-small max-sm:hidden">
           {r.workspace_id ? (
             <A to="/customers/$id" params={{ id: r.workspace_id }} className="text-primary hover:underline">{r.workspace}</A>
           ) : (
@@ -228,12 +229,12 @@ function EntryRow({ r, open, onToggle }: { r: Row; open: boolean; onToggle: () =
           )}
         </span>
         <time dateTime={r.at} className="tnum shrink-0 text-right text-small whitespace-nowrap text-muted">{at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</time>
-        <button type="button" aria-label={open ? "Hide details" : "Show details"} aria-expanded={open} aria-controls={panel} onClick={onToggle} className="grid size-6 shrink-0 place-items-center rounded-lg text-muted hover:text-ink">
+        <button type="button" aria-label={open ? "Hide details" : "Show details"} aria-expanded={open} aria-controls={panel} onClick={onToggle} className="-my-1.5 -mr-2 grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:text-ink">
           <ChevronDown className={cx("size-4 transition-transform duration-150", !open && "-rotate-90")} aria-hidden />
         </button>
       </div>
       {open && (
-        <div id={panel} className="space-y-3 bg-surface-2 py-3 pr-4 pl-15">
+        <div id={panel} className="space-y-3 bg-surface-2 py-3 pr-4 pl-4 sm:pl-15">
           {(r.changes ?? []).length > 0 && (
             <div>
               <h3 className="mb-1 text-small font-semibold text-ink">What changed</h3>

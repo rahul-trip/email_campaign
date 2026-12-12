@@ -86,7 +86,7 @@ function Cards({ d, days }: { d: Insights; days: number }) {
   const arrow = (a: { pct: number; previous_pct: number }) => (a.pct > a.previous_pct ? { glyph: "↑", word: "up", cls: "text-success" } : a.pct < a.previous_pct ? { glyph: "↓", word: "down", cls: "text-attention" } : { glyph: "→", word: "flat", cls: "text-muted" });
   const any = (xs: number[]) => xs.some((x) => x > 0);
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
       <ChartCard className="lg:col-span-2" title="Engagement trend" aside="People per day and per week">
         {any(trend.map((r) => r.daily)) ? (
           <LinesChart data={trend} series={[{ key: "daily", label: "Daily active people", color: "var(--chart-1)" }, { key: "weekly", label: "Weekly active people", color: "var(--chart-2)" }]} label={`Daily and weekly active people over ${days} days`} whole />
