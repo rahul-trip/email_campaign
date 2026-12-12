@@ -26,10 +26,15 @@ function serviceWorker(): Plugin {
       Object.values(bundle).forEach((item) => {
         if (item.type === "chunk" && item.isEntry) add(item.fileName);
       });
-      const version = createHash("sha256").update(names.join("\n")).digest("hex").slice(0, 12);
+      // The version changes with any built file's name, the worker's own text, or a cached file from
+      // public/ (whose names never change), so an edited offline page reaches every device too.
+      const template = readFileSync("pwa/sw.js", "utf8");
+      const hash = createHash("sha256").update(names.join("\n")).update(template);
+      for (const name of [...shell].sort()) if (!bundle[name]) hash.update(readFileSync(`public/${name}`));
+      const version = hash.digest("hex").slice(0, 12);
       const list = [...shell].sort().map((n) => "/" + n);
       const head = `const VERSION = ${JSON.stringify(version)};\nconst SHELL = ${JSON.stringify(list)};\n`;
-      this.emitFile({ type: "asset", fileName: "sw.js", source: head + readFileSync("pwa/sw.js", "utf8") });
+      this.emitFile({ type: "asset", fileName: "sw.js", source: head + template });
     },
   };
 }
