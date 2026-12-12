@@ -741,6 +741,20 @@ def proof_address(base_url: str, slug: str, token: str) -> str | None:
     return f"{base}/p/{slug}/{token}"
 
 
+DEAD_LINK_RULE = "proof_link_down"
+DEAD_LINK_MESSAGE = (
+    "This note links a proof page that is taken down, so the link would not open. "
+    "Take the address out of the note."
+)
+
+
+def dead_proof_link(state: str, token: str, body: str) -> bool:
+    """True when the note carries a proof page's address (its secret last part) and that page
+    is taken down for good: the address answers 404, so a sent note would carry a dead link.
+    A page still in draft is not dead: approving the note publishes it (the review service)."""
+    return state == "withdrawn" and bool(token) and token in body
+
+
 def put_link_line(main: str, url: str) -> str:
     """``main`` (greeting, paragraphs, sign-off) with the address on its own line before the
     sign-off, which is the last paragraph. A text with one paragraph gets it at the end."""

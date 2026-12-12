@@ -66,8 +66,11 @@ from outbound.domain.proof_edit import (
     stored_restored,
 )
 from outbound.domain.proof_page import (
+    DEAD_LINK_MESSAGE,
+    DEAD_LINK_RULE,
     ProofPageContent,
     ProofPageError,
+    dead_proof_link,
     proof_address,
 )
 from outbound.domain.sender_claims import claim_issues
@@ -169,6 +172,7 @@ BLOCKING_RULES = frozenset(
         "sender_claim",
         "current_employer",
         "too_short",
+        "proof_link_down",
     }
 )
 
@@ -227,6 +231,13 @@ def _stale_checked(message: Message, profile: Mapping[str, Any], seeker: bool) -
         }
     )
     return dataclasses.replace(message, lint_report={**report, "flagged": True, "issues": issues})
+
+
+def _link_checked(message: Message, page: ProofPage | None) -> Message:
+    """A note that links a proof page which is taken down is flagged, never shown as ready."""
+    if page is None or not dead_proof_link(page.state.value, page.token, message.generated_body):
+        return message
+    return _flag(message, [{"rule": DEAD_LINK_RULE, "message": DEAD_LINK_MESSAGE}])
 
 
 def _flag(message: Message, found: list[dict[str, str]]) -> Message:
@@ -446,6 +457,13 @@ class ReviewService:
             fields: dict[str, object] = {}
             edited = edited_body.strip() if edited_body is not None else None
             changed = edited is not None and edited != message.generated_body.strip()
+            page = item.proof_page
+            if page is not None and dead_proof_link(
+                page.state.value,
+                page.token,
+                edited if changed and edited else message.generated_body,
+            ):
+                raise ReviewError(DEAD_LINK_MESSAGE)
             if item.flagged and not (acknowledge_flag or changed):
                 raise ReviewError(
                     say_in(
@@ -886,6 +904,7 @@ class ReviewService:
             confirmed=contact.id in _confirmed_by_hand(uow, [contact.id]),
         )
         page = uow.proof_pages.get(message.company_id)
+        message = _link_checked(message, page)
         return QueueItem(
             message,
             company,

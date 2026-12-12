@@ -233,7 +233,7 @@ export function DraftPanel({
     },
   });
 
-  const blockers = approveBlockers({ readOnly, failingChecks: blockedByFlag, skipsUnread: blockedBySkips, pageUnseen: unseen, needsMailbox: !job && !sender && !mailboxes.pending });
+  const blockers = approveBlockers({ readOnly, failingChecks: blockedByFlag, skipsUnread: blockedBySkips, pageUnseen: unseen, pageDown: job && addressTrouble(page, text) === "dead", needsMailbox: !job && !sender && !mailboxes.pending });
   const canApprove = !approve.isPending && blockers.length === 0 && (job || Boolean(sender));
   // Said next to the button and in its tooltip: a flagged note and a clean one must not look the same. A job seeker's
   // note can still be approved with no mailbox, but when something else blocks it the mailbox is named too.

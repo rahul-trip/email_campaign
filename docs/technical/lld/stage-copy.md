@@ -171,6 +171,10 @@ A note that comes out too short is never shown as clean: `too_short` is a blocki
 
 Provider prompt caching: not used. `outbound/providers/adapters/llm.py` sends plain OpenAI-compatible chat requests with no cache-control field, and DeepInfra's DeepSeek route does not take one; the system prompt plus profile block is already the stable start of each request, so a provider that caches by prefix will hit it without a change.
 
+## Dead proof links
+
+A note that carries the address of a taken-down proof page is flagged `proof_link_down` on Review (`services/review.py::_link_checked`), refused at approval, and held by the deliver stage (`domain/proof_page.py::dead_proof_link`). A draft page is not dead: approval publishes it.
+
 ## Known limitations
 
 - Writer and critic use the same model as research (Phase 3b D4).
