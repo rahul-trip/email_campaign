@@ -35,7 +35,7 @@ const HOST = `<!doctype html><html><body style="margin:0"><iframe id="app" sandb
       } else if (m.method === "tools/call") {
         reply(replies[m.params.name] || { content: [], structuredContent: pages[m.params.arguments.offset] });
       } else if (m.id !== undefined) {
-        reply({});
+        reply(replies[m.method] || {});
       }
     });
     frame.srcdoc = html;
@@ -82,7 +82,8 @@ const LEAD = (n: number, extra: object = {}) => ({
 
 test("the app shakes hands as the spec says and fits its frame", { tag: ["@mcp"] }, async ({ page }) => {
   const app = await open(page, "outbound_get_overview", { leads: {}, emails_to_approve: 0, engine: { running: true } });
-  await expect(app.getByText("Engine running")).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Your workspace" })).toBeVisible();
+  await expect(app.getByRole("note")).toHaveCount(0);  // a running engine needs no line
   const log = await sent(page);
   const init = log.find((m) => m.method === "ui/initialize");
   expect(init?.params).toMatchObject({ protocolVersion: "2026-01-26", appInfo: { name: "Outbound" }, appCapabilities: { availableDisplayModes: ["inline"] } });
@@ -98,14 +99,14 @@ test("the overview shows the counts, the engine and the way into the web app", {
     emails_to_approve: 7, emails_to_approve_hot: 2,
     setup_needed: ["Connect a mailbox"],
     discovery: { paused_because: "Review is full; discovery waits until some emails are approved or rejected." },
-    engine: { running: false, stopped: "Stopped by an admin of this workspace; runs you start by hand still work." },
+    engine: { running: false, stopped: "The engine is stopped by an admin of this workspace, so nothing new is found or written. Searches you start yourself still run." },
     blockers: ["No mailbox is connected: approved emails wait and nothing reaches anyone until one is (Settings → Mailboxes)."],
     web_url: "https://app.example/w/acme/",
   });
   await expect(app.getByRole("alert")).toContainText("No mailbox is connected");
   await expect(app.getByRole("heading", { name: "Acme Ltd" })).toBeVisible();
   await expect(app.getByText("emails to approve (2 hot)")).toBeVisible();
-  await expect(app.getByText("Stopped by an admin of this workspace", { exact: false })).toBeVisible();
+  await expect(app.getByRole("note")).toContainText("The engine is stopped by an admin of this workspace");
   await expect(app.getByText("needs a decision", { exact: true })).toBeVisible();
   await expect(app.getByText("2 · Address not proven")).toBeVisible();
   await expect(app.getByText("Connect a mailbox")).toBeVisible();
@@ -113,7 +114,7 @@ test("the overview shows the counts, the engine and the way into the web app", {
   await press(app.getByRole("button", { name: "Open in Outbound" }));
   await press(app.getByRole("button", { name: "Show emails to approve" }));
   await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/" } });
-  await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Show me the emails waiting for approval in Review." } } });
+  await expectSent(page, { method: "ui/message", params: { role: "user", content: [{ type: "text", text: "Show me the emails waiting for approval in Review." }] } });
 });
 
 test("a list of leads pages through the same tool", { tag: ["@mcp"] }, async ({ page }) => {
@@ -133,7 +134,7 @@ test("a list of leads pages through the same tool", { tag: ["@mcp"] }, async ({ 
   const call = (await sent(page)).find((m) => m.method === "tools/call");
   expect(call?.params).toEqual({ name: "outbound_search_leads", arguments: { hot: true, limit: 2, offset: 2 } });
   await press(app.getByRole("button", { name: "Ask about it" }));
-  await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Tell me about Company 3 (company_id c3)." } } });
+  await expectSent(page, { method: "ui/message", params: { role: "user", content: [{ type: "text", text: "Tell me about Company 3 (company_id c3)." }] } });
 });
 
 test("without the host's tools or links the app shows the data and no dead buttons", { tag: ["@mcp"] }, async ({ page }) => {
@@ -171,7 +172,7 @@ test("emails waiting for review show who they are to and open in Review", { tag:
   await expect(app.getByText("Check", { exact: true })).toBeVisible();
   await expect(app.getByText("Hi Ada, a short preview of the email…")).toBeVisible();
   await press(app.getByRole("button", { name: "Read it all" }));
-  await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Show me the whole email to Ada Park, CEO at Lumen Labs (message_id m1)." } } });
+  await expectSent(page, { method: "ui/message", params: { role: "user", content: [{ type: "text", text: "Show me the whole email to Ada Park, CEO at Lumen Labs (message_id m1)." }] } });
   await press(app.getByRole("button", { name: "Open in Review" }));
   await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/review?message=m1" } });
 });
@@ -230,7 +231,7 @@ test("runs list and one run show what happened and what it spent", { tag: ["@mcp
   await expect(runApp.getByText("Stopped: A website or data provider did not answer in time. (2 times)")).toBeVisible();
   await expect(runApp.locator("main")).not.toContainText("hunter");
   await press(runApp.getByRole("button", { name: "Show all its leads" }));
-  await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "List every lead the run r1 moved, held or failed." } } });
+  await expectSent(page, { method: "ui/message", params: { role: "user", content: [{ type: "text", text: "List every lead the run r1 moved, held or failed." }] } });
 });
 
 test("credits show what is used, what is left and what waits", { tag: ["@mcp"] }, async ({ page }) => {
@@ -290,9 +291,17 @@ test("the briefing is calm: tiles, three rows a section, See all, empty sections
   await expect(app.getByText("Connect a mailbox")).toBeVisible();
   await expect(app.locator("main")).not.toContainText("[object");
   await press(app.getByRole("button", { name: "See all 5" }));
-  await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Show me all the emails waiting for approval." } } });
+  await expectSent(page, { method: "ui/message", params: { role: "user", content: [{ type: "text", text: "Show me all the emails waiting for approval." }] } });
   await press(app.getByRole("button", { name: "Open in Outbound" }).nth(1));
   await expectSent(page, { method: "ui/open-link", params: { url: "https://app.example/w/acme/review" } });
+});
+
+test("a question the chat app will not take is shown to type, never lost", { tag: ["@mcp"] }, async ({ page }) => {
+  const app = await open(page, "outbound_get_overview", { leads: {}, emails_to_approve: 3, engine: { running: true } },
+    { replies: { "ui/message": { isError: true } } });
+  await press(app.getByRole("button", { name: "Show emails to approve" }));
+  await expectSent(page, { method: "ui/message", params: { role: "user", content: [{ type: "text", text: "Show me the emails waiting for approval in Review." }] } });
+  await expect(app.getByRole("status")).toContainText("Type it in the chat: Show me the emails waiting for approval in Review.");
 });
 
 test("a list says where its page sits", { tag: ["@mcp"] }, async ({ page }) => {
@@ -321,7 +330,7 @@ test("suggested follow-up questions are chips that ask the chat", { tag: ["@mcp"
   await expect(chips).toHaveCount(2);
   await expect(app.getByRole("alert")).toContainText("approved emails wait");
   await press(app.getByRole("button", { name: "Why did Greptile stop?" }));
-  await expectSent(page, { method: "ui/message", params: { role: "user", content: { type: "text", text: "Why did Greptile stop?" } } });
+  await expectSent(page, { method: "ui/message", params: { role: "user", content: [{ type: "text", text: "Why did Greptile stop?" }] } });
 });
 
 test("a card with no follow-ups shows no suggestion row", { tag: ["@mcp"] }, async ({ page }) => {

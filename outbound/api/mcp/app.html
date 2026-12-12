@@ -72,6 +72,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 ul.plain { margin: 4px 0 0; padding-left: 18px; }
 .follow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
 .follow button.chip { border-radius: 999px; padding: 3px 12px; color: var(--accent); }
+.engine-note { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.fallback { margin-top: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px; }
 .blockers { border: 1px solid var(--warn); border-radius: var(--radius); padding: 8px 12px; margin-top: 10px; color: var(--warn); }
 .blockers div + div { margin-top: 4px; }
 </style>
@@ -168,8 +170,21 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
     if (typeof url !== "string" || !/^https?:\/\//.test(url)) return;
     request("ui/open-link", { url }).catch(() => {});
   }
+  // Asks the chat a question for the person. The host takes a list of content blocks; if it
+  // refuses or cannot, the card says so and shows the question to type, never failing silently.
   function ask(text) {
-    request("ui/message", { role: "user", content: { type: "text", text } }).catch(() => {});
+    const missed = () => showAsk(text);
+    request("ui/message", { role: "user", content: [{ type: "text", text }] })
+      .then((result) => { if (result && result.isError) missed(); })
+      .catch(missed);
+  }
+  function showAsk(text) {
+    const old = document.getElementById("ask-fallback");
+    if (old) old.remove();
+    try { navigator.clipboard && navigator.clipboard.writeText(text).catch(() => {}); } catch (_) { /* not allowed here */ }
+    const note = el("div", { id: "ask-fallback", class: "fallback", role: "status" },
+      "Your chat app did not take the question. Type it in the chat: ", el("b", {}, text));
+    (document.getElementById("root") || document.body).append(note);
   }
   const canCall = () => Boolean(host.capabilities && host.capabilities.serverTools);
   const canOpen = () => Boolean(host.capabilities && host.capabilities.openLinks);
@@ -193,7 +208,10 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
   const when = (iso) => (iso ? new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
   const bar = (part, whole) => el("div", { class: "bar" }, el("i", { style: "width:" + (whole ? Math.min(100, Math.round((part / whole) * 100)) : 0) + "%" }));
   const tile = (n, label) => el("div", { class: "tile" }, el("b", {}, n), el("span", {}, label));
-  const engineChip = (engine) => (engine && engine.running === false ? pill(engine.stopped || "Engine stopped", "warn") : pill("Engine running", "good"));
+  // A stopped engine is said in one full line at the foot of the card, not squeezed into the header.
+  const engineLine = (engine) => (engine && engine.running === false
+    ? el("div", { class: "engine-note", role: "note" }, engine.stopped || "The engine is stopped, so nothing new is found or written.")
+    : null);
   /** Why a lead stands where it does, and what to do: the heart of every lead card. */
   const because = (l) => [
     l.why ? el("div", { class: "sub" }, l.why) : null,
@@ -247,7 +265,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
     return el("div", {},
       el("div", { class: "row spread" },
         el("div", {}, el("h1", {}, ws.name || "Your workspace"), el("div", { class: "sub" }, "Outbound at a glance")),
-        el("div", { class: "row" }, engineChip(data.engine), linkButton("Open in Outbound", data.web_url))),
+        el("div", { class: "row" }, linkButton("Open in Outbound", data.web_url))),
       blockers(data.blockers),
       el("div", { class: "tiles" },
         tile(data.emails_to_approve || 0, "emails to approve" + (data.emails_to_approve_hot ? " (" + data.emails_to_approve_hot + " hot)" : "")),
@@ -260,7 +278,8 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
         : "Searching for new companies by itself" + (d.searches_next ? ", next around " + when(d.searches_next) : "") + "."),
       el("div", { class: "row", style: "margin-top:12px" },
         data.emails_to_approve ? el("button", { onclick: () => ask("Show me the emails waiting for approval in Review.") }, "Show emails to approve") : null,
-        decision ? el("button", { onclick: () => ask("Which leads need a decision, and why?") }, "What needs a decision?") : null));
+        decision ? el("button", { onclick: () => ask("Which leads need a decision, and why?") }, "What needs a decision?") : null),
+      engineLine(data.engine));
   }
 
   function leads(page) {
@@ -367,7 +386,7 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
     return el("div", {},
       el("div", { class: "row spread" },
         el("div", {}, el("h1", {}, ws.name || "Your workspace"), el("div", { class: "sub" }, "Today's briefing")),
-        el("div", { class: "row" }, engineChip(data.engine), linkButton("Open in Outbound", links.home))),
+        el("div", { class: "row" }, linkButton("Open in Outbound", links.home))),
       blockers(data.blockers),
       (data.setup_needed || []).length ? [el("h2", {}, "Setup still needed"), el("ul", { class: "plain" }, data.setup_needed.map((t) => el("li", {}, t)))] : null,
       el("div", { class: "tiles" },
@@ -392,7 +411,8 @@ ul.plain { margin: 4px 0 0; padding-left: 18px; }
           linkButton("Open in Outbound", links.failed_leads)))
         : section("Need a decision", data.decisions, n.need_a_decision || 0, (l) => [
           el("span", {}, el("span", { class: "name" }, company(l)), " ", el("span", { class: "sub" }, l.state || "")),
-          fit(l.fit_score)], "Which leads need a decision, and why?", links.failed_leads));
+          fit(l.fit_score)], "Which leads need a decision, and why?", links.failed_leads),
+      engineLine(data.engine));
   }
 
   // ---------------------------------------------------------------- more views

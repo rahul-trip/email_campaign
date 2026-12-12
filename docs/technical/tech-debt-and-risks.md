@@ -537,6 +537,12 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Fix:** the `tzdata` package is a runtime dependency (`pyproject.toml`), so `zoneinfo` finds every IANA name and alias whatever the image holds. `tests/api/test_activity_insights.py::test_old_zone_names_browsers_send_are_accepted` checks that the package is installed and that the alias is accepted.
 - **Links:** decision 102, [API reference](api/api-reference.md).
 
+### R-112 · P2 · Chat apps: the card's question buttons did nothing in a real chat app — fixed 2026-12-12
+
+- **What:** buttons such as *See all* and *Show them* on the MCP card (`outbound/api/mcp/app.html::ask`) sent `ui/message` with `content` as one block, but the MCP Apps spec (2026-01-26, `McpUiMessageRequest`) takes a list of content blocks, so the host refused it, and the card swallowed the error. The stand-in host in `web4/e2e/mcp-app.spec.ts` accepted the wrong shape, so the tests passed. The owner found it in a live chat app.
+- **Fix:** `content` is a list; a refusal (`isError` or a JSON-RPC error) shows the question to type, and copies it where the frame allows. The spec checks the list shape and the refusal. A stopped engine is now one full line at the foot of the card, not a clipped pill in its header (`present.py::engine`).
+- **Links:** [ADR 0038](adr/0038-mcp-server-for-workspace-admins.md), [MCP reference](api/mcp-reference.md).
+
 ### R-111 · P3 · Abuse: invite-request and conversation limits are held in memory — open
 
 - **Risk:** the limit per address on `POST /api/invite-requests` (`IdentityService._invite_request_limit`) and the ten-in-ten-minutes limits on feedback, requests and replies (`app.state.conversation_throttle`) live in the API process, so a restart resets them and a second API process would keep its own count.
