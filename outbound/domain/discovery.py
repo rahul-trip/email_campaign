@@ -21,6 +21,7 @@ from outbound.domain.brief import Brief, CompanyType
 from outbound.domain.domains import is_free_mail, is_platform, registrable_domain
 from outbound.domain.enums import CompanyStatus, Track, WorkspaceKind
 from outbound.domain.names import company_tokens, domain_label
+from outbound.domain.ranking import seniority_of
 
 MAX_QUERY_WORDS = 30
 MIN_NAME_LETTERS = 3  # a shorter name is too common to match a domain by
@@ -216,6 +217,7 @@ def plan_sources(
         usable.discard(CH)
     else:
         usable -= SEEKER_SOURCES
+    corporate = track is Track.CORPORATE and kind is WorkspaceKind.JOB_SEEKER
     if track is Track.CORPORATE:
         # Start-up lists are asked only when the person chose start-ups; the engineers' hiring
         # thread never is.
@@ -229,19 +231,29 @@ def plan_sources(
     if not is_europe(brief.regions):
         usable.discard(TECHEU)  # it lists European companies only
     order = [source for source in SOURCE_ORDER if source in usable]
-    pinned = [source for source in order if source in PINNED]
-    rest = [source for source in order if source not in PINNED]
+    if corporate:  # employer lists come first; the role search is asked last, not pinned
+        order.sort(key=lambda source: source == ROLE_SEARCH)
+    pinned = [source for source in order if source in PINNED and not corporate]
+    rest = [source for source in order if source not in pinned]
     rates = _rates(yields or {})
     if not rates:
         return pinned + rest
     average = sum(rates.values()) / len(rates)
-    return pinned + sorted(rest, key=lambda s: -rates.get(s, average))  # stable: ties keep order
+    ranked = sorted(rest, key=lambda s: -rates.get(s, average))  # stable: ties keep order
+    if corporate:
+        ranked.sort(key=lambda source: source == ROLE_SEARCH)
+    return pinned + ranked
 
 
-def share(source: str, yields: Mapping[str, SourceYield]) -> float:
+def share(
+    source: str, yields: Mapping[str, SourceYield], track: Track = Track.ENGINEERING
+) -> float:
     """How much of the usual amount to ask of a source: its qualified rate against the
     average, between half and double; 1 while too little is known, and always 1 for a pinned
-    source."""
+    source. A corporate seeker's role search is asked for the least (``MIN_SHARE``): the public
+    job boards are used mostly by technology firms, and the employer lists find the rest."""
+    if track is Track.CORPORATE and source == ROLE_SEARCH:
+        return MIN_SHARE
     rates = _rates(yields)
     if source not in rates or source in PINNED:
         return 1.0
@@ -512,3 +524,37 @@ def website_from_links(name: str, page_url: str, links: Iterable[tuple[str, str]
         if len(found) > 1:
             return None  # two sites claim the name: not clear enough to take
     return None
+
+
+# Titles clearly below a manager-level job seeker, unless a manager-or-higher word is in them.
+_BELOW = re.compile(
+    r"\b(?:intern(?:ship)?|trainee|apprentice|graduate|fresher|junior|jr|associate|assistant"
+    r"|coordinator|specialist|executive|analyst|clerk|officer)\b"
+)
+_SENIOR_LEVELS = frozenset({"c_level", "vp", "director", "manager"})
+
+
+def seeks_seniority(roles_sought: Iterable[str]) -> bool:
+    """Whether the roles a corporate seeker wants include a manager-level or higher title."""
+    return any(seniority_of(r, Track.CORPORATE) in _SENIOR_LEVELS for r in roles_sought)
+
+
+def role_misfit(
+    role: Mapping[str, Any], regions: Iterable[str], *, remote_ok: bool, senior: bool
+) -> str:
+    """Why a role found by the role search does not suit a corporate seeker, else an empty
+    string: it is in another place (and not remote in theirs), or its title is clearly below
+    the level they seek. A role with no place given is not judged on place."""
+    title = str(role.get("title") or "")
+    place = str(role.get("place") or "").strip()
+    places = list(regions)
+    anywhere = role.get("remote") == "yes" and remote_ok and "remote" in place.lower()
+    if place and places and not anywhere and not any(aims_at(place, r) for r in places):
+        return f"the role is in {place}, outside the places wanted"
+    if (
+        senior
+        and _BELOW.search(title.lower())
+        and seniority_of(title, Track.CORPORATE) not in _SENIOR_LEVELS
+    ):
+        return f"the role ({title}) is below the level sought"
+    return ""
