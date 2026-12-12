@@ -57,6 +57,7 @@ class ActivityEvent(StrEnum):
     PROOF_PAGE_EDITED = "proof_page_edited"
     PROOF_PAGE_PUBLISHED = "proof_page_published"
     PROOF_PAGE_WITHDRAWN = "proof_page_withdrawn"
+    JOB_SEARCH_REPORT_DOWNLOADED = "job_search_report_downloaded"
     LINKEDIN_DRAFT_WRITTEN = "linkedin_draft_written"
     LINKEDIN_DRAFT_EDITED = "linkedin_draft_edited"
     LINKEDIN_MARKED_SENT = "linkedin_marked_sent"
@@ -177,6 +178,7 @@ DRAFT_REJECTED: Final[str] = ActivityEvent.DRAFT_REJECTED.value
 PROOF_PAGE_EDITED: Final[str] = ActivityEvent.PROOF_PAGE_EDITED.value
 PROOF_PAGE_PUBLISHED: Final[str] = ActivityEvent.PROOF_PAGE_PUBLISHED.value
 PROOF_PAGE_WITHDRAWN: Final[str] = ActivityEvent.PROOF_PAGE_WITHDRAWN.value
+JOB_SEARCH_REPORT_DOWNLOADED: Final[str] = ActivityEvent.JOB_SEARCH_REPORT_DOWNLOADED.value
 LINKEDIN_DRAFT_WRITTEN: Final[str] = ActivityEvent.LINKEDIN_DRAFT_WRITTEN.value
 LINKEDIN_DRAFT_EDITED: Final[str] = ActivityEvent.LINKEDIN_DRAFT_EDITED.value
 LINKEDIN_MARKED_SENT: Final[str] = ActivityEvent.LINKEDIN_MARKED_SENT.value

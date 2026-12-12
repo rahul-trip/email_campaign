@@ -92,6 +92,20 @@ class LinkedInRepository(ScopedRepository):
         )
         return [snapshot(row, LinkedInMessage) for row in self._session.scalars(stmt)]
 
+    def in_state(self, state: LinkedInState) -> list[LinkedInMessage]:
+        """Every message of this workspace in one state, each company's best ranked person
+        first (the job search report reads them all at once)."""
+        stmt = (
+            select(LinkedInMessageRow)
+            .where(
+                LinkedInMessageRow.workspace_id == self._workspace_id,
+                LinkedInMessageRow.state == state,
+            )
+            .join(ContactRow, ContactRow.id == LinkedInMessageRow.contact_id)
+            .order_by(LinkedInMessageRow.company_id, ContactRow.rank, LinkedInMessageRow.id)
+        )
+        return [snapshot(row, LinkedInMessage) for row in self._session.scalars(stmt)]
+
     def rewrite(
         self, linkedin_id: str, *, note: str, message: str, issues: list[str], actor: str
     ) -> LinkedInMessage:

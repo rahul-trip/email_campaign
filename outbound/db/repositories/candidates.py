@@ -252,6 +252,21 @@ class CandidateRepository(ScopedRepository):
                 out.setdefault(lead, (name, domain or "", page))
         return out
 
+    def passed_on(self) -> list[DiscoveryCandidate]:
+        """The companies discovery screened out, the best scored first."""
+        stmt = (
+            select(DiscoveryCandidateRow)
+            .where(
+                DiscoveryCandidateRow.workspace_id == self._workspace_id,
+                DiscoveryCandidateRow.verdict == CandidateVerdict.REJECTED,
+            )
+            .order_by(
+                DiscoveryCandidateRow.screen_score.desc().nulls_last(),
+                DiscoveryCandidateRow.name_key,
+            )
+        )
+        return [snapshot(row, DiscoveryCandidate) for row in self._session.scalars(stmt)]
+
     def with_roles(self) -> list[DiscoveryCandidate]:
         """Every candidate of this workspace that holds a confirmed open role, newest first."""
         stmt = (

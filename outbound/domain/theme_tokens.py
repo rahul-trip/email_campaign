@@ -10,6 +10,9 @@ PROOF_LIGHT: Final = "--bg:#f7f4ee;--ink:#1b1915;--ink-2:#3a362f;--muted:#5c564c
 PROOF_DARK: Final = "--bg:#13110e;--ink:#edebe7;--ink-2:#d0cdca;--muted:#a8a6a1;--line:rgb(255 250 240 / 0.13);--me:#ab74c4;--them:#5eead4;--chip:#2a2825;"
 PROOF_PRINT: Final = "--bg:#ffffff;--ink:#000000;--ink-2:#222222;--muted:#444444;--line:#999999;--me:#4e1e61;--them:#0b5c56;--chip:#eeeeee;"
 
+# The job search report PDF (outbound/services/seeker_report.py), as CSS declarations.
+REPORT: Final = "--bg:#f7f4ee;--card:#fbf9f4;--ink:#1b1915;--muted:#5c564c;--line:#ddd5c6;--soft:rgb(78 30 97 / 0.08);--accent:#4e1e61;--accent-deep:#421653;--accent-ink:#fbf9f4;--good:#047857;--good-soft:#ecfdf5;--warn:#a16207;--warn-soft:#fffbeb;--bad:#be123c;--bad-soft:#fff1f2;"
+
 # Outbound's own emails (outbound/services/email_layout.py): light only, plain hex.
 EMAIL_PAGE: Final = "#f1ede4"
 EMAIL_CARD: Final = "#fbf9f4"

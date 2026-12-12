@@ -18,6 +18,7 @@ FROM python:3.12-slim
 # The Doppler CLI from Doppler's signed apt repository.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+        libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core \
     && curl -sLf --retry 3 --tlsv1.2 --proto "=https" \
         "https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key" \
         | gpg --dearmor -o /usr/share/keyrings/doppler-archive-keyring.gpg \

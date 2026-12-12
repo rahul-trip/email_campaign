@@ -221,6 +221,27 @@ brand = "{primary}"           # the wordmark
 button = "{primary}"
 button-text = "{primary-ink}"
 
+# ------------------------------------------------------------------ the job search report (PDF)
+
+# The PDF a job seeker downloads (outbound/services/seeker_report.py renders it with WeasyPrint):
+# light only, on paper. Plain colours, never an image.
+[report]
+bg = "{bg}"
+card = "{surface}"
+ink = "{ink}"
+muted = "{muted}"
+line = "{line}"
+soft = "{primary-soft}"
+accent = "{primary}"
+accent-deep = "{primary-hover}"
+accent-ink = "{primary-ink}"
+good = "{good}"
+good-soft = "{good-soft}"
+warn = "{attention}"
+warn-soft = "{attention-soft}"
+bad = "{error}"
+bad-soft = "{error-soft}"
+
 # ------------------------------------------------------------------ the chat-app card (MCP App)
 
 # Used only when the chat app does not lend its own colours (outbound/api/mcp/app.html).
