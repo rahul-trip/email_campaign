@@ -43,6 +43,8 @@ Column-level detail is in [schema](../data/schema.md). These are the places that
 | `mailboxes`: `address` | The operator's mailbox | — |
 | `users`: `marketing_opt_in`, `attribution` | An account holder's own choice of marketing email (off by default) and first-touch UTM source, referrer and landing page, saved once | Deleted with the account |
 | `user_activity`: `user_id`, `event`, `properties` | What an account holder did in the product, for staff and marketing ([ADR 0052](../adr/0052-a-user-activity-log-separate-from-the-audit-log.md)). No addresses, names, message text, secrets, IP or user agent | `user_id` set to NULL when the account is deleted; no retention prune yet ([R-79](../tech-debt-and-risks.md#r-79--p2--privacy-user-activity-has-no-retention-prune--open)) |
+| `invite_requests`: `email`, `name`, `website`, `note` | Someone who asked for an invite, before they have an account | Deleted 90 days after staff decide, or by remove-my-data |
+| `conversations`, `conversation_messages`, `conversation_attachments` | An account holder's requests, feedback and replies with staff; feedback may carry a screenshot of their screen and the page path (no query string) | Screenshots deleted after 180 days; everything deleted with the account. Message text is never logged ([LLD](../lld/conversations.md)) |
 | **Outside the database** | Drafts and sent mail in the mailbox; vendors' own logs and caches; container logs (IPs, masked addresses); Supabase backups | See [data lifecycle](../data/data-lifecycle.md#outside-the-database) |
 
 **Data minimisation.** What is deliberately *not* collected:
