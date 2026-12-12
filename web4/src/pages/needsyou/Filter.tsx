@@ -38,7 +38,7 @@ export const OPEN: Narrow = {
 const STEPS = ["research", "gate", "contacts", "email", "copy", "deliver"] as const;
 const time = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : 0);
 const SORTS: Record<Sort, (a: Row, b: Row) => number> = {
-  fit: (a, b) => (b.fit_score ?? -1) - (a.fit_score ?? -1),
+  fit: (a, b) => (b.fit_score ?? -1) - (a.fit_score ?? -1) || time(b.created_at) - time(a.created_at),
   oldest: (a, b) => time(a.updated_at) - time(b.updated_at),
   newest: (a, b) => time(b.created_at) - time(a.created_at),
   name: (a, b) => (a.name ?? a.domain).localeCompare(b.name ?? b.domain),

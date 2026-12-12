@@ -197,7 +197,7 @@ class LinkedInRepository(ScopedRepository):
         # The sort places whole companies; inside one company the engine's first choice
         # (rank 1) comes first whatever the sort or direction. A company's newest message
         # stands for "newest" and breaks ties, so companies are never interleaved.
-        by = sort or ("fit" if state is LinkedInState.DRAFTED else "newest")
+        by = sort or "fit"
         company_newest = (
             func.max(LinkedInMessageRow.created_at)
             .over(partition_by=LinkedInMessageRow.company_id)

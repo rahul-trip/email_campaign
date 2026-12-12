@@ -157,7 +157,7 @@ Shown as a card in chat apps that support MCP Apps (`ui://outbound/app.html`).
 | `waiting_for_credits` | boolean or null |  |  | Only leads parked until AI credits renew. |
 | `plan` | `any` \| `approve` \| `linkedin` \| `add_person` \| `retry` \| `wait` \| `skip` or null |  |  | Only leads with a plan the person saved (any, or one choice). |
 | `plan_due` | boolean or null |  |  | true: only leads whose saved plan's date has come (due now). |
-| `sort` | `newest` \| `fit` \| `updated` \| `name` \| `status` \| `country` \| `source` \| `priority` |  | `newest` | The order, as on the Leads page. |
+| `sort` | `newest` \| `fit` \| `updated` \| `name` \| `status` \| `country` \| `source` \| `priority` |  | `fit` | The order, as on the Leads page. Default: best fit first, then newest. |
 | `direction` | `asc` \| `desc` or null |  |  | Default: the sort's natural order. |
 | `limit` | integer |  | `10` | How many to return (default 10, at most 100). |
 | `offset` | integer |  | `0` | How many to skip, to read the next page. |
@@ -265,7 +265,7 @@ Shown as a card in chat apps that support MCP Apps (`ui://outbound/app.html`).
 | `min_fit` | integer or null |  |  | Only leads that fit at least this. |
 | `no_email` | boolean or null |  |  | Only people with no email address found. |
 | `country` | string or null |  |  | Two-letter code, e.g. GB. |
-| `sort` | `fit` \| `newest` \| `company` or null |  |  | Default: best fit first for drafted, newest first otherwise. |
+| `sort` | `fit` \| `newest` \| `company` or null |  |  | Default: best fit first, then newest. |
 | `direction` | `asc` \| `desc` or null |  |  | Sort order. |
 | `one_per_company` | boolean |  | `False` | Only the best person at each company (others counted in `others_here`): a day's list without writing to one company twice. |
 | `limit` | integer |  | `10` | How many to return (default 10, at most 100). |

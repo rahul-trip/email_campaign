@@ -25523,7 +25523,7 @@
             "name": "sort",
             "required": false,
             "schema": {
-              "default": "newest",
+              "default": "fit",
               "enum": [
                 "newest",
                 "fit",

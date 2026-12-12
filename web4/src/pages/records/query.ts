@@ -34,7 +34,7 @@ export const tabOf = (s: SearchBag): TabKey => {
   return (bucket && (Object.keys(TAB_BUCKET) as TabKey[]).find((t) => TAB_BUCKET[t] === bucket)) || "all";
 };
 const SORT_KEYS = ["newest", "fit", "updated", "name", "status", "country", "source", "priority"] as const;
-export const sortOf = (s: SearchBag) => oneOf(SORT_KEYS, s.sort) ?? "newest";
+export const sortOf = (s: SearchBag) => oneOf(SORT_KEYS, s.sort) ?? "fit";
 /** `?dir=asc|desc`; none is the server's own order for that sort. */
 export const directionOf = (s: SearchBag) => oneOf(["asc", "desc"] as const, s.dir);
 

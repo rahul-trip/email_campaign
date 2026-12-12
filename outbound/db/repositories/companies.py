@@ -317,7 +317,7 @@ class CompanyRepository(ScopedRepository):
         outcome: str | None = None,
         archived: bool | None = False,
         added_days: int | None = None,
-        sort: str = "newest",
+        sort: str = "fit",
         direction: str | None = None,
         limit: int = 50,
         offset: int = 0,
@@ -354,7 +354,7 @@ class CompanyRepository(ScopedRepository):
             bucket=bucket,
         ).values()
         total = self._session.scalar(select(func.count()).select_from(CompanyRow).where(*filters))
-        column, natural = _SORTS.get(sort, _SORTS["newest"])
+        column, natural = _SORTS.get(sort, _SORTS["fit"])
         descending = (direction or natural) == "desc"
         key = column.desc() if descending else column.asc()
         order: tuple[Any, ...] = (key.nulls_last(), CompanyRow.created_at.desc())
