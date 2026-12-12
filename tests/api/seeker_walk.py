@@ -189,7 +189,7 @@ def seed(
     )
     assert saved.status_code == 200, saved.text
     with factory(ws) as uow:
-        out.company_ids = [c.id for c in uow.companies.search(limit=100)[0]]
+        out.company_ids = [c.id for c in uow.companies.search(limit=100, sort="newest")[0]]
         out.message_ids = [m.id for c in out.company_ids for m in uow.messages.for_company(c)]
         out.campaign_ids = [c.id for c in uow.campaigns.all()]
     return out
