@@ -594,8 +594,10 @@ def register(server: MCPServer, access: Access) -> None:
         ] = None,
         sort: Annotated[
             Literal["newest", "fit", "updated", "name", "status", "country", "source", "priority"],
-            Field(description="The order, as on the Leads page."),
-        ] = "newest",
+            Field(
+                description="The order, as on the Leads page. Default: best fit first, then newest."
+            ),
+        ] = "fit",
         direction: Annotated[
             Literal["asc", "desc"] | None, Field(description="Default: the sort's natural order.")
         ] = None,
@@ -824,7 +826,7 @@ def register(server: MCPServer, access: Access) -> None:
         ] = None,
         sort: Annotated[
             Literal["fit", "newest", "company"] | None,
-            Field(description="Default: best fit first for drafted, newest first otherwise."),
+            Field(description="Default: best fit first, then newest."),
         ] = None,
         direction: Annotated[
             Literal["asc", "desc"] | None, Field(description="Sort order.")
