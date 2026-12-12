@@ -17,10 +17,11 @@ import { Check2, Dialog, Gate, KindBadge, NoteField, Pill, PlanBadge, Problem, R
 import { A, useParam, useRouteId } from "./nav";
 import { SEEKER_MESSAGES, SELLER_MESSAGES, firstName, message, type Stage } from "./whatsapp";
 import { DirectorySync } from "./DirectorySync";
+import { CustomerRequests } from "./board/CustomerRequests";
 
 type Detail = Schemas["CustomerDetailOut"];
 type Row = Schemas["CustomerRowOut"];
-const TABS = ["overview", "plan", "people", "mailboxes", "activity"] as const;
+const TABS = ["overview", "requests", "plan", "people", "mailboxes", "activity"] as const;
 type Tab = (typeof TABS)[number];
 
 const say = <T,>(kind: Kind | undefined, seller: T, seeker: T): T => (kind === "job_seeker" ? seeker : seller);
@@ -64,6 +65,7 @@ export function CustomerPage() {
               onChange={setTab}
               tabs={[
                 { value: "overview", label: "Overview" },
+                { value: "requests", label: "Requests and messages" },
                 { value: "plan", label: "Plan and limits" },
                 { value: "people", label: "People", count: d.members.length },
                 { value: "mailboxes", label: "Mailboxes", count: d.mailboxes.length },
@@ -72,6 +74,7 @@ export function CustomerPage() {
             />
             <div role="tabpanel" className="mt-4">
               {current === "overview" && <Overview d={d} onChange={refresh} />}
+              {current === "requests" && <CustomerRequests workspaceId={d.row.id} />}
               {current === "plan" && <PlanAndLimits d={d} onChange={refresh} />}
               {current === "people" && (
                 <>

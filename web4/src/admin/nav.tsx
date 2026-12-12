@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 type LinkProps = {
   to: string;
   params?: Record<string, string>;
+  search?: Record<string, string>;
   className?: string;
   children?: ReactNode;
   activeOptions?: { exact?: boolean };
@@ -31,4 +32,18 @@ export function useParam(key: string, fallback = ""): [string, (value: string) =
   const value = raw === undefined || raw === null ? fallback : String(raw);
   const set = (next: string) => navigate({ search: (previous) => ({ ...previous, [key]: next && next !== fallback ? next : undefined }), replace: true });
   return [value, set];
+}
+
+/** Change several address values in one step (an empty value is left out), so none overwrites another. */
+export function useSetParams(): (patch: Record<string, string>) => void {
+  const navigate = useNavigate() as unknown as Navigate;
+  return (patch) =>
+    navigate({
+      search: (previous) => {
+        const next: Record<string, unknown> = { ...previous };
+        for (const [key, value] of Object.entries(patch)) next[key] = value || undefined;
+        return next;
+      },
+      replace: true,
+    });
 }

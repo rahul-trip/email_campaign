@@ -64,11 +64,12 @@ test("granting AI credits sends the amount and expiry chosen, once", { tag: ["@a
   expect(await writes(page)).toEqual([`POST ${path}`]);
 });
 
-test("the notice board on the admin home says when nothing needs attention", { tag: ["@admin"] }, async ({ page }) => {
+test("the notice board card on the admin home counts people and platform notices apart", { tag: ["@admin", "@board"] }, async ({ page }) => {
   await signInStaff(page);
   await page.goto("/admin", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "Notice board" })).toBeVisible();
-  await expect(page.getByText("Nothing needs attention.")).toBeVisible();
+  await expect(page.getByText(/^\d+ (person|people) waiting$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ platform notices?$/)).toBeVisible();
 });
 
 test("the overview's workspaces table narrows by search and by a chip with its count", { tag: ["@admin"] }, async ({ page }) => {
