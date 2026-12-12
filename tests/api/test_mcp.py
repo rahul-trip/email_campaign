@@ -572,6 +572,7 @@ NO_TOOL = {
     "/api/setup/findings": "what a job seeker's sources say, shown only in the setup screen",
     "/api/setup/suggestions": "what to suggest a job seeker, shown only in the setup screen",
     "/api/setup/quick-answers": "one-tap answers for the profile form, shown only in the web app",
+    "/api/report/job-search.pdf": "a PDF for the person to download, in the web app",
     "/api/setup/regions-for": "places to look for where a job seeker lives, for the setup screen",
     "/api/runs/{run_id}/screening": "why a job seeker's first search found nothing, for setup",
     "/api/runs/{run_id}/explanation": "why a seller's search added nothing, shown on its page",
