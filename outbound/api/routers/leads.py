@@ -181,7 +181,7 @@ def companies(
     added_days: Annotated[int | None, Query(ge=1, le=366)] = None,
     sort: Literal[
         "newest", "fit", "updated", "name", "status", "country", "source", "priority"
-    ] = "newest",
+    ] = "fit",
     direction: Literal["asc", "desc"] | None = None,
     include: Literal["summary"] | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,

@@ -32,16 +32,16 @@ import { CLEAR, listQuery, SOURCES, type FilterKey } from "./query";
 /** Every sort key, and what each direction means for it. The first order is the server's own for that key. */
 export const PHONE_SORTS: readonly SortChoice[] = [
   {
-    value: "newest",
-    label: "Newest",
-    first: "Newest first",
-    second: "Oldest first",
-  },
-  {
     value: "fit",
     label: "Best fit",
     first: "Best first",
     second: "Lowest first",
+  },
+  {
+    value: "newest",
+    label: "Newest",
+    first: "Newest first",
+    second: "Oldest first",
   },
   {
     value: "updated",

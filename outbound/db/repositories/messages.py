@@ -211,7 +211,7 @@ class MessageRepository(ScopedRepository):
                     CompanyRow.id == MessageRow.company_id,
                     CompanyRow.workspace_id == self._workspace_id,
                 ),
-            ).order_by(CompanyRow.fit_score.desc().nulls_last(), MessageRow.created_at)
+            ).order_by(CompanyRow.fit_score.desc().nulls_last(), MessageRow.created_at.desc())
         else:
             stmt = stmt.order_by(MessageRow.created_at)
         stmt = stmt.order_by(MessageRow.id).limit(limit)

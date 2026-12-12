@@ -99,3 +99,20 @@ def test_the_count_of_hot_emails_waiting_only_counts_scores_above_75(
     waiting(factory, ws, ["a.com", "b.com", "c.com", "d.com"], [76, 75, 99, None])
     with factory(ws) as uow:
         assert uow.messages.count_waiting_hot() == 2
+
+
+def test_best_first_breaks_equal_fits_by_newest_email_first(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    waiting(factory, ws, ["older.com", "newer.com", "none.com"], [80, 80, None])
+    order = [i.company.domain for i in ReviewService(factory, ws).queue(best_first=True)]
+    assert order == ["newer.com", "older.com", "none.com"]
+
+
+def test_companies_list_defaults_to_fit_then_newest_with_unscored_last(
+    factory: UnitOfWorkFactory, ws: str
+) -> None:
+    waiting(factory, ws, ["a.com", "b.com", "none.com", "top.com"], [70, 70, None, 90])
+    with factory(ws) as uow:
+        rows, _ = uow.companies.search()
+    assert [c.domain for c in rows] == ["top.com", "b.com", "a.com", "none.com"]

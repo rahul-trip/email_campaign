@@ -346,7 +346,7 @@ class LeadService:
         outcome: str | None = None,
         archived: bool = False,
         added_days: int | None = None,
-        sort: str = "newest",
+        sort: str = "fit",
         direction: str | None = None,
         limit: int = 50,
         offset: int = 0,
