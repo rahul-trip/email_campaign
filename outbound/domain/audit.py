@@ -137,6 +137,9 @@ CATALOGUE: Final[Mapping[str, AuditKind]] = {
     "webhook_secret_rotated": _k(_M, "Made a new webhook secret"),
     # Public pages
     "proof_page_taken_down": _k(_PG, "Took a public page down", destructive=True),
+    "job_search_report_downloaded_by_staff": _k(
+        AuditCategory.OTHER, "Downloaded a job seeker's search report"
+    ),
     # Data and privacy
     "data_forgotten": _k(_PR, "Forgot a person's data", destructive=True),
     "lead_deleted": _k(_PR, "Deleted a lead", destructive=True),

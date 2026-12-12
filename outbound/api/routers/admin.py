@@ -3,7 +3,8 @@
 Platform admins and the alpha's superadmin only. Reads need ``admin.read``, changes ``admin.write``;
 defining plans and the value of an AI credit needs ``admin.plans`` (superadmins).
 Everything here is counts, plans and settings: an admin sees how a customer uses the service,
-never the content of its leads.
+never the content of its leads. The one exception is a job seeker's search report, which staff
+may download read-only; every download is written to the audit log.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from fastapi.responses import Response
 
 from outbound.api.deps import identity, require_platform
 from outbound.api.errors import ApiError
+from outbound.api.report_pdf import report_response
 from outbound.api.routers.conversations import Conv, item_out, thread_out
 from outbound.api.schemas import (
     AccessStateOut,
@@ -118,8 +120,10 @@ from outbound.api.schemas import (
     WritingQualityOut,  # noqa: F401
     writing_quality,
 )
+from outbound.bootstrap import Container
 from outbound.db.errors import NotFound
 from outbound.db.types import utcnow
+from outbound.domain import activity as act
 from outbound.domain import audit as audit_catalogue
 from outbound.domain.entitlements import Grant, Plan
 from outbound.domain.enums import (
@@ -137,6 +141,7 @@ from outbound.domain.permissions import Permission as P
 from outbound.domain.platform_issues import issue_words
 from outbound.domain.platform_settings import LLM_PROVIDERS, LlmModel, PlatformSettings
 from outbound.providers.adapters.llm import PRESETS
+from outbound.services.activity import ActivityRecorder
 from outbound.services.admin import (
     WRITING_DAYS,
     AdminError,
@@ -1541,3 +1546,34 @@ def dismiss_invite_request(
         ids.dismiss_invite_request(request_id, by=staff.user.id, reason=reason)
     except IdentityError as error:
         raise AdminError(error.status, error.code, error.detail) from None
+
+
+@router.get(
+    "/workspaces/{workspace_id}/report/job-search.pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def job_search_report(workspace_id: str, staff: Reader, request: Request) -> Response:
+    """The same PDF a job seeker downloads, for staff: read-only, and written to the audit log
+    (who and which workspace; nothing of the content)."""
+    container: Container = request.app.state.container
+    response = report_response(container, workspace_id, read_only=True)
+    with container.identity() as ids:
+        ids.audit.record(
+            "job_search_report_downloaded_by_staff",
+            actor_user_id=staff.user.id,
+            workspace_id=workspace_id,
+            target_type="workspace",
+            target_id=workspace_id,
+        )
+        ids.commit()
+    role = staff.user.platform_role
+    ActivityRecorder(container.identity).record(
+        act.JOB_SEARCH_REPORT_DOWNLOADED,
+        ActivityCategory.ADMIN,
+        user_id=staff.user.id,
+        workspace_id=workspace_id,
+        actor_role=role.value if role else None,
+        properties={"by_staff": True},
+    )
+    return response

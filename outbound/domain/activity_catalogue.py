@@ -95,6 +95,7 @@ CATALOGUE: Final[Mapping[str, ActivityKind]] = {
     "proof_page_edited": ActivityKind("Edited a proof page", "review", "proof_pages"),
     "proof_page_published": ActivityKind("Published a proof page", "review", "proof_pages"),
     "proof_page_withdrawn": ActivityKind("Withdrew a proof page", "review", "proof_pages"),
+    "job_search_report_downloaded": ActivityKind("Downloaded the job search report", "other", None),
     "linkedin_draft_written": ActivityKind(
         "Wrote a LinkedIn message", "linkedin", "linkedin_messages"
     ),

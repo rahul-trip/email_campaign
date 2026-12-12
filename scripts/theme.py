@@ -74,6 +74,23 @@ MCP_HOST: dict[str, str | None] = {
     "teal": None,
 }
 EMAIL_ROLES = ("page", "card", "text", "muted", "border", "brand", "button", "button-text")
+REPORT_ROLES = (
+    "bg",
+    "card",
+    "ink",
+    "muted",
+    "line",
+    "soft",
+    "accent",
+    "accent-deep",
+    "accent-ink",
+    "good",
+    "good-soft",
+    "warn",
+    "warn-soft",
+    "bad",
+    "bad-soft",
+)
 PROOF_ROLES = ("bg", "ink", "ink-2", "muted", "line", "me", "them", "chip")
 OFFLINE_ROLES = (
     "bg",
@@ -239,6 +256,11 @@ def tokens_py(theme: Theme) -> str:
         f'PROOF_LIGHT: Final = "{_proof(theme, "light")}"',
         f'PROOF_DARK: Final = "{_proof(theme, "dark")}"',
         f'PROOF_PRINT: Final = "{_proof(theme, "print")}"',
+        "",
+        "# The job search report PDF (outbound/services/seeker_report.py), as CSS declarations.",
+        'REPORT: Final = "'
+        + "".join(f"--{k}:{v};" for k, v in theme.roles("report", "light", REPORT_ROLES).items())
+        + '"',
         "",
         "# Outbound's own emails (outbound/services/email_layout.py): light only, plain hex.",
         *(f'EMAIL_{role.upper().replace("-", "_")}: Final = "{email[role]}"' for role in email),

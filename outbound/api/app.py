@@ -48,6 +48,7 @@ from outbound.api.routers import (
     public,
     review,
     runs,
+    seeker_report,
     settings,
     setup,
     targets,
@@ -213,6 +214,7 @@ def create_app(
         proof,
         activity,
         conversations,
+        seeker_report,
     ):
         app.include_router(router.router, dependencies=csrf)
 

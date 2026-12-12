@@ -18,6 +18,7 @@ import { A, useParam, useRouteId } from "./nav";
 import { SEEKER_MESSAGES, SELLER_MESSAGES, firstName, message, type Stage } from "./whatsapp";
 import { DirectorySync } from "./DirectorySync";
 import { CustomerRequests } from "./board/CustomerRequests";
+import { ReportDownload } from "../ui/ReportDownload";
 
 type Detail = Schemas["CustomerDetailOut"];
 type Row = Schemas["CustomerRowOut"];
@@ -605,6 +606,11 @@ function Controls({ d, onChange }: { d: Detail; onChange: () => void }) {
         <Control label="Country rules" value={countryWords(row.country_rules)}>
           <Button variant="secondary" size="sm" disabled={gone} aria-label="Change country rules" onClick={() => setOpen("country")}>Change</Button>
         </Control>
+        {row.kind === "job_seeker" && !gone && (
+          <Control label="Search report" value="Their job search report, as the person downloads it">
+            <ReportDownload workspaceId={row.id} label="Download job search report" busyLabel="Making the report…" />
+          </Control>
+        )}
         <Control label="Setup" value="Show them the guided setup again">
           <Button variant="secondary" size="sm" disabled={gone} onClick={() => setOpen("reopen-setup")}>Reopen setup</Button>
         </Control>

@@ -107,6 +107,20 @@ class ContactRepository(ScopedRepository):
         )
         return [snapshot(row, Contact) for row in self._session.scalars(stmt)]
 
+    def for_companies(self, company_ids: Collection[str]) -> list[Contact]:
+        """The people of these companies, each company's best ranked first."""
+        if not company_ids:
+            return []
+        stmt = (
+            select(ContactRow)
+            .where(
+                ContactRow.workspace_id == self._workspace_id,
+                ContactRow.company_id.in_(sorted(company_ids)),
+            )
+            .order_by(ContactRow.company_id, ContactRow.rank, ContactRow.id)
+        )
+        return [snapshot(row, Contact) for row in self._session.scalars(stmt)]
+
     def transition(
         self,
         contact_id: str,

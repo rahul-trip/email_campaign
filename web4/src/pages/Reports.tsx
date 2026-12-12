@@ -7,6 +7,7 @@ import { useUsage } from "../lib/usage";
 import { useMode } from "../mode/ModeContext";
 import { Block, ErrorState, PageHeader } from "../ui/core";
 import { Segmented } from "../ui/form";
+import { ReportDownload } from "../ui/ReportDownload";
 import { DailyChart } from "./reports/charts";
 import { FunnelPanel } from "./reports/Found";
 import { Bar, Change, Loaded, Panel, Tile } from "./reports/parts";
@@ -57,7 +58,12 @@ export function ReportsPage() {
     <>
       <PageHeader
         title={words.reports}
-        actions={<Segmented label="Period" value={period} options={PERIODS} onChange={(v) => void navigate({ to: "/reports", search: v === "30" ? {} : { days: Number(v) }, replace: true })} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            {kind === "job_seeker" && <ReportDownload />}
+            <Segmented label="Period" value={period} options={PERIODS} onChange={(v) => void navigate({ to: "/reports", search: v === "30" ? {} : { days: Number(v) }, replace: true })} />
+          </div>
+        }
       />
       <div className="space-y-6">
         {tiles.some((t) => t.isError && !t.data) ? (

@@ -139,6 +139,8 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen
+      - name: PDF libraries (WeasyPrint, for the job search report)
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
       # A runner has 4 cores; one database per worker. $FILES is checked file names (empty: all).
       # Exit 5 is a shard that collected nothing, which is not a failure.
       - run: uv run pytest -n auto --dist loadfile $FILES || [ $? -eq 5 ]
@@ -210,6 +212,8 @@ jobs:
           cache: npm
           cache-dependency-path: web4/package-lock.json
       - run: uv sync --frozen
+      - name: PDF libraries (WeasyPrint, for the job search report)
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
       - run: npm ci
         working-directory: web4
       - name: Generated client matches the API

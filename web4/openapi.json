@@ -24408,6 +24408,45 @@
         ]
       }
     },
+    "/api/admin/workspaces/{workspace_id}/report/job-search.pdf": {
+      "get": {
+        "description": "The same PDF a job seeker downloads, for staff: read-only, and written to the audit log\n(who and which workspace; nothing of the content).",
+        "operationId": "job_search_report_api_admin_workspaces__workspace_id__report_job_search_pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Job Search Report",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/auth/account/delete": {
       "post": {
         "operationId": "delete_account_api_auth_account_delete_post",
@@ -30003,6 +30042,24 @@
         "summary": "Forget",
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/api/report/job-search.pdf": {
+      "get": {
+        "description": "The report to download. Job search workspaces only; sellers get a plain 404.",
+        "operationId": "job_search_report_api_report_job_search_pdf_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Job Search Report",
+        "tags": [
+          "report"
         ]
       }
     },
