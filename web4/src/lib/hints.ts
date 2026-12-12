@@ -41,7 +41,7 @@ export const HINTS = {
   "nav.job./reports": "How your search is going, in numbers.",
   "nav.job./linkedin": "Connect with relevant people on LinkedIn.",
   "nav.customer./review": "Outreach drafts waiting for your yes before they go out.",
-  "nav.customer./attention": "Accounts where the engine needs a decision from you.",
+  "nav.customer./attention": "Companies where the engine needs a decision from you.",
   "nav.customer./runs": "Where new accounts are found for you.",
   "nav.customer./campaigns": "Describe your Ideal Customer Profile (ICP): who you want.",
   "nav.customer./triage": "Suggested next moves, in order.",

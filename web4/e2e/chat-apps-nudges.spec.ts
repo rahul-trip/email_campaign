@@ -38,7 +38,7 @@ test("Your desk: the card links to Chat apps, counts the click, and Not now hide
   await page.goto("/w/default/", { waitUntil: "networkidle" });
   const card = page.getByTestId("chat-apps-nudge");
   await expect(card).toBeVisible();
-  await expect(card.getByRole("heading", { name: "Ask about your accounts from a chat app" })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Ask about your companies from a chat app" })).toBeVisible();
   await expect(card).toContainText("“What needs me today?”");
   await expect(card).toContainText("For workspace admins. Read-only mode available.");
   await expect(card.getByRole("link", { name: "Connect a chat app" })).toHaveAttribute("href", /\/settings\?tab=chat/);

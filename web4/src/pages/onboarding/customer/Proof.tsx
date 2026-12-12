@@ -158,7 +158,7 @@ function Form({ profile, go, rail }: { profile: Profile; go: (n: number) => void
       <OptOuts />
       <SaveError message={fail} />
       <StepFooter onBack={() => go(2)} note={<TrueCheck checked={sure} onChange={setSure} about="Continue saves and confirms your profile. Nothing is sent." />}>
-        <Button type="submit" variant="primary" busy={save.isPending} disabled={!sure} disabledReason="Tick the box that confirms it first.">Show me qualified accounts <ArrowRight className="size-4" aria-hidden /></Button>
+        <Button type="submit" variant="primary" busy={save.isPending} disabled={!sure} disabledReason="Tick the box that confirms it first.">Show me qualified companies <ArrowRight className="size-4" aria-hidden /></Button>
       </StepFooter>
     </form>
   );

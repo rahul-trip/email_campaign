@@ -356,7 +356,7 @@ test("low and zero credits banners and Plan tab waiting-for-credits breakdown", 
   await expect(page.getByText("All used", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Waiting for credits" })).toBeVisible();
   // Plan.tsx renders workspace record noun ("accounts") rather than "leads", with stage in <strong>.
-  await expect(page.locator("li").filter({ hasText: "2 accounts waiting at Research" })).toBeVisible();
+  await expect(page.locator("li").filter({ hasText: "2 companies waiting at Research" })).toBeVisible();
   await expect(page.getByText("1 you added is waiting to be added")).toBeVisible();
 });
 
@@ -756,6 +756,6 @@ test('Today shows "Automatic searching is waiting…" reason line when auto-disc
   );
 
   await page.goto("/w/default/", { waitUntil: "networkidle" });
-  await expect(page.getByText("Automatic searching is waiting while the accounts already found are worked on.")).toBeVisible();
+  await expect(page.getByText("Automatic searching is waiting while the companies already found are worked on.")).toBeVisible();
   await expect(page.getByRole("link", { name: /^See (searches|prospect)$/i })).toBeVisible();
 });

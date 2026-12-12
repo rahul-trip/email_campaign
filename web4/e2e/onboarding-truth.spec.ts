@@ -7,7 +7,7 @@ import { asJobSeeker, expect, signIn, test, track, writes } from "./helpers";
 
 const STEPS = [
   { who: "seller", step: 1, button: /^Continue to Ideal Customer Profile/ },
-  { who: "seller", step: 3, button: /^Show me qualified accounts/ },
+  { who: "seller", step: 3, button: /^Show me qualified companies/ },
   { who: "job seeker", step: 3, button: /^Show me matching companies/ },
 ] as const;
 

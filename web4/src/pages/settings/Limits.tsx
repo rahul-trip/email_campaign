@@ -126,8 +126,8 @@ export function LimitsTab() {
             <span className="text-small font-semibold text-ink-2">Always by you</span>
           </SettingRow>
         ) : (
-          <SettingRow title="Approve cold accounts' emails automatically" hint="An account with a fit score of 75 or lower is cold. With this on, its email skips approval and is saved as a draft on the next pass, even if the writing check flagged it. Hot accounts, accounts without a score and emails that rely on a skipped check still wait for you.">
-            <Switch checked={autoCold} onChange={setAutoCold} label="Approve cold accounts' emails automatically" disabled={off} />
+          <SettingRow title="Approve cold companies' emails automatically" hint="A company with a fit score of 75 or lower is cold. With this on, its email skips approval and is saved as a draft on the next pass, even if the writing check flagged it. Hot companies, companies without a score and emails that rely on a skipped check still wait for you.">
+            <Switch checked={autoCold} onChange={setAutoCold} label="Approve cold companies' emails automatically" disabled={off} />
           </SettingRow>
         )}
       </Panel>

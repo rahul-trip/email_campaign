@@ -33,7 +33,7 @@ export function NotFound() {
         </Link>
       </div>
       <p className="text-small text-muted">
-        Press <kbd className="font-semibold">⌘K</kbd> to search for {words.record === "Company" ? "a company" : "an account"} or page.
+        Press <kbd className="font-semibold">⌘K</kbd> to search for a company or page.
       </p>
     </div>
   );

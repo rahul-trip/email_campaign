@@ -128,7 +128,7 @@ export function SignalsPage() {
             {signals.hasNextPage && <Button busy={signals.isFetchingNextPage} onClick={() => void signals.fetchNextPage()}>Show more</Button>}
             <span className="tnum text-small text-ink-2">
               Showing {items.length} of {total}
-              {first.companies > 0 && ` at ${first.companies} ${first.companies === 1 ? "account" : "accounts"}`}
+              {first.companies > 0 && ` at ${first.companies} ${first.companies === 1 ? "company" : "companies"}`}
             </span>
           </div>
         </>

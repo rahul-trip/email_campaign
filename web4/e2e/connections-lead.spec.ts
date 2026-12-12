@@ -75,7 +75,7 @@ test("a seller's account links to its search, its ICP and back", { tag: ["@recor
   await expect(page).toHaveURL(new RegExp(`/campaigns\\?c=${campaignId}`));
   await page.getByTestId("campaign-leads").click();
   await expect(page).toHaveURL(new RegExp(`/leads\\?campaign=${campaignId}`));
-  await expect(page.getByText(/^1 filter · 1 account/)).toBeVisible();
+  await expect(page.getByText(/^1 filter · 1 company/)).toBeVisible();
 });
 
 test("a job seeker's company links in their own words, and Approve links to the plan", { tag: ["@records"] }, async ({ page }) => {
