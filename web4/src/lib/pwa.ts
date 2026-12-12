@@ -32,7 +32,9 @@ export function registerServiceWorker(): void {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
-      .then((reg) => {
+      .then((reg: ServiceWorkerRegistration | undefined) => {
+        // Some browsers (and blocked test browsers) resolve without a registration.
+        if (!reg) return;
         const check = () => void reg.update().catch(() => undefined);
         window.setInterval(check, 60 * 60 * 1000);
         document.addEventListener("visibilitychange", () => {
