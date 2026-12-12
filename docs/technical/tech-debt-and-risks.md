@@ -853,3 +853,10 @@ uv run python -c "from outbound.prompts.fence import untrusted_text as f; print(
 # R-03, R-04: unpriced keys
 grep -n "DEFAULT_LLM_PRICES\|def price_of" -A3 outbound/providers/pricing.py
 ```
+
+
+### R-117 · P2 · Correctness: a note could link a proof page that was taken down — fixed 2026-12-12
+
+- **What:** a job seeker's note links its company's proof page (`/p/{slug}/{token}`). Approving publishes a draft page, but nothing stopped approving, or later saving as a draft, a note whose page had been taken down (`withdrawn`): the sent email would carry an address that answers 404.
+- **Fix:** `domain/proof_page.py::dead_proof_link` is the one test. The review item is flagged with the blocking rule `proof_link_down` (`services/review.py::_link_checked`), `ReviewService.approve` refuses it in plain words unless the address is taken out (or the page is brought back), and the deliver stage checks again and holds the lead ("not safe to send"). Web Approve is off with "Take the taken-down page's address out of the note first" (`review/approve.ts`). A page still in draft is not refused: approval publishes it. `tests/api/test_proof_link_guard.py`.
+- **Links:** decision 52, [stage-copy](lld/stage-copy.md).

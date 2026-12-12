@@ -15,10 +15,13 @@ is tried again later (Phase 6c).
 
 from __future__ import annotations
 
+import dataclasses
+
 from outbound.db.uow import UnitOfWork
 from outbound.domain.entities import Message
 from outbound.domain.enums import CompanyStatus, HoldReason, MessageState
 from outbound.domain.policies import check_send
+from outbound.domain.proof_page import DEAD_LINK_MESSAGE, dead_proof_link
 from outbound.domain.words import say
 from outbound.providers.ports import OutgoingDraft
 from outbound.stages.base import StageContext, StageFailure, StageResult
@@ -73,6 +76,13 @@ class DeliverStage:
                 verification_skipped=address.verification_skipped,
                 kind=ctx.workspace.kind,
             )
+            page = uow.proof_pages.get(company.id)
+            if page is not None and dead_proof_link(
+                page.state.value, page.token, message.final_body or message.generated_body
+            ):
+                verdict = dataclasses.replace(
+                    verdict, ok=False, reasons=(*verdict.reasons, DEAD_LINK_MESSAGE)
+                )
             return message, address, verdict, decision.hold_reason
 
         loaded = ctx.read(load)
