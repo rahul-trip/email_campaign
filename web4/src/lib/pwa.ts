@@ -6,25 +6,32 @@ interface InstallPrompt extends Event {
 }
 
 let installEvent: InstallPrompt | null = null;
-let registration: ServiceWorkerRegistration | null = null;
-const updateListeners = new Set<() => void>();
 
-function announceIfWaiting() {
-  if (registration?.waiting && navigator.serviceWorker.controller) updateListeners.forEach((cb) => cb());
+// Updates need no one (decision 120): a new version takes over as soon as it is installed, and the
+// page reloads into it only while nobody is looking at it (the tab is in the background or the
+// phone is locked), so it never interrupts typing. Typed text is kept as drafts anyway.
+let outdated = false;
+
+function reloadWhenHidden() {
+  outdated = true;
+  if (document.visibilityState === "hidden") window.location.reload();
 }
 
 /** Production builds only: registers /sw.js after the page has loaded and looks for updates. */
 export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+  // The first worker taking charge of a new visitor is not an update.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadController) reloadWhenHidden();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (outdated && document.visibilityState === "hidden") window.location.reload();
+  });
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
       .then((reg) => {
-        registration = reg;
-        announceIfWaiting();
-        reg.addEventListener("updatefound", () => {
-          reg.installing?.addEventListener("statechange", announceIfWaiting);
-        });
         const check = () => void reg.update().catch(() => undefined);
         window.setInterval(check, 60 * 60 * 1000);
         document.addEventListener("visibilitychange", () => {
@@ -35,25 +42,16 @@ export function registerServiceWorker(): void {
   });
 }
 
-/** Calls `cb` when a new version is waiting. Returns a function that stops listening. */
-export function onUpdateReady(cb: () => void): () => void {
-  updateListeners.add(cb);
-  announceIfWaiting();
-  return () => void updateListeners.delete(cb);
-}
-
-/** Starts the waiting version and reloads once it is in charge. */
-export function applyUpdate(): void {
-  const waiting = registration?.waiting;
-  if (!waiting) return;
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (reloaded) return;
-    reloaded = true;
-    window.location.reload();
-  });
-  waiting.postMessage({ type: "skip-waiting" });
-}
+// After a deploy an open page may ask for a page's code that the server no longer has: load the new
+// version instead of showing a broken page. Once per minute at most, so a real outage cannot loop.
+window.addEventListener("vite:preloadError", (event) => {
+  const key = "outbound-reloaded-at";
+  const last = Number(sessionStorage.getItem(key) ?? 0);
+  if (Date.now() - last < 60_000) return;
+  event.preventDefault();
+  sessionStorage.setItem(key, String(Date.now()));
+  window.location.reload();
+});
 
 /** Empties the app's caches (on sign-out). Never throws. */
 export async function clearCaches(): Promise<void> {

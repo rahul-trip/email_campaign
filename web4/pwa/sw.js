@@ -3,14 +3,13 @@
 const CACHE = "outbound-" + VERSION;
 const SKIP = /^\/(api\/|p\/|mcp|\.well-known\/|authorize|token|register|revoke)/;
 
+// A new version takes over at once; the page reloads into it while hidden (src/lib/pwa.ts).
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("message", (event) => {
-  const type = event.data && event.data.type;
-  if (type === "skip-waiting") self.skipWaiting();
-  if (type === "clear") event.waitUntil(removeCaches(() => true));
+  if (event.data && event.data.type === "clear") event.waitUntil(removeCaches(() => true));
 });
 
 self.addEventListener("activate", (event) => {
