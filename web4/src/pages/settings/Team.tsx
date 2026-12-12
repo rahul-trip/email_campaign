@@ -454,7 +454,7 @@ export function TeamTab() {
         {ask?.kind === "remove" && (
           <>
             They lose access at once. Their{" "}
-            {say("accounts and approvals", "companies and notes")} and history
+            {say("companies and approvals", "companies and notes")} and history
             stay. They can be invited again later.
           </>
         )}

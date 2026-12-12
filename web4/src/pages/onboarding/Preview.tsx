@@ -134,7 +134,7 @@ export function PreviewStep({ go, rail, finish }: { go: (n: number) => void; rai
     n > 0
       ? mode === "job"
         ? `Here are ${n} ${n === 1 ? "company" : "companies"} we'd write to. Do they look right?`
-        : `${n} ${n === 1 ? "account" : "accounts"} we'd qualify. Is this who you meant?`
+        : `${n} ${n === 1 ? "company" : "companies"} we'd qualify. Is this who you meant?`
       : `Let's see a few ${words.records.toLowerCase()} before you commit`;
 
   return (

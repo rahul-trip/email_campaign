@@ -96,7 +96,7 @@ export function ChatAppsTab() {
       </div>
     );
   const data = mcp.data;
-  const thing = say("accounts", "companies");
+  const thing = "companies";
   // The last time any chat app or token of this person reached Outbound: the only "activity" the server records.
   const lastUsed = [...data.apps.map((a) => a.last_used_at), ...data.tokens.map((t) => t.last_used_at)].filter((x): x is string => Boolean(x)).sort().at(-1);
   // The app connected most recently names the banner and the questions to try.
@@ -162,11 +162,11 @@ export function ChatAppsTab() {
 
       <Panel title="What a connected app can do" subtitle="An app reaches every workspace its person is an admin of.">
         <div className="grid gap-4 md:grid-cols-2">
-          <Can title="Read" icon={Eye} items={[`${say("Accounts", "Companies")}, drafts and LinkedIn messages`, "Searches, reports and AI credits", "Sender profile, settings, mailboxes and team", "Do-not-contact list (as fingerprints, never addresses)"]} />
+          <Can title="Read" icon={Eye} items={[`${"Companies"}, drafts and LinkedIn messages`, "Searches, reports and AI credits", "Sender profile, settings, mailboxes and team", "Do-not-contact list (as fingerprints, never addresses)"]} />
           <Can
             title="Change"
             icon={PencilLine}
-            items={[`Add ${say("accounts", "companies")} (up to 20 at once)`, `Retry a failed ${say("account", "company")}`, "Mark a LinkedIn message sent", "Edit the sender profile", `Edit or create ${a(inSentence(words.criteria))}`, `Save your own plan for a ${say("account", "company")}`]}
+            items={[`Add ${"companies"} (up to 20 at once)`, `Retry a failed ${"company"}`, "Mark a LinkedIn message sent", "Edit the sender profile", `Edit or create ${a(inSentence(words.criteria))}`, `Save your own plan for a ${"company"}`]}
           />
         </div>
         <p className="mt-4 flex items-start gap-2 text-small text-ink-2">

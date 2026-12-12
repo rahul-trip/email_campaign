@@ -114,17 +114,17 @@ test("To approve on a phone: the chips are there and nothing scrolls sideways", 
   expect(await fits(page)).toBeTruthy();
 });
 
-test("Menu: Network sits right under Approve, and the badges are read out", async ({ page }) => {
+test("Menu: @Connect sits right under @Email, and the badges are read out", async ({ page }) => {
   await signIn(page);
   await page.route(/\/api\/linkedin\?/, (route) =>
     route.fulfill({ json: { items: [], total: 120, showing: 0, offset: 0, limit: 1, next_offset: null, truncated: false, note: null } }),
   );
   await page.goto("/w/default");
-  await expect(page.getByRole("link", { name: /^Approve/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^@Email/ }).first()).toBeVisible();
   const names = await page.getByRole("navigation", { name: "Main" }).first().getByRole("link").allInnerTexts();
   const labels = names.map((n) => n.trim());
-  const at = labels.findIndex((n) => n.startsWith("Approve"));
-  expect(labels[at + 1]).toMatch(/^Network/);
+  const at = labels.findIndex((n) => n.startsWith("@Email"));
+  expect(labels[at + 1]).toMatch(/^@Connect/);
   await expect(page.getByRole("link", { name: /network/i }).first()).toContainText("99+");
   await expect(page.getByRole("link", { name: /network/i }).first()).toContainText("120 LinkedIn messages waiting");
 });

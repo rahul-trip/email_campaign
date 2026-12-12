@@ -123,7 +123,7 @@ function PaletteBody({ onClose, onShortcuts }: { onClose: () => void; onShortcut
     if (query.trim())
       records.push({ id: "records:all", group: "records", label: `Show every ${words.record.toLowerCase()} matching “${query.trim()}”`, icon: List, run: () => go("/leads", { q: query.trim() }) });
     const actions: Row[] = ([
-      { id: "action:add", group: "actions", label: `Add ${words.record === "Account" ? "an" : "a"} ${words.record.toLowerCase()}`, icon: Plus, key: "A", run: () => go("/targets") },
+      { id: "action:add", group: "actions", label: `Add a ${words.record.toLowerCase()}`, icon: Plus, key: "A", run: () => go("/targets") },
       { id: "action:search", group: "actions", label: "Start a search", icon: Search, key: "S", run: () => go("/runs") },
       { id: "action:theme", group: "actions", label: "Switch theme", icon: SunMoon, key: "T", run: switchTheme },
       {

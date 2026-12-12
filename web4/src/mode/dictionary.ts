@@ -52,42 +52,42 @@ export const DICTIONARY: Record<Mode, Words> = {
     message: "Intro note",
     messages: "Intro notes",
     slots: ["Role focus", "Remote / timezone", "Salary / stage", "Hiring signal"],
-    toApprove: "Approve",
+    toApprove: "@Email",
     needsYou: "Your call",
     searches: "Discover",
     home: "Your desk",
-    linkedin: "Network",
+    linkedin: "@Connect",
     jobs: "Open roles",
     next: "Game plan",
     reports: "Scoreboard",
-    leads: "Target list",
+    leads: "Target Companies",
   },
   customer: {
     name: "Customer Search",
     criteria: "Ideal Customer Profile",
     criteriaShort: "ICP",
-    record: "Account",
-    records: "Accounts",
+    record: "Company",
+    records: "Companies",
     contact: "Decision-maker",
     score: "Fit score",
     message: "Outreach draft",
     messages: "Outreach drafts",
     slots: ["Size / stage", "Buying signal", "Email", "Customer fit (ICP)"],
-    toApprove: "Approve",
+    toApprove: "@Email",
     needsYou: "Your call",
     searches: "Prospect",
     home: "Your desk",
-    linkedin: "Network",
+    linkedin: "@Connect",
     jobs: "Buying signals",
     next: "Game plan",
     reports: "Scoreboard",
-    leads: "Account list",
+    leads: "Target Companies",
   },
 };
 
 /** "1 draft", "3 drafts". */
 export const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** The word with its article: "an account", "a company", "an intro note". */
+/** The word with its article: "a company", "an outreach draft", "an intro note". */
 export const a = (word: string): string => `${/^[aeio]/i.test(word) ? "an" : "a"} ${word}`;
 export const A = (word: string): string => `${/^[aeio]/i.test(word) ? "An" : "A"} ${word}`;

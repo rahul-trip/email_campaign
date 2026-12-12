@@ -23,8 +23,8 @@ const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(und
 const shortDay = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "");
 
 const STEP: { [step: string]: [string, string] } = {
-  discovery: ["Accounts found by search", "Companies found by search"],
-  manual: ["Accounts you add", "Companies you add"],
+  discovery: ["Companies found by search", "Companies found by search"],
+  manual: ["Companies you add", "Companies you add"],
   research: ["Research", "Research"],
   email: ["Finding emails", "Finding work addresses"],
   copy: ["Writing", "Writing the note"],

@@ -42,7 +42,7 @@ function sentence(e: Event, who: string | undefined, fit: number | null, kind: K
   const msg = seeker ? "Note" : "Email";
   switch (e.type) {
     case "created":
-      if (e.entity_type === "company") return { text: `${seeker ? "Company" : "Account"} added${s(d.source) ? ` (${words(s(d.source))})` : ""}`, minor: false, tone: "plain" };
+      if (e.entity_type === "company") return { text: `Company added${s(d.source) ? ` (${words(s(d.source))})` : ""}`, minor: false, tone: "plain" };
       if (e.entity_type === "contact") return { text: who ? `${who} found` : "A person was found", minor: false, tone: "plain" };
       if (e.entity_type === "message") return { text: `${msg} written`, minor: false, tone: "good" };
       return { text: "An address was recorded", minor: true, tone: "plain" };
