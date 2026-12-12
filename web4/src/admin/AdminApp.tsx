@@ -5,14 +5,16 @@
  */
 import { clearCaches } from "../lib/pwa";
 import { useMutation } from "@tanstack/react-query";
-import { Outlet, RouterProvider, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { Activity, ArrowLeft, BarChart3, Bot, ClipboardList, Database, KeyRound, LayoutDashboard, LogOut, Megaphone, Settings, ShieldCheck, SlidersHorizontal, UserCog, Users } from "lucide-react";
+import { Outlet, RouterProvider, createRootRoute, createRoute, createRouter, useRouterState } from "@tanstack/react-router";
+import { Activity, ArrowLeft, BarChart3, Bot, ClipboardList, Database, Ellipsis, KeyRound, LayoutDashboard, LogOut, Megaphone, Settings, ShieldCheck, SlidersHorizontal, UserCog, Users } from "lucide-react";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { SIGNED_OUT, actIn, client } from "../api/client";
 import { Bell } from "../app/Bell";
 import { go, useMe } from "../app/session";
 import { Button, Empty } from "../ui/core";
 import { LogoMark } from "../ui/Logo";
+import { Sheet } from "../ui/phone";
+import { cx } from "../lib/cx";
 import { NoticeBoardPage, useBoardCounts } from "./board/Board";
 import { ActivityPage } from "./activity/ActivityPage";
 import { AdminSettingsPage } from "./AdminSettings";
@@ -72,8 +74,7 @@ function Layout() {
   const { me, role } = useStaff();
   const signOut = useMutation({ mutationFn: () => client.POST("/api/auth/logout"), onSuccess: () => { void clearCaches(); go("/sign-in"); } });
   const groups = GROUPS.map((g) => ({ label: g.label, items: g.items as readonly { to: string; label: string; icon: typeof Users }[] })).filter((g) => g.items.length);
-  const items = groups.flatMap((g) => g.items);
-  const [bell, setBell] = useState(false);
+    const [bell, setBell] = useState(false);
   const counts = useBoardCounts();
   const waiting = (counts.data?.people_waiting ?? 0) + (counts.data?.platform_open ?? 0);
   return (
@@ -94,10 +95,10 @@ function Layout() {
               {me?.user.email} · {role}
             </span>
             <Bell open={bell} onOpen={setBell} />
-            <a href="/" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-small text-ink-2 hover:bg-surface-2 hover:text-ink">
+            <a href="/" className="hidden min-h-8 items-center sm:inline-flex gap-1 rounded-lg px-2 text-small text-ink-2 hover:bg-surface-2 hover:text-ink">
               <ArrowLeft className="size-4" aria-hidden /> Back to app
             </a>
-            <button type="button" onClick={() => signOut.mutate()} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-small text-ink-2 hover:bg-surface-2 hover:text-ink active:bg-surface-3">
+            <button type="button" onClick={() => signOut.mutate()} className="hidden min-h-8 items-center sm:inline-flex gap-1 rounded-lg px-2 text-small text-ink-2 hover:bg-surface-2 hover:text-ink active:bg-surface-3">
               <LogOut className="size-4" aria-hidden /> <span className="hidden md:inline">Sign out</span>
             </button>
           </div>
@@ -122,19 +123,92 @@ function Layout() {
           ))}
         </nav>
       </aside>
-      <nav aria-label="Admin sections" className="fixed inset-x-0 top-[76px] z-30 flex gap-1 overflow-x-auto border-b border-line bg-surface px-2 py-1 lg:hidden">
-        {items.map(({ to, label }) => (
-          <A key={to} to={to} activeOptions={{ exact: to === "/" }} className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 text-body text-muted hover:bg-surface-2" activeProps={{ className: linkActive }}>
-            {label}
-          </A>
-        ))}
-      </nav>
-      <main id="main" tabIndex={-1} className="px-4 pt-[132px] pb-12 sm:px-6 lg:ml-56 lg:pt-[100px]">
+      <PhoneTabs groups={groups} waiting={waiting} onSignOut={() => signOut.mutate()} />
+      <main id="main" tabIndex={-1} className="px-4 pt-[100px] pb-28 sm:px-6 lg:ml-56 lg:pb-12">
         <div className="mx-auto max-w-[1280px]">
           <Outlet />
         </div>
       </main>
     </div>
+  );
+}
+
+type NavGroup = { label: string; items: readonly { to: string; label: string; icon: typeof Users }[] };
+
+/** The four pages staff open most sit in a bottom bar, as in a workspace; the rest are under More. */
+const TABS = ["/", "/board", "/customers", "/users"];
+const TAB_NAMES: Record<string, string> = { "/board": "Board" };
+const tabClass = "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-label font-semibold text-muted aria-[current=page]:text-ink";
+const here = (path: string, to: string) => (to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`));
+
+/** Below the desktop width: a bottom tab bar and a More sheet, the same pattern as a workspace on a phone. */
+function PhoneTabs({ groups, waiting, onSignOut }: { groups: NavGroup[]; waiting: number; onSignOut: () => void }) {
+  const [open, setOpen] = useState(false);
+  const raw = useRouterState({ select: (s) => s.location.pathname });
+  const path = raw.replace(/^\/admin(?=\/|$)/, "") || "/";
+  const all = groups.flatMap((g) => g.items);
+  const tabs = TABS.map((to) => all.find((i) => i.to === to)!).filter(Boolean);
+  const rest = groups.map((g) => ({ ...g, items: g.items.filter((i) => !TABS.includes(i.to)) })).filter((g) => g.items.length);
+  const inMore = !TABS.some((to) => here(path, to));
+  useEffect(() => setOpen(false), [path]); // a link in the sheet was followed
+  return (
+    <>
+      <nav aria-label="Admin" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {tabs.map(({ to, label, icon: Icon }) => (
+          <A key={to} to={to} activeOptions={{ exact: to === "/" }} className={tabClass}>
+            {here(path, to) && <span aria-hidden className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-primary" />}
+            <span className="relative">
+              <Icon className="size-5" aria-hidden />
+              {to === "/board" && waiting > 0 && (
+                <span className="tnum absolute -top-1.5 left-3 min-w-4 rounded-full bg-primary px-1 text-center text-label leading-4 text-primary-ink">
+                  <span aria-hidden>{waiting > 99 ? "99+" : waiting}</span>
+                  <span className="sr-only">{waiting} open</span>
+                </span>
+              )}
+            </span>
+            {TAB_NAMES[to] ? (
+              <>
+                <span aria-hidden>{TAB_NAMES[to]}</span>
+                <span className="sr-only">{label}</span>
+              </>
+            ) : (
+              label
+            )}
+          </A>
+        ))}
+        <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className={cx(tabClass, inMore && "text-ink")}>
+          {inMore && <span aria-hidden className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-primary" />}
+          <Ellipsis className="size-5" aria-hidden />
+          More
+        </button>
+      </nav>
+      <Sheet open={open} title="More" onClose={() => setOpen(false)}>
+        <div className="space-y-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {rest.map((g) => (
+            <div key={g.label} role="group" aria-label={g.label}>
+              <div className="px-3 pt-1 pb-1 text-label font-semibold tracking-wide text-muted uppercase">{g.label}</div>
+              <ul>
+                {g.items.map(({ to, label, icon: Icon }) => (
+                  <li key={to}>
+                    <A to={to} className={cx(linkBase, "min-h-11 gap-3 font-medium")} activeProps={{ className: linkActive }}>
+                      <Icon className="size-4.5 shrink-0" aria-hidden /> {label}
+                    </A>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <div className="space-y-0.5 border-t border-line pt-3 sm:hidden">
+            <a href="/" className={cx(linkBase, "min-h-11 gap-3 font-medium")}>
+              <ArrowLeft className="size-4.5" aria-hidden /> Back to app
+            </a>
+            <button type="button" onClick={onSignOut} className={cx(linkBase, "min-h-11 w-full gap-3 font-medium")}>
+              <LogOut className="size-4.5" aria-hidden /> Sign out
+            </button>
+          </div>
+        </div>
+      </Sheet>
+    </>
   );
 }
 

@@ -155,7 +155,7 @@ function EngineCard({ part }: { part: "status" | "danger" }) {
         <div className="space-y-4">
           <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
             <Pill tone={stopped ? "error" : "good"}>{stopped ? "Stopped" : "Running"}</Pill>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 max-sm:basis-full sm:flex-1">
               <h2 id="engine" className="text-heading font-semibold text-ink">
                 {stopped ? "Engine: stopped for everyone" : "Engine: running for all workspaces"}
               </h2>
@@ -303,20 +303,20 @@ function WorkspacesTable({ rows }: { rows: WsRow[] }) {
               const health = healthOf(r);
               return (
                 <tr key={r.id} className="hover:bg-surface-2">
-                  <Td>
+                  <Td label="Name">
                     <A to="/customers/$id" params={{ id: r.id }} className="font-semibold hover:underline">{r.name}</A>
                     <span className="block font-mono text-label text-muted">{r.slug}</span>
                   </Td>
-                  <Td>
+                  <Td label="Kind">
                     <KindBadge kind={r.kind} />
                   </Td>
-                  <Td><PlanBadge code={r.plan_code} name={r.plan_name} /></Td>
-                  <Td className="tnum text-right">{r.credits.remaining_milli == null ? "No limit" : credits(r.credits.remaining_milli, false)}</Td>
-                  <Td className="whitespace-nowrap text-muted">{r.last_active ? ago(r.last_active) : "Never"}</Td>
-                  <Td>
+                  <Td label="Plan"><PlanBadge code={r.plan_code} name={r.plan_name} /></Td>
+                  <Td label="Credits left" className="tnum text-right">{r.credits.remaining_milli == null ? "No limit" : credits(r.credits.remaining_milli, false)}</Td>
+                  <Td label="Last activity" className="whitespace-nowrap text-muted">{r.last_active ? ago(r.last_active) : "Never"}</Td>
+                  <Td label="Health">
                     <Pill tone={health.tone}>{health.word}</Pill>
                   </Td>
-                  <Td className="text-right">
+                  <Td className="text-right max-sm:justify-end">
                     <A to="/customers/$id" params={{ id: r.id }} aria-label={`Open ${r.name}`} className="inline-flex min-h-8 items-center rounded-lg border border-line-strong px-3 text-small font-semibold hover:bg-surface-2">
                       Open
                     </A>

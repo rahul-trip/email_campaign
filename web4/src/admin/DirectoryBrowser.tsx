@@ -124,18 +124,18 @@ function People({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                 <tbody>
                   {data.entries.map((e) => (
                     <tr key={e.id}>
-                      <Td>
+                      <Td label="Person">
                         <Cut text={e.full_name} className="font-medium" />
                         <Cut text={e.title ?? "No title"} className="text-label text-muted" />
                       </Td>
-                      <Td className="font-mono text-small"><Cut text={e.email} /></Td>
-                      <Td><Cut text={e.company_domain} /></Td>
-                      <Td>
+                      <Td label="Address" className="font-mono text-small"><Cut text={e.email} /></Td>
+                      <Td label="Company"><Cut text={e.company_domain} /></Td>
+                      <Td label="Status">
                         <Pill tone={e.status === "verified" ? "good" : e.status === "invalid" ? "error" : "attention"}>{e.status === "verified" ? "Verified" : e.status === "invalid" ? "Invalid" : "Disputed"}</Pill>
                         {e.employment_status === "left" && <span className="ml-1 text-label text-muted">left the company</span>}
                       </Td>
-                      <Td className="text-small text-muted"><Cut text={e.source} /><When iso={e.verified_at} /></Td>
-                      <Td className="text-right whitespace-nowrap">
+                      <Td label="Verified by" className="text-small text-muted"><Cut text={e.source} /><When iso={e.verified_at} /></Td>
+                      <Td className="text-right whitespace-nowrap max-sm:justify-end">
                         <Button variant="tertiary" size="sm" onClick={() => setEditing(e)}>Edit</Button>
                         {removeButton(() => setRemoving(e))}
                       </Td>
@@ -264,14 +264,14 @@ function Companies({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                 <tbody>
                   {data.companies.map((c) => (
                     <tr key={c.id}>
-                      <Td>
+                      <Td label="Company">
                         <Cut text={c.domain} className="font-medium" />
                         {c.name && <Cut text={c.name} className="text-label text-muted" />}
                       </Td>
-                      <Td>{c.country_code ?? "Not known"}</Td>
-                      <Td className="font-mono text-small"><Cut text={c.email_pattern ?? "Not known"} /></Td>
-                      <Td className="tnum text-right">{c.pattern_confidence}</Td>
-                      <Td className="text-right whitespace-nowrap">
+                      <Td label="Country">{c.country_code ?? "Not known"}</Td>
+                      <Td label="Email pattern" className="font-mono text-small"><Cut text={c.email_pattern ?? "Not known"} /></Td>
+                      <Td label="Agreeing" className="tnum text-right">{c.pattern_confidence}</Td>
+                      <Td className="text-right whitespace-nowrap max-sm:justify-end">
                         <Button variant="tertiary" size="sm" onClick={() => setEditing(c)}>Edit</Button>
                         {removeButton(() => setRemoving(c))}
                       </Td>

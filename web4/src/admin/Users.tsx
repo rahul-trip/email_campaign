@@ -259,7 +259,7 @@ export function UsersPage() {
                       </Td>
                       <Td label="Last signed in" className="whitespace-nowrap text-muted"><When iso={u.last_login_at} time /></Td>
                       <Td label="Status">{u.status === "active" ? <Pill tone="good">Active</Pill> : <Pill tone="error">Disabled</Pill>}</Td>
-                      <Td className="text-right whitespace-nowrap">
+                      <Td className="text-right whitespace-nowrap max-sm:justify-end">
                         <Button variant="tertiary" size="sm" busy={signOut.isPending && signOut.variables === u.id} onClick={() => signOut.mutate(u.id)}>Sign out everywhere</Button>
                         {u.status === "active" ? (
                           !self && <Button variant="tertiary" size="sm" onClick={() => setAsking({ id: u.id, email: u.email, to: "disable" })}>Disable</Button>
