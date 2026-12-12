@@ -10,6 +10,7 @@ import { modeOf } from "./mode/dictionary";
 import { ModeProvider } from "./mode/ModeContext";
 import { makeRouter } from "./router";
 import { applyStoredTheme } from "./lib/theme";
+import { registerServiceWorker } from "./lib/pwa";
 import { Button, Empty } from "./ui/core";
 import { ToastProvider } from "./ui/overlay";
 import "./styles.css";
@@ -19,6 +20,7 @@ import "./styles.css";
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: true } } });
 
 applyStoredTheme();
+registerServiceWorker();
 
 // The staff console and the public pages are their own downloads: a person inside a workspace never
 // fetches them.

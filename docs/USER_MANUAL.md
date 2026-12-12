@@ -430,6 +430,8 @@ Every Save shows what happened next to it: *Saving…*, then a green tick, or th
 
 Automatic sending cannot be switched on in this version.
 
+**Outbound as an app.** Settings → *Name & look* → **Outbound app** puts Outbound on your phone's home screen or your computer's dock, opening in its own window. In Chrome or Edge press **Install app**. On an iPhone or iPad, tap **Share** in Safari, then **Add to Home Screen**. It is the same account and the same screens, the admin console included, and it updates by itself: after a release it moves to the new version the next time you switch away, never while you type. Where your browser cannot install apps (Safari or Firefox on a computer), the panel is not shown. With no connection you see *You're offline*; the page comes back by itself when the connection does. Nothing you work on is kept on the device, and signing out empties what the app keeps.
+
 ### 5.12 Connect your chat app (MCP)
 
 Workspace admins can ask Claude, ChatGPT, Cursor or another chat app about their workspace without opening Outbound: "which hot leads are waiting in Review?", "why did Northwind fail?", "how many AI credits are left?". The chat app connects to Outbound's MCP server and can read everything an admin sees here. It can also do these things, and asks you first:

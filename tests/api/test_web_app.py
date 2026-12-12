@@ -72,6 +72,8 @@ def client(tmp_path: Path, engine: Engine, platform_engine: Engine) -> TestClien
     (tmp_path / "index.html").write_text(PAGE)
     (tmp_path / "assets" / "index-abc.js").write_text("// js")
     (tmp_path / "favicon.svg").write_text("<svg/>")
+    (tmp_path / "manifest.webmanifest").write_text("{}")
+    (tmp_path / "sw.js").write_text("// sw")
     settings = Settings(_env_file=None, app_base_url="https://app.example.com")
     container = container_for(settings, engine, platform_engine)
     app = create_app(ServicesFactory(container), web_dist=tmp_path, email=LogEmail())
@@ -98,3 +100,14 @@ def test_server_paths_are_not_the_app(client: TestClient) -> None:
     assert client.get("/api/no-such-thing").status_code == 404
     proof = client.get("/p/acme/no-such-token")  # the public proof page, rendered by the server
     assert proof.status_code == 404 and PAGE not in proof.text
+
+
+def test_the_manifest_and_service_worker_are_always_revalidated(client: TestClient) -> None:
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.headers["content-type"].startswith("application/manifest+json")
+    assert manifest.headers["cache-control"] == "no-cache"
+    worker = client.get("/sw.js")
+    assert worker.text == "// sw" and worker.headers["cache-control"] == "no-cache"
+    assert client.get("/w/acme").headers["cache-control"] == "no-cache"
+    assert client.get("/api/no-such-thing").status_code == 404
+    assert client.get("/..%2f..%2fetc/passwd").text == PAGE  # never a file outside the build

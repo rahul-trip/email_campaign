@@ -42,9 +42,11 @@ def test_one_changed_value_reaches_every_output(tmp_path: Path) -> None:
         theme.TOKENS_PY,
         theme.MCP_APP,
         theme.FAVICON,
+        theme.OFFLINE,
     }
     assert "#5a1e70" in new[theme.TOKENS_PY]  # the proof page's links and the emails' button
     assert "#5a1e70" in new[theme.FAVICON]
+    assert "#5a1e70" in new[theme.OFFLINE]  # the offline page's button
     assert theme.icon_stamp(after) != theme.icon_stamp(before)  # so the PNGs are re-rendered
     assert theme.check(after)  # the files on disk are now stale
 
@@ -91,3 +93,18 @@ def test_a_colour_written_outside_the_theme_is_found(tmp_path: Path) -> None:
         "outbound/mail.py:1  colour function: rgb(2",
         "outbound/app.html:4  named colour: background: white",
     ]
+
+
+def test_the_manifest_follows_the_theme_and_lists_stamped_icons() -> None:
+    import json
+
+    loaded = theme.load()
+    data = json.loads(theme.MANIFEST.read_text(encoding="utf-8"))
+    bg = loaded.roles("pwa", "light", ("theme", "background"))
+    assert data["theme_color"] == bg["theme"] == loaded.light["bg"]
+    assert data["background_color"] == bg["background"]
+    assert data["display"] == "standalone" and data["start_url"] == "/"
+    assert {i["purpose"] for i in data["icons"]} == {"any", "maskable"}
+    for icon in data["icons"]:
+        path = theme.ROOT / "web4/public" / icon["src"].lstrip("/")
+        assert theme.png_stamp(path) == theme.icon_stamp(loaded), icon["src"]

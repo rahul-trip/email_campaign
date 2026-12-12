@@ -251,7 +251,14 @@ def create_app(
         def spa(path: str) -> FileResponse:
             if path == "api" or path.startswith("api/"):
                 raise ApiError(404, "not_found", "No such endpoint.")
-            return FileResponse(_file_inside(root, path) or root / "index.html")
+            found = _file_inside(root, path)
+            if found is None:
+                return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
+            # The service worker, the manifest and the page are always revalidated.
+            if found.name in ("sw.js", "manifest.webmanifest"):
+                kind = "application/manifest+json" if found.suffix == ".webmanifest" else None
+                return FileResponse(found, media_type=kind, headers={"Cache-Control": "no-cache"})
+            return FileResponse(found)
 
     return app
 

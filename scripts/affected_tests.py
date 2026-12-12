@@ -355,6 +355,7 @@ BROWSER_TAGS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = tuple(
         (_PAGES + r"settings/Plan\.tsx$", ("@credits",)),
         (_PAGES + r"settings/(?!Plan\.tsx$)", ("@roles",)),
         (r"^web4/src/admin/", ("@admin",)),
+        (r"^web4/(pwa/|public/(offline\.html|manifest\.webmanifest)|src/lib/pwa\.ts)", ("@pwa",)),
         # Server files the browser sees, mapped to the specs of the screens they feed (no crawl). A
         # server file not listed here (app wiring, auth, schemas, shared services) runs everything.
         (r"^outbound/api/mcp/", ("@mcp",)),

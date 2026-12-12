@@ -102,6 +102,8 @@ def login(body: LoginIn, request: Request, response: Response, ids: Ids) -> Me:
 def logout(request: Request, response: Response, ids: Ids) -> None:
     ids.logout(session_token(request))
     clear_session(request, response)
+    # The browser's HTTP cache only: never "storage", the app keeps typed drafts there.
+    response.headers["Clear-Site-Data"] = '"cache"'
 
 
 @router.post("/logout-others")

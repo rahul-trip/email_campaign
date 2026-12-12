@@ -13,6 +13,9 @@
 #   outbound/api/mcp/app.html            the chat-app card's fallback colours (between its theme marks)
 #   web4/public/favicon.svg              the small logo, and its PNG fallbacks favicon-32.png and
 #                                        apple-touch-icon.png (rendered with web4's Playwright)
+#   web4/public/manifest.webmanifest     the installed app's manifest, and its icon-192, icon-512 and
+#                                        icon-maskable-512 PNGs
+#   web4/public/offline.css              the installed app's offline page (between its theme marks)
 #
 # A value is a colour ("#rrggbb", "rgb(r g b / a)"), a shadow, or "{token}": another token of the
 # same mode. The web app keeps "{token}" as var(--token); the proof page, the emails and the logo
@@ -148,6 +151,28 @@ scrim = "rgb(6 5 3 / 0.6)"
 aurora-a = "rgb(171 116 196 / 0.14)"
 aurora-b = "rgb(171 116 196 / 0.08)"
 aurora-c = "rgb(237 235 231 / 0.04)"
+
+# ------------------------------------------------------------------ the installed app
+
+# web4/public/manifest.webmanifest: the title bar and the splash screen when the app is installed
+# (the manifest takes one value, so the light one).
+[pwa]
+theme = "{bg}"
+background = "{bg}"
+
+# web4/public/offline.css, for the page the service worker shows when a page cannot load. It has
+# no app stylesheet, so it carries its own colours, light and dark by the system's setting.
+[offline]
+bg = "{bg}"
+ink = "{ink}"
+ink-2 = "{ink-2}"
+muted = "{muted}"
+icon-bg = "{surface-3}"
+primary = "{primary}"
+primary-hover = "{primary-hover}"
+primary-ink = "{primary-ink}"
+loop = "{primary}"
+arrow = "{teal}"
 
 # ------------------------------------------------------------------ the public proof page
 

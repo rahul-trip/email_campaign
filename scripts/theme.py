@@ -6,7 +6,8 @@
 The outputs are the web app's tokens (``web4/src/theme.generated.css``), the public proof page's
 and Outbound's own emails' colours (``outbound/domain/theme_tokens.py``, which
 ``outbound/api/proof_html.py`` and ``outbound/services/email_layout.py`` read), the chat app card's
-fallback colours (a marked block in ``outbound/api/mcp/app.html``) and the favicon
+fallback colours (a marked block in ``outbound/api/mcp/app.html``), the installed app's offline
+page's stylesheet (a marked block in ``web4/public/offline.css``) and the favicon
 (``web4/public/favicon.svg``, and its PNGs, rendered by ``web4/scripts/render-icons.mjs``).
 
 ``--check`` also fails when a colour is written anywhere else in ``outbound/``, ``scripts/`` or the
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import struct
 import subprocess
@@ -33,8 +35,19 @@ WEB_CSS = ROOT / "web4/src/theme.generated.css"
 TOKENS_PY = ROOT / "outbound/domain/theme_tokens.py"
 MCP_APP = ROOT / "outbound/api/mcp/app.html"
 FAVICON = ROOT / "web4/public/favicon.svg"
-PNGS = (ROOT / "web4/public/favicon-32.png", ROOT / "web4/public/apple-touch-icon.png")
-GENERATED = (WEB_CSS, TOKENS_PY, FAVICON)
+MANIFEST = ROOT / "web4/public/manifest.webmanifest"
+OFFLINE = ROOT / "web4/public/offline.css"
+PNGS = tuple(
+    ROOT / "web4/public" / name
+    for name in (
+        "favicon-32.png",
+        "apple-touch-icon.png",
+        "icon-192.png",
+        "icon-512.png",
+        "icon-maskable-512.png",
+    )
+)
+GENERATED = (WEB_CSS, TOKENS_PY, FAVICON, MANIFEST)
 
 MADE = "Made by scripts/theme.py from theme/theme.toml. Do not edit"
 BEGIN = "/* theme: made by scripts/theme.py from theme/theme.toml; do not edit */"
@@ -62,6 +75,18 @@ MCP_HOST: dict[str, str | None] = {
 }
 EMAIL_ROLES = ("page", "card", "text", "muted", "border", "brand", "button", "button-text")
 PROOF_ROLES = ("bg", "ink", "ink-2", "muted", "line", "me", "them", "chip")
+OFFLINE_ROLES = (
+    "bg",
+    "ink",
+    "ink-2",
+    "muted",
+    "icon-bg",
+    "primary",
+    "primary-hover",
+    "primary-ink",
+    "loop",
+    "arrow",
+)
 
 
 class ThemeError(ValueError):
@@ -231,10 +256,30 @@ def mcp_app(theme: Theme, current: str) -> str:
         else f"  --{role}: light-dark({light[role]}, {dark[role]});\n"
         for role, host in MCP_HOST.items()
     )
+    return _marked(MCP_APP, current, block)
+
+
+def _marked(path: Path, current: str, block: str) -> str:
+    """``current`` with the text between its theme marks replaced by ``block``."""
     start, end = current.find(BEGIN), current.find(END)
     if start < 0 or end < start:
-        raise ThemeError(f"{MCP_APP.relative_to(ROOT)} has lost its theme marks")
-    return f"{current[: start + len(BEGIN)]}\n{block}  {current[end:]}"
+        raise ThemeError(f"{path.relative_to(ROOT)} has lost its theme marks")
+    indent = current[current.rfind("\n", 0, end) + 1 : end]
+    return f"{current[: start + len(BEGIN)]}\n{block}{indent}{current[end:]}"
+
+
+def offline_page(theme: Theme, current: str) -> str:
+    """The offline page's colours: light on :root, dark under the system's dark setting."""
+    light = theme.roles("offline", "light", OFFLINE_ROLES)
+    dark = theme.roles("offline", "dark", OFFLINE_ROLES)
+    block = (
+        ":root {\n"
+        + "".join(f"  --{role}: {value};\n" for role, value in light.items())
+        + "}\n@media (prefers-color-scheme: dark) {\n  :root {\n"
+        + "".join(f"    --{role}: {value};\n" for role, value in dark.items())
+        + "  }\n}\n"
+    )
+    return _marked(OFFLINE, current, block)
 
 
 def favicon(theme: Theme) -> str:
@@ -278,6 +323,34 @@ def png_stamp(path: Path) -> str:
     return ""
 
 
+def manifest(theme: Theme) -> str:
+    """The installed app's manifest: the name, how it opens, its colours and icons."""
+    pwa = theme.roles("pwa", "light", ("theme", "background"))
+    icons = [
+        {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+        {
+            "src": "/icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable",
+        },
+    ]
+    data = {
+        "id": "/",
+        "name": "Outbound",
+        "short_name": "Outbound",
+        "description": "Find companies that fit, and write personal emails a person approves.",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "theme_color": pwa["theme"],
+        "background_color": pwa["background"],
+        "icons": icons,
+    }
+    return json.dumps(data, indent=2) + "\n"
+
+
 def outputs(theme: Theme) -> dict[Path, str]:
     """Every text output as it should be."""
     return {
@@ -285,6 +358,8 @@ def outputs(theme: Theme) -> dict[Path, str]:
         TOKENS_PY: tokens_py(theme),
         MCP_APP: mcp_app(theme, MCP_APP.read_text(encoding="utf-8")),
         FAVICON: favicon(theme),
+        MANIFEST: manifest(theme),
+        OFFLINE: offline_page(theme, OFFLINE.read_text(encoding="utf-8")),
     }
 
 
