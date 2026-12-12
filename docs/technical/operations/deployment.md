@@ -197,6 +197,8 @@ The workflow then:
 3. writes `doppler.env`;
 4. runs [`deploy/remote-deploy.sh`](../deploy/remote-deploy.sh) on the VM. The script builds the image, points `current` at the new release, starts `migrate` and then `api` and `worker`, and waits up to a minute for `/api/health`.
 
+**The same commit twice is skipped.** If `current` already points at this commit, `/api/health` answers and the worker runs, the script says so and stops without a restart. The secret files are still rewritten, but the running containers keep their old values, so after changing a secret in Doppler run the workflow with **force** (`-f force=true`) to restart on the same commit.
+
 If anything fails, the script prints the last logs, switches back to the previous release and restarts it, and the workflow fails. **If the failed release ran a migration, that restart itself fails**, because the previous release's `migrate` runs its own `db upgrade` against a database already at the newer revision and refuses it; `api` and `worker` wait for `migrate` to succeed, so the site stays down until a forward fix is deployed ([R-01](../tech-debt-and-risks.md#r-01--p0--operations-a-rollback-after-a-migration-leaves-the-app-down), reproduced 2026-10-21, still present in `deploy/remote-deploy.sh::rollback` as of this commit). See [release and rollback](release-and-rollback.md#rolling-back) for the manual workaround. A deploy restarts the app for a few seconds. **Deploy when no run is in progress.**
 
 **Rolling back:** run the workflow again with the older commit or tag as `ref`. Its image is usually still on the VM, so it starts quickly. The same R-01 caveat applies if a migration ran since that commit.

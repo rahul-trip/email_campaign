@@ -75,6 +75,18 @@ if [[ -L "$OUTBOUND_HOME/current" ]]; then
   previous="$(basename "$(readlink "$OUTBOUND_HOME/current")")"
 fi
 
+# ---- nothing to do when this release is already live and well ---------------------------------
+# A second deploy of the same commit would only restart the api and worker for nothing. Set
+# OUTBOUND_FORCE=1 (the workflow's `force` input) to redeploy anyway, e.g. after a secret changed.
+if [[ "$previous" == "$RELEASE" && "${OUTBOUND_FORCE:-}" != "1" ]]; then
+  if curl -fsS --max-time 3 "http://127.0.0.1:$OUTBOUND_PORT/api/health" >/dev/null 2>&1 \
+    && [[ -n "$(compose "$RELEASE" ps --status running --quiet worker)" ]]; then
+    say "$RELEASE is already live and healthy; nothing to do (force to redeploy)"
+    exit 0
+  fi
+  say "$RELEASE is current but not healthy; deploying it again"
+fi
+
 # ---- build (the only heavy step; the image layers are cached, so a code change is quick) -----
 say "building outbound:$RELEASE"
 compose "$RELEASE" build api
