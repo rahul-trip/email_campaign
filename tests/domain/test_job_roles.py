@@ -445,3 +445,33 @@ def test_the_best_role_is_the_one_the_note_names() -> None:
     assert named is not None and named["title"] == "Compensation Program Manager"
     unnamed = best_role(research, "no role named")
     assert unnamed is not None and unnamed["title"] == "Compensation Analyst"
+
+
+def test_matches_past_the_first_fifty_postings_are_kept_over_non_matches() -> None:
+    feed = [post(f"Gardener {i}", f"Town {i}") for i in range(80)]
+    feed += [post("Backend Engineer", "Late Town")]
+    roles = built(feed)
+    assert len(roles) == 50
+    assert roles[0]["title"] == "Backend Engineer" and roles[0]["match"]
+
+
+def test_a_posting_without_a_link_points_at_the_page_that_listed_it() -> None:
+    roles = build_roles(
+        [post("Backend Engineer", url="http://elsewhere.test/x")],
+        BACKEND,
+        source="board",
+        hosts=["boards.example.org"],
+        company_domain="acmegrid.io",
+        listed_on="https://boards.example.org/acmegrid",
+    )
+    assert roles[0]["url"] == "https://boards.example.org/acmegrid"
+
+
+def test_a_page_role_keeps_the_page_it_was_read_on_even_off_the_company_host() -> None:
+    roles = page_roles(
+        [{"title": "Backend Engineer", "place": "Remote"}],
+        {"https://jobs.vendor.test/acmegrid": "Open: Backend Engineer, Remote"},
+        BACKEND,
+        "acmegrid.io",
+    )
+    assert roles[0]["url"] == "https://jobs.vendor.test/acmegrid"

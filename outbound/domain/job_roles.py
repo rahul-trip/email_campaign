@@ -461,7 +461,9 @@ def build_roles(
                     "remote": posting.remote if posting.remote in REMOTE else "unknown",
                     "team": _clean(posting.team, 100),
                     "published": iso_date(posting.published),
-                    "url": safe_url(posting.url, hosts, company_domain),
+                    # A posting with no link of its own points at the page that listed it.
+                    "url": safe_url(posting.url, hosts, company_domain)
+                    or safe_url(listed_on, [urlsplit(listed_on).hostname or ""], company_domain),
                     "source": source,
                     "match": strength > 0,
                     "why": matched.why,
@@ -471,7 +473,9 @@ def build_roles(
                 },
             )
         )
-    rows.sort(key=lambda r: -r[0])  # stable: the feed's order within a strength
+    # Every posting is scored before any is cut: matches (strongest first) stay ahead of the
+    # rest, so the cap never drops a match for a non-match. Stable: feed order within a strength.
+    rows.sort(key=lambda r: -r[0])
     return [row for _, row in rows[:MAX_ROLES]]
 
 
@@ -567,8 +571,14 @@ def page_roles(
             )
         )
     host = urlsplit(company_domain if "//" in company_domain else f"//{company_domain}").hostname
+    # The page a role was read on is a link that was read: allowed whatever its host.
+    page_hosts = [urlsplit(u).hostname or "" for u in pages]
     return build_roles(
-        postings, wish, source="page", hosts=[host or company_domain], company_domain=company_domain
+        postings,
+        wish,
+        source="page",
+        hosts=[host or company_domain, *page_hosts],
+        company_domain=company_domain,
     )
 
 

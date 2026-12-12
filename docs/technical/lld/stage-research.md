@@ -131,7 +131,11 @@ The ideal-customer text is the campaign's `icp_description`, else the sender pro
 
 ### Job seekers (phase 6j)
 
+<<<<<<< HEAD
 Careers and jobs pages replace news and contact pages. `confirm_rule_outs` asks one more question before a rule-out counts, because the model has read it the wrong way round; a failed call confirms nothing. `open_roles_of` reads the company's job board ([job boards](../integrations/job-boards.md); a Workday board is searched for the profile's role titles, not paged whole) and the fit judges remote hiring from it. Commercial titles rank below founders and engineering leaders (`domain/ranking.py`). For both kinds, a search-found person whose name holds another found person's name is unconfirmed (`names.py::merges_another_name`).
+=======
+Careers and jobs pages replace news and contact pages. `confirm_rule_outs` asks one more question before a rule-out counts, because the model has read it the wrong way round; a failed call confirms nothing. `open_roles_of` reads the company's job board ([job boards](../integrations/job-boards.md)) and the fit judges remote hiring from it. `job_roles.py::build_roles` scores every posting before the cap of 50, so matches (strongest first) are never cut for non-matches; a role with no link of its own takes the page that listed it (`listed_on`, or the page a model read it on), and a role search's hit takes the same-title posting link of another hit at the company (R-118). Commercial titles rank below founders and engineering leaders (`domain/ranking.py`). For both kinds, a search-found person whose name holds another found person's name is unconfirmed (`names.py::merges_another_name`).
+>>>>>>> 6c8df9d6 (Open roles: matches survive the cap, links fall back to the listing page (R-118))
 
 **Corporate track (6l).** The research prompts come from `outbound/prompts/tracks.py::seeker_for`. `stages/research/stage.py::ResearchStage` scrubs private terms from the ideal-customer text, the questions and the brief.
 

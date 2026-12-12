@@ -816,6 +816,13 @@ Chat tests of the MCP server against the live workspace (2026-12-01 and 02) foun
 - **Evidence:** `tests/domain/test_corporate_role_precision.py`.
 - **Still open:** roles already stored in `companies.research.open_roles[].match` keep their old mark until the company is researched again; the match is set when roles are saved and is not re-scored on read.
 
+### R-118 · Job roles: matches cut by the 50-role cap, and roles stored without a link — closed 2026-12-12
+
+- **Was:** on a live corporate job seeker, 8 companies hit the 50-role cap, and 100 of 463 stored roles had no `url`, one the best match (a Greenhouse posting read from a careers page).
+- **Fixed by:** `outbound/domain/job_roles.py::build_roles` scores all postings, then keeps matches (strongest first) before the rest, so the cap never drops a match for a non-match. A role whose posting link is missing or off-host takes `listed_on` (the board's public page) instead; `page_roles` accepts the hosts of the pages it read, so a careers page on a vendor host keeps its address; `role_search.py::_merge` fills a link-less role with the same title's posting link from another hit. Only links that were read are used.
+- **Evidence:** `tests/domain/test_job_roles.py` (three new tests).
+- **Still open:** roles already stored keep their old list and links until the company's roles are read again.
+
 ### R-02 · Pipeline: scheduled work never runs in production (B7) — closed 2026-10-23
 
 - **Was:** retries, the catch-all poller and the Sent-folder sync ran only inside a manually-invoked `outbound tick`, which nothing in production ever called.
