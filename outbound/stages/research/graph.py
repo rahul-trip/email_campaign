@@ -37,7 +37,7 @@ from outbound.domain.directory import DirectoryPerson
 from outbound.domain.domains import registrable_domain
 from outbound.domain.enums import LegalEntityType, Track, WorkspaceKind
 from outbound.domain.evidence import evidence_source, from_their_site
-from outbound.domain.job_boards import BoardRef, find_board
+from outbound.domain.job_boards import BoardRef, find_board, workday_terms
 from outbound.domain.job_roles import (
     MAX_CAREERS_PAGES,
     Posting,
@@ -703,6 +703,8 @@ def build_research_graph(deps: ResearchDeps):  # type: ignore[no-untyped-def]
         if board is None and inp.directory_board is not None:
             board = inp.directory_board  # one a run for another customer found and proved
         stored = board.to_json() if board else None
+        if board is not None and board.vendor == "workday":  # too big to read whole: search it
+            board = replace(board, terms=workday_terms(inp.wish.roles))
         if board is not None and deps.job_board is not None:
             try:
                 postings = deps.job_board.postings(board)

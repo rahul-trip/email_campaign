@@ -563,3 +563,105 @@ def test_a_page_that_is_not_ok_is_a_provider_error() -> None:
     with pytest.raises(ProviderError) as caught:
         reader(lambda r: httpx.Response(404)).careers_links("https://northwind.io/careers")
     assert caught.value.status_code == 404
+
+
+# --------------------------------------------------------------------------- Workday
+
+
+def _wd_job(
+    n: int, place: str = "Pune Office", posted: str = "Posted 17 Days Ago"
+) -> dict[str, Any]:
+    return {
+        "title": f"Total Rewards Partner {n}",
+        "externalPath": f"/job/Pune-Office/Total-Rewards-Partner-{n}_JR-{n}",
+        "locationsText": place,
+        "postedOn": posted,
+        "bulletFields": [f"JR-{n}"],
+    }
+
+
+def _wd_handler(
+    pages: dict[tuple[str, int], dict[str, Any]],
+) -> tuple[Handler, list[dict[str, Any]]]:
+    asked: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "POST"
+        assert request.url.host == "acme.wd1.myworkdayjobs.com"
+        assert request.url.path == "/wday/cxs/acme/External/jobs"
+        body = json.loads(request.content)
+        asked.append(body)
+        reply = pages.get((body["searchText"], body["offset"]), {"total": 0, "jobPostings": []})
+        return httpx.Response(200, json=reply)
+
+    return handler, asked
+
+
+def test_workday_is_searched_by_each_term_and_mapped() -> None:
+    jobs = [_wd_job(1), _wd_job(2, "2 Locations", "Posted Today"), _wd_job(3, "Remote - India")]
+    pages = {
+        ("total rewards", 0): {"total": 3, "jobPostings": jobs},
+        ("compensation", 0): {
+            "total": 2,
+            "jobPostings": [jobs[0], _wd_job(4, posted="Posted 30+ Days Ago")],
+        },
+    }
+    handler, asked = _wd_handler(pages)
+    board = BoardRef("workday", "acme.wd1.External", terms=("total rewards", "compensation"))
+    found = adapter(handler).postings(board)
+    assert [(a["searchText"], a["offset"], a["limit"]) for a in asked] == [
+        ("total rewards", 0, 20),
+        ("compensation", 0, 20),
+    ]
+    assert [p.title for p in found] == [f"Total Rewards Partner {n}" for n in (1, 2, 3, 4)]
+    assert found[0].url == (
+        "https://acme.wd1.myworkdayjobs.com/External/job/Pune-Office/Total-Rewards-Partner-1_JR-1"
+    )
+    assert found[1].place == "2 Locations"
+    assert found[2].remote == "yes"
+    assert found[0].published != ""
+    assert found[3].published == ""
+
+
+def test_workday_without_terms_reads_at_most_three_pages_of_twenty() -> None:
+    full = [_wd_job(i) for i in range(20)]
+    pages = {("", off): {"total": 500, "jobPostings": full} for off in (0, 20, 40, 60)}
+    handler, asked = _wd_handler(pages)
+    adapter(handler).postings(BoardRef("workday", "acme.wd1.External"))
+    assert [a["offset"] for a in asked] == [0, 20, 40]
+
+
+def test_workday_stops_when_the_board_is_exhausted_and_caps_requests() -> None:
+    handler, asked = _wd_handler({("a", 0): {"total": 5, "jobPostings": [_wd_job(1)]}})
+    adapter(handler).postings(BoardRef("workday", "acme.wd1.External", terms=("a",)))
+    assert len(asked) == 1
+    full = [_wd_job(i) for i in range(20)]
+    pages = {(w, o): {"total": 999, "jobPostings": full} for w in "abcd" for o in (0, 20, 40)}
+    handler, asked = _wd_handler(pages)
+    adapter(handler).postings(BoardRef("workday", "acme.wd1.External", terms=("a", "b", "c")))
+    assert len(asked) == 6
+
+
+def test_workday_a_later_failure_keeps_what_was_read_and_a_first_one_fails() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(200, json={"total": 1, "jobPostings": [_wd_job(1)]})
+        return httpx.Response(404, json={})
+
+    board = BoardRef("workday", "acme.wd1.External", terms=("a", "b"))
+    assert len(adapter(handler).postings(board)) == 1
+    with pytest.raises(ProviderError):
+        adapter(lambda r: httpx.Response(404, json={})).postings(board)
+
+
+def test_workday_odd_shapes_and_paths_are_refused() -> None:
+    handler, _ = feed({"total": 1, "jobPostings": "nope"})
+    with pytest.raises(ProviderError, match="unexpected shape"):
+        adapter(handler).postings(BoardRef("workday", "acme.wd1.External"))
+    bad = {"title": "X", "externalPath": "/elsewhere/../x", "locationsText": "Pune"}
+    handler, _ = feed({"total": 1, "jobPostings": [bad, {"title": "", "externalPath": "/job/a"}]})
+    assert adapter(handler).postings(BoardRef("workday", "acme.wd1.External")) == []

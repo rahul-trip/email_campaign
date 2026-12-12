@@ -5,7 +5,13 @@ from __future__ import annotations
 
 import pytest
 
-from outbound.domain.job_boards import BoardRef, board_of, find_board, plausibly_theirs
+from outbound.domain.job_boards import (
+    BoardRef,
+    board_of,
+    find_board,
+    plausibly_theirs,
+    workday_terms,
+)
 
 CASES = [
     ("https://jobs.ashbyhq.com/acme-grid", BoardRef("ashby", "acme-grid")),
@@ -239,3 +245,68 @@ def test_a_yc_directory_page_gives_its_jobs_page_and_nothing_else_does() -> None
         "",
     ):
         assert yc_jobs_url(other) == "", other
+
+
+@pytest.mark.parametrize(
+    ("url", "name"),
+    [
+        ("https://equinix.wd1.myworkdayjobs.com/External", "equinix.wd1.External"),
+        ("https://equinix.wd1.myworkdayjobs.com/en-US/External/", "equinix.wd1.External"),
+        (
+            "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers",
+            "mastercard.wd1.CorporateCareers",
+        ),
+        (
+            "https://acme-co.wd103.myworkdayjobs.com/en/Acme_Careers/job/Pune/Lead_R-1",
+            "acme-co.wd103.Acme_Careers",
+        ),
+    ],
+)
+def test_workday_links_name_their_board(url: str, name: str) -> None:
+    ref = board_of(url)
+    assert ref == BoardRef("workday", name)
+    assert ref is not None
+    assert ref.api_url().endswith("/jobs")
+    assert ref.page_url == f"https://{ref.page_host}/{name.split('.')[2]}"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.myworkdayjobs.com/External",
+        "https://myworkdayjobs.com.evil.example/External",
+        "https://acme.myworkdayjobs.com/External",  # no pod
+        "https://a.b.wd1.myworkdayjobs.com/External",
+        "https://acme.wd1.myworkdayjobs.com/",  # no site
+        "https://acme.wd1.myworkdayjobs.com/en-US",  # a locale only
+        "https://acme.wd1.myworkdayjobs.com/Ex.ternal",
+        "https://acme.wd1.myworkdayjobs.com:8443/External",
+    ],
+)
+def test_workday_look_alikes_name_nothing(url: str) -> None:
+    assert board_of(url) is None
+
+
+def test_workday_board_urls_and_stored_form() -> None:
+    ref = BoardRef("workday", "equinix.wd1.External")
+    assert ref.api_url() == "https://equinix.wd1.myworkdayjobs.com/wday/cxs/equinix/External/jobs"
+    assert BoardRef.from_json(ref.to_json()) == ref
+    assert BoardRef.from_json({"vendor": "workday", "name": "equinix"}) is None
+    assert BoardRef.from_json({"vendor": "workday", "name": "a.b.c"}) is None
+    assert BoardRef.from_json({"vendor": "workday", "name": "a.wd1.c", "eu": True}) is None
+
+
+def test_workday_terms_are_distinct_titles_at_most_three() -> None:
+    assert workday_terms(["HR Manager", "hr  manager", "", "Total Rewards", "A", "B"]) == (
+        "HR Manager",
+        "Total Rewards",
+        "A",
+    )
+    assert BoardRef("workday", "a.wd1.c", terms=("x",)) == BoardRef("workday", "a.wd1.c")
+
+
+def test_a_workday_link_on_their_own_pages_names_the_board() -> None:
+    found = find_board(
+        "equinix.com", page_links=["https://equinix.wd1.myworkdayjobs.com/en-US/External"]
+    )
+    assert found == BoardRef("workday", "equinix.wd1.External")

@@ -1,10 +1,12 @@
-"""Public job-board feeds of Ashby, Greenhouse, Lever, Workable and Keka: a company's open roles.
+"""Public job-board feeds (Ashby, Greenhouse, Lever, Workable, Keka, Workday): open roles.
 
 Docs: https://developers.ashbyhq.com/docs/public-job-posting-api,
 https://developers.greenhouse.io/job-board.html,
 https://github.com/lever/postings-api and Workable's help article "Using the Workable API to
 create a careers page" (its public widget endpoint). Keka has no public docs: its careers widget
-is read in three steps (see ``_keka``), so that feed can change without notice.
+is read in three steps (see ``_keka``), so that feed can change without notice. Workday's career
+sites answer a public JSON search at ``/wday/cxs/{tenant}/{site}/jobs`` (see ``_workday``; no
+public docs either, and the sites throttle with 429).
 All are public and need no key. Only these fixed hosts are ever called (the board's name is
 a checked path part, see ``domain.job_boards``) and a redirect is never followed, so a feed
 cannot send the engine elsewhere. Only titles, places, teams, dates and links are mapped: the
@@ -15,7 +17,7 @@ from __future__ import annotations
 
 import html
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from html.parser import HTMLParser
 from typing import Any, cast
 from urllib.parse import urljoin, urlsplit, urlunsplit
@@ -46,6 +48,10 @@ _HOSTS = frozenset(
 MAX_PAGE_BYTES = 2_000_000  # a Keka or careers page is never read past this
 MAX_REDIRECTS = 2
 MAX_LINKS = 500
+WORKDAY_PAGE = 20  # Workday's largest page
+WORKDAY_PAGES_SEARCHED = 2  # pages read for each search word (at most three words)
+WORKDAY_PAGES_UNSEARCHED = 3  # pages read when there are no words to search for
+_POSTED_DAYS = re.compile(r"(\d{1,3})\s+days?\s+ago", re.I)
 _PORTAL = re.compile(
     r"(?:(?:https?:)?//([A-Za-z0-9.-]+))?(/ats/documents/[A-Za-z0-9-]{1,80}/careerportal/"
     r"[A-Za-z0-9._-]{1,120}\.html)"
@@ -152,6 +158,8 @@ class JobBoards:
             raise ProviderError(self.name, "the board's name is not a plain name", retryable=False)
         if board.vendor == "keka":
             return self._keka(board)
+        if board.vendor == "workday":
+            return self._workday(board)
         parts = urlsplit(board.api_url())
         if parts.hostname not in _HOSTS:  # cannot happen from BoardRef; checked where it is used
             raise ProviderError(self.name, "not a job board host", retryable=False)
@@ -185,6 +193,52 @@ class JobBoards:
         if not isinstance(payload, list):
             raise ProviderError(self.name, "the job list had an unexpected shape", retryable=False)
         return _keka(host, payload)
+
+    def _workday(self, board: BoardRef) -> list[JobPosting]:
+        """A Workday career site's public search, on the one host built from the checked name.
+        Boards can hold thousands of roles, so each of the person's role titles (at most three)
+        is searched for and its first two pages of twenty read; with no titles the first three
+        pages are read. At most six requests; a later request that fails keeps what was read."""
+        parts = board.workday
+        if parts is None:
+            raise ProviderError(self.name, "not a job board host", retryable=False)
+        tenant, _, site = parts
+        host = board.page_host
+        http = HttpClient(self.name, f"https://{host}", client=self._client, attempts=2)
+        words = board.terms or ("",)
+        pages = WORKDAY_PAGES_SEARCHED if board.terms else WORKDAY_PAGES_UNSEARCHED
+        listed: dict[str, dict[str, Any]] = {}
+        asked = 0
+        for word in words:
+            for page in range(pages):
+                body = {
+                    "appliedFacets": {},
+                    "limit": WORKDAY_PAGE,
+                    "offset": page * WORKDAY_PAGE,
+                    "searchText": word,
+                }
+                try:
+                    payload = http.post_object(f"/wday/cxs/{tenant}/{site}/jobs", body)
+                except ProviderError:
+                    if asked:
+                        break
+                    raise
+                asked += 1
+                found = payload.get("jobPostings")
+                if not isinstance(found, list):
+                    raise ProviderError(
+                        self.name, "the job list had an unexpected shape", retryable=False
+                    )
+                for job in found:
+                    path = job.get("externalPath") if isinstance(job, dict) else None
+                    if isinstance(path, str) and path not in listed:
+                        listed[path] = job
+                total = payload.get("total")
+                if len(found) < WORKDAY_PAGE or (
+                    isinstance(total, int) and (page + 1) * WORKDAY_PAGE >= total
+                ):
+                    break
+        return _workday(host, site, list(listed.values()))
 
     def _page(self, host: str, path: str) -> str:
         """One page of the board's own host, as text, at most ``MAX_PAGE_BYTES`` of it."""
@@ -364,6 +418,42 @@ def _keka(host: str, payload: list[Any]) -> list[JobPosting]:
                 team=_plain(job.get("departmentName"), 100),
                 published=_date(job.get("publishedOn")),
                 url=f"https://{host}/careers/jobdetails/{job_id}" if _SAFE_ID.match(job_id) else "",
+            )
+        )
+    return found
+
+
+def _workday_date(value: Any, today: date | None = None) -> str:
+    """ "Posted Today", "Posted Yesterday", "Posted 17 Days Ago" as a date; "30+ Days Ago" is
+    only a bound, so it is no date."""
+    text = str(value or "").lower()
+    now = today or datetime.now(UTC).date()
+    if "30+" in text:
+        return ""
+    if "today" in text:
+        return now.isoformat()
+    if "yesterday" in text:
+        return (now - timedelta(days=1)).isoformat()
+    if match := _POSTED_DAYS.search(text):
+        return (now - timedelta(days=int(match.group(1)))).isoformat()
+    return ""
+
+
+def _workday(host: str, site: str, jobs: list[dict[str, Any]]) -> list[JobPosting]:
+    found = []
+    for job in jobs[:MAX_POSTINGS]:
+        title = _plain(job.get("title"), 200)
+        path = _text(job.get("externalPath"), 300)
+        if not title or not path.startswith("/job/") or ".." in path:
+            continue
+        place = _plain(job.get("locationsText"), 120)
+        found.append(
+            JobPosting(
+                title=title,
+                place=place,
+                remote=_remote_words(place),
+                published=_workday_date(job.get("postedOn")),
+                url=f"https://{host}/{site}{path}",
             )
         )
     return found
