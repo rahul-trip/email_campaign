@@ -8,6 +8,7 @@ import { Button } from "../../ui/core";
 import { Field, Input, Segmented, Switch } from "../../ui/form";
 import { ConfirmDialog, useToast } from "../../ui/overlay";
 import { PasswordField, passwordMeetsRule } from "../public/shared";
+import { InstallApp } from "./InstallApp";
 import { Panel, Problem, SettingRow } from "./parts";
 
 const THEMES: readonly { value: Theme; label: string }[] = [
@@ -52,6 +53,7 @@ export function ProfileMeTab() {
           <Segmented label="Theme" value={theme} options={THEMES} onChange={setTheme} />
         </SettingRow>
       </Panel>
+      <InstallApp />
       <Panel title="Email from us" subtitle="Separate from the emails about your account, which always come.">
         <SettingRow title="Product news and tips by email" hint="Now and then, never more than a few a month. Switch off at any time.">
           <Switch label="Product news and tips by email" checked={news} disabled={marketing.isPending} onChange={(on) => marketing.mutate(on)} />

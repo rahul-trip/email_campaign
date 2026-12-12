@@ -1,4 +1,5 @@
-// The installed app's plumbing: the service worker and the install prompt. No screens here.
+// The installed app's plumbing: the service worker and the install prompt. The one screen that
+// uses it is the install panel in Settings → Name & look (pages/settings/InstallApp.tsx).
 
 interface InstallPrompt extends Event {
   prompt(): Promise<void>;
@@ -67,20 +68,38 @@ export async function clearCaches(): Promise<void> {
   }
 }
 
+// Who wants to know when the browser starts or stops offering to install (Settings → Name & look).
+const listeners = new Set<() => void>();
+let installedHere = false;
+const changed = () => listeners.forEach((fn) => fn());
+
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   installEvent = event as InstallPrompt;
+  changed();
 });
 window.addEventListener("appinstalled", () => {
   installEvent = null;
+  installedHere = true;
+  changed();
 });
 
 export const canInstall = (): boolean => installEvent !== null;
+
+/** The app was installed from this page just now (the page itself is still a browser tab). */
+export const justInstalled = (): boolean => installedHere;
+
+/** Calls `fn` whenever canInstall() or justInstalled() may have changed; returns the unsubscribe. */
+export function onInstallChange(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
 
 export async function promptInstall(): Promise<"accepted" | "dismissed" | "unavailable"> {
   if (!installEvent) return "unavailable";
   const event = installEvent;
   installEvent = null;
+  changed();
   await event.prompt();
   return (await event.userChoice).outcome;
 }

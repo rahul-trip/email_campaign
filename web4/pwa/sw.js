@@ -34,6 +34,11 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
+  // The offline page's own style and script: from the cache when there is no connection.
+  if (url.pathname === "/offline.css" || url.pathname === "/offline.js") {
+    event.respondWith(fetch(request).catch(() => caches.match(url.pathname, { cacheName: CACHE })));
+    return;
+  }
   if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/fonts/")) {
     event.respondWith(
       caches.match(request, { cacheName: CACHE }).then(

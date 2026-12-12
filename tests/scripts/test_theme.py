@@ -42,9 +42,11 @@ def test_one_changed_value_reaches_every_output(tmp_path: Path) -> None:
         theme.TOKENS_PY,
         theme.MCP_APP,
         theme.FAVICON,
+        theme.OFFLINE,
     }
     assert "#5a1e70" in new[theme.TOKENS_PY]  # the proof page's links and the emails' button
     assert "#5a1e70" in new[theme.FAVICON]
+    assert "#5a1e70" in new[theme.OFFLINE]  # the offline page's button
     assert theme.icon_stamp(after) != theme.icon_stamp(before)  # so the PNGs are re-rendered
     assert theme.check(after)  # the files on disk are now stale
 

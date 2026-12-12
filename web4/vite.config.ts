@@ -13,7 +13,7 @@ function serviceWorker(): Plugin {
     apply: "build",
     generateBundle(_options, bundle) {
       const names = Object.keys(bundle).sort();
-      const shell = new Set<string>(["offline.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]);
+      const shell = new Set<string>(["offline.html", "offline.css", "offline.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]);
       const add = (name: string) => {
         const item = bundle[name];
         if (!item || shell.has(name)) return;
