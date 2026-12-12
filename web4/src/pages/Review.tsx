@@ -8,6 +8,7 @@ import { useCurrent } from "../app/session";
 import { useMode } from "../mode/ModeContext";
 import { Button, buttonClass, Empty, ErrorState, PageHeader } from "../ui/core";
 import { MasterDetail } from "../ui/nav";
+import { ListRail, ListToggle, useListShown } from "../ui/ListToggle";
 import { RewritingNote } from "./review/Rewriting";
 import { useToast } from "../ui/overlay";
 import type { ReviewItem } from "../lib/cards";
@@ -30,6 +31,7 @@ export function ReviewPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const wide = useWide();
+  const list = useListShown("review");
   const {
     message,
     sort: sortParam,
@@ -246,10 +248,18 @@ export function ReviewPage() {
             ? "New ones appear here as the engine finishes writing them. Approved ones wait until you connect a mailbox."
             : "New ones appear here as the engine finishes writing them. Approved ones are saved as drafts in your mailbox within 15 minutes."}
         </Empty>
+      ) : wide && !list.shown ? (
+        <div className="grid items-start gap-4 lg:grid-cols-[3rem_minmax(0,1fr)]">
+          <ListRail count={items.length}>
+            <ListToggle shown={false} onToggle={list.toggle} focusRef={list.focusRef} noun={words.messages.toLowerCase()} />
+          </ListRail>
+          <div className="min-w-0">{panel}</div>
+        </div>
       ) : wide ? (
         <MasterDetail
           list={
             <Queue
+              toggle={<ListToggle shown onToggle={list.toggle} focusRef={list.focusRef} controls="review-queue" noun={words.messages.toLowerCase()} />}
               all={queue.data}
               only={only}
               onOnly={(o) =>

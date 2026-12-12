@@ -9,6 +9,8 @@ import { LeadIcon } from "../../ui/LeadIcon";
 import { countryLabel, hasNoEmail, type Group, type Row } from "./data";
 
 export const GRID = "grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]";
+/** The list hidden: a narrow rail with the button that brings it back, and the message at full width. */
+export const RAIL_GRID = "grid items-start gap-6 lg:grid-cols-[3rem_minmax(0,1fr)]";
 
 /** Where one message stands: an icon and a word, never colour alone. */
 function StatePill({ state }: { state: string }) {
@@ -48,7 +50,7 @@ function PersonRow({ row, active, onPick }: { row: Row; active: boolean; onPick:
  * message is shown, unless another is opened. The name and logo open the company's page. On a
  * narrow screen it scrolls in its own box above the message.
  */
-export function Queue({ groups, current, onPick }: { groups: Group[]; current: string | undefined; onPick: (id: string) => void }) {
+export function Queue({ groups, current, onPick, hideButton }: { groups: Group[]; current: string | undefined; onPick: (id: string) => void; /** The button that hides this list (wide screens). */ hideButton?: React.ReactNode }) {
   const { mode, words } = useMode();
   const currentGroup = groups.find((g) => g.rows.some((r) => r.item.id === current))?.id;
   // undefined: follow the message shown; null: all closed; else the company opened.
@@ -63,7 +65,15 @@ export function Queue({ groups, current, onPick }: { groups: Group[]; current: s
     if (!g.rows.some((r) => r.item.id === current)) onPick(g.rows[0]!.item.id);
   };
   return (
-    <nav aria-label={`${words.records} with messages`} data-tour="linkedin-queue" className="card max-h-80 overflow-y-auto lg:max-h-[calc(100vh-10rem)]">
+    <nav id="linkedin-queue" aria-label={`${words.records} with messages`} data-tour="linkedin-queue" className="card max-h-80 overflow-y-auto lg:max-h-[calc(100vh-10rem)]">
+      {hideButton && (
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-surface py-1 pr-2 pl-5">
+          <span className="tnum text-label font-semibold text-muted">
+            {groups.length} {groups.length === 1 ? words.record.toLowerCase() : words.records.toLowerCase()}
+          </span>
+          {hideButton}
+        </div>
+      )}
       <ul className="divide-y divide-line">
         {groups.map((g) => {
           const head = g.rows[0]!;
