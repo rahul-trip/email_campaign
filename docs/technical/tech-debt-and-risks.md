@@ -537,6 +537,12 @@ The corporate lints ran only when a note was written, so older notes showed "All
 - **Fix:** the `tzdata` package is a runtime dependency (`pyproject.toml`), so `zoneinfo` finds every IANA name and alias whatever the image holds. `tests/api/test_activity_insights.py::test_old_zone_names_browsers_send_are_accepted` checks that the package is installed and that the alias is accepted.
 - **Links:** decision 102, [API reference](api/api-reference.md).
 
+### R-111 · P3 · Abuse: invite-request and conversation limits are held in memory — open
+
+- **Risk:** the limit per address on `POST /api/invite-requests` (`IdentityService._invite_request_limit`) and the ten-in-ten-minutes limits on feedback, requests and replies (`app.state.conversation_throttle`) live in the API process, so a restart resets them and a second API process would keep its own count.
+- **Mitigation:** one API process today; the public form sends no email, so a flood fills a staff list but reaches nobody; the bot field drops simple scripts.
+- **Next:** move the counts to the database if the API runs more than one process or the form is abused.
+
 ### R-100 · P1 · Vendor keys: one click on Roll back swapped a live key, and a passing test did not reach the worker — closed 2026-12-11
 
 - **Was:** the console's **Roll back** ran on one click with no confirmation and no message, and only the slot number was shown, so a key changed with nothing on screen to say so (2026-12-10: Tavily slot 1 went back from the November key to the October one by a stray click). **Replace** retired the old key the same way. A key passing **Test** was tried again only by the API process (`keypool.py::clear_aside` is per process); the worker kept skipping it for up to an hour, and rollback and remove did not wake leads waiting on the vendor.
