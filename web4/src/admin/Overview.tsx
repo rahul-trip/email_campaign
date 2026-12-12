@@ -5,10 +5,12 @@ import { client, ok, type Schemas } from "../api/client";
 import { ago, credits, usd, wholeCredits } from "../lib/format";
 import { DICTIONARY } from "../mode/dictionary";
 import { Button, Empty, PageHeader } from "../ui/core";
-import { ChipToggle, Field, Input, Select } from "../ui/form";
+import { ChipToggle, Input } from "../ui/form";
 import { ConfirmDialog } from "../ui/overlay";
 import { A, useGo, useParam } from "./nav";
-import { Gate, KindBadge, KindOptions, Pill, PlanBadge, Problem, Section, Stat, Table, Td, Th, TypedConfirm, When, healthOf, type Kind } from "./kit";
+import { BoardCard } from "./board/BoardCard";
+import { useBoardCounts } from "./board/Board";
+import { Gate, KindBadge, Pill, PlanBadge, Problem, Section, Stat, Table, Td, Th, TypedConfirm, When, healthOf } from "./kit";
 import { poll } from "../lib/poll";
 
 /** How long, as people say it. */
@@ -18,20 +20,22 @@ const ATTENTION = { credit_request: "Asked for more credits", access_ending: "Ac
 export function OverviewPage() {
   const overview = useQuery({ queryKey: ["admin", "overview"], queryFn: () => ok(client.GET("/api/admin/overview")), ...poll.lists });
   const customers = useQuery({ queryKey: ["admin", "customers", "overview"], queryFn: () => ok(client.GET("/api/admin/customers", { params: { query: {} } })), ...poll.lists });
-  const requests = useQuery({ queryKey: ["admin", "workspace-requests"], queryFn: () => ok(client.GET("/api/admin/workspace-requests")), ...poll.lists });
+  const counts = useBoardCounts();
   const updated = overview.dataUpdatedAt ? new Date(overview.dataUpdatedAt).toISOString() : null;
   return (
     <>
       <PageHeader title="Overview" actions={updated && <span className="text-small text-muted">Updated {ago(updated)}</span>} />
       <Gate query={overview} rows={6}>
         {(o) => {
-          const attention = o.attention.filter((a) => a.kind !== "workspace_request");
-          const waiting = attention.length + (requests.data?.length ?? 0);
+          // Requests for credits and for a new workspace are on the notice board now.
+          const attention = o.attention.filter((a) => a.kind !== "workspace_request" && a.kind !== "credit_request");
+          const waiting = attention.length + (counts.data?.people_waiting ?? 0);
           return (
             <div className="space-y-6">
+              <BoardCard />
               <Section title="Needs attention">
                 {attention.length === 0 ? (
-                  <p className="text-body text-muted">Nothing needs you. Credit requests, access that is about to end and mailbox problems show here.</p>
+                  <p className="text-body text-muted">Nothing needs you. Access that is about to end and mailbox problems show here; requests are on the notice board.</p>
                 ) : (
                   <ul className="divide-y divide-line">
                     {attention.map((a, i) => (
@@ -52,8 +56,6 @@ export function OverviewPage() {
               </Section>
               <EngineCard part="status" />
               <WorkerCard worker={o.worker} />
-              <RequestsCard requests={requests.data ?? []} />
-              <NoticeBoard />
               <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
                 <Stat label="Active workspaces" value={o.customers} hint={`${DICTIONARY.job.name} ${o.job_seekers ?? 0} · ${DICTIONARY.customer.name} ${o.sellers ?? 0}${o.expiring ? ` · ${o.expiring} end within 7 days` : ""}`} tone={o.expiring ? "attention" : undefined} />
                 {/* The server counts drafts made and credits used this month; it keeps no count of approvals today or of credits granted. */}
@@ -329,42 +331,6 @@ function WorkspacesTable({ rows }: { rows: WsRow[] }) {
   );
 }
 
-/** Internal platform issues, newest first. The worker, vendor caps and the lists below have their own cards. */
-function NoticeBoard() {
-  const queryClient = useQueryClient();
-  const board = useQuery({ queryKey: ["admin", "notice-board"], queryFn: () => ok(client.GET("/api/admin/notice-board")), ...poll.lists });
-  const dismiss = useMutation({
-    mutationFn: (id: string) => ok(client.POST("/api/admin/notice-board/{notice_id}/dismiss", { params: { path: { notice_id: id } } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "notice-board"] }),
-  });
-  const notices = board.data ?? [];
-  return (
-    <Section title="Notice board" subtitle="Problems inside the platform. Worker and vendor limits are on their own cards." actions={notices.length > 0 && <Pill tone="attention">{notices.length}</Pill>}>
-      {board.isError ? (
-        <p className="text-body text-muted">Not known right now.</p>
-      ) : notices.length === 0 ? (
-        <p className="text-body text-muted">Nothing needs attention.</p>
-      ) : (
-        <ul className="divide-y divide-line">
-          {notices.map((n) => (
-            <li key={n.id} className="flex items-start justify-between gap-3 py-2.5">
-              <span className="min-w-0">
-                <span className="block text-body">{n.title}</span>
-                <span className="block text-small text-muted">{n.advice}</span>
-                <span className="tnum block text-small text-muted">
-                  {n.count} {n.count === 1 ? "time" : "times"} · first <When iso={n.first_at} time /> · last <When iso={n.last_at} time />
-                </span>
-              </span>
-              <Button variant="secondary" busy={dismiss.isPending && dismiss.variables === n.id} onClick={() => dismiss.mutate(n.id)}>Dismiss</Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Problem error={dismiss.error} className="mt-2" />
-    </Section>
-  );
-}
-
 function WorkerCard({ worker: w }: { worker: Schemas["WorkerOut"] }) {
   const slow = w.oldest_queued_seconds !== null && w.oldest_queued_seconds > 600;
   const late = (w.overdue_ticks ?? 0) > 0;
@@ -425,70 +391,6 @@ function CapsCard() {
 }
 
 /** People whose workspace was deleted and who asked for a new one. Shown only when there are some. */
-function RequestsCard({ requests }: { requests: Schemas["WorkspaceRequestOut"][] }) {
-  if (!requests.length) return null;
-  return (
-    <Section title="Asked for a new workspace" subtitle="Their workspace was deleted. Approving makes a new, empty workspace with them as its admin.">
-      <ul className="divide-y divide-line">
-        {requests.map((r) => (
-          <RequestRow key={r.user_id} r={r} />
-        ))}
-      </ul>
-    </Section>
-  );
-}
-
-function RequestRow({ r }: { r: Schemas["WorkspaceRequestOut"] }) {
-  const queryClient = useQueryClient();
-  const [name, setName] = useState(r.name);
-  const [kind, setKind] = useState<Kind | "">(r.kind ?? "");
-  const [dismissing, setDismissing] = useState(false);
-  const done = () => void queryClient.invalidateQueries({ queryKey: ["admin"] });
-  const path = { params: { path: { user_id: r.user_id } } };
-  const approve = useMutation({
-    mutationFn: (chosen: Kind) => ok(client.POST("/api/admin/workspace-requests/{user_id}/approve", { ...path, body: { name: name.trim(), website: chosen === "seller" ? r.website : "", kind: chosen } })),
-    onSuccess: done,
-  });
-  const dismiss = useMutation({
-    mutationFn: () => ok(client.POST("/api/admin/workspace-requests/{user_id}/dismiss", path)),
-    onSuccess: () => {
-      setDismissing(false);
-      done();
-    },
-  });
-  return (
-    <li className="space-y-2 py-3">
-      <div className="text-body">
-        <strong>{r.email}</strong> <span className="text-muted"><When iso={r.created_at} /></span>
-        {r.note && <span className="block text-small text-muted">“{r.note}”</span>}
-      </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="Workspace name" className="w-64">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        <Field label="Kind">
-          {(p) => (
-            <Select {...p} value={kind} onChange={(e) => setKind(e.target.value as Kind | "")}>
-              {!kind && <option value="">Choose…</option>}
-              <KindOptions />
-            </Select>
-          )}
-        </Field>
-        <Button variant="primary" busy={approve.isPending} disabled={!name.trim() || !kind} onClick={() => kind && approve.mutate(kind)}>
-          Make the workspace
-        </Button>
-        <Button variant="secondary" onClick={() => setDismissing(true)}>
-          Dismiss
-        </Button>
-      </div>
-      <p className="text-small text-muted">{r.kind ? "The kind comes from their request or their last workspace. It cannot be changed later." : "Ask them which kind they need. It cannot be changed later."}</p>
-      <Problem error={approve.error} />
-      <ConfirmDialog open={dismissing} title={`Dismiss ${r.email}'s request?`} confirmLabel="Dismiss" danger busy={dismiss.isPending} onCancel={() => setDismissing(false)} onConfirm={() => dismiss.mutate()}>
-        No workspace is made. They can ask again.
-        <Problem error={dismiss.error} className="mt-2" />
-      </ConfirmDialog>
-    </li>
-  );
-}
-
 const pct = (rate: number | null) => (rate == null ? "—" : `${Math.round(rate * 100)}%`);
 
 function Bar({ share, label }: { share: number; label: string }) {

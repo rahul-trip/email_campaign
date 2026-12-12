@@ -10,6 +10,7 @@ import { ProfileMeTab, SecurityTab } from "./settings/Account";
 import { ChatAppsTab, TokensTab } from "./settings/ChatApps";
 import { LimitsTab } from "./settings/Limits";
 import { MailboxesTab } from "./settings/Mailboxes";
+import { MessagesTab } from "./settings/Messages";
 import { SettingsLayout, TABS, firstTab, visibleItems, type Tab } from "./settings/nav";
 import { useAdmin } from "./settings/parts";
 import { PlanTab } from "./settings/Plan";
@@ -34,6 +35,7 @@ const SUBTITLE: Record<Tab, string | undefined> = {
   tokens: "Personal tokens for tools that cannot sign in.",
   me: "You, and how the app looks for you.",
   security: "Your password and where you are signed in.",
+  messages: undefined, // the tab names itself, with its Ask the team button
 };
 
 export function SettingsPage() {
@@ -81,6 +83,7 @@ export function SettingsPage() {
       {!locked && tab === "tokens" && <TokensTab />}
       {!locked && tab === "me" && <ProfileMeTab />}
       {!locked && tab === "security" && <SecurityTab />}
+      {!locked && tab === "messages" && <MessagesTab />}
     </SettingsLayout>
   );
 }

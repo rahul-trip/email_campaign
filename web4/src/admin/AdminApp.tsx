@@ -5,12 +5,14 @@
  */
 import { useMutation } from "@tanstack/react-query";
 import { Outlet, RouterProvider, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { Activity, ArrowLeft, BarChart3, Bot, ClipboardList, Database, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, SlidersHorizontal, UserCog, Users } from "lucide-react";
+import { Activity, ArrowLeft, BarChart3, Bot, ClipboardList, Database, KeyRound, LayoutDashboard, LogOut, Megaphone, Settings, ShieldCheck, SlidersHorizontal, UserCog, Users } from "lucide-react";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { SIGNED_OUT, actIn, client } from "../api/client";
 import { Bell } from "../app/Bell";
 import { go, useMe } from "../app/session";
 import { Button, Empty } from "../ui/core";
+import { LogoMark } from "../ui/Logo";
+import { NoticeBoardPage, useBoardCounts } from "./board/Board";
 import { ActivityPage } from "./activity/ActivityPage";
 import { AdminSettingsPage } from "./AdminSettings";
 import { AuditPage } from "./Audit";
@@ -37,6 +39,7 @@ const GROUPS = [
     label: "Operate",
     items: [
       { to: "/", label: "Overview", icon: LayoutDashboard },
+      { to: "/board", label: "Notice board", icon: Megaphone },
       { to: "/customers", label: "Customers", icon: Users },
       { to: "/users", label: "Users", icon: UserCog },
       { to: "/analytics", label: "Analytics", icon: BarChart3 },
@@ -70,6 +73,8 @@ function Layout() {
   const groups = GROUPS.map((g) => ({ label: g.label, items: g.items as readonly { to: string; label: string; icon: typeof Users }[] })).filter((g) => g.items.length);
   const items = groups.flatMap((g) => g.items);
   const [bell, setBell] = useState(false);
+  const counts = useBoardCounts();
+  const waiting = (counts.data?.people_waiting ?? 0) + (counts.data?.platform_open ?? 0);
   return (
     <div className="min-h-screen bg-bg">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-body focus:font-semibold focus:text-ink focus:shadow-3">Skip to the page</a>
@@ -80,7 +85,7 @@ function Layout() {
         </div>
         <header className="flex h-12 items-center gap-3 border-b border-line bg-surface px-4">
           <A to="/" className="flex min-h-8 items-center gap-2 rounded-lg text-heading font-semibold tracking-tight text-ink">
-            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-6" />
+            <LogoMark size={24} />
             Outbound <span className="text-small font-normal text-muted">Admin</span>
           </A>
           <div className="ml-auto flex items-center gap-2 text-body">
@@ -105,6 +110,11 @@ function Layout() {
               {g.items.map(({ to, label, icon: Icon }) => (
                 <A key={to} to={to} activeOptions={{ exact: to === "/" }} className={linkBase} activeProps={{ className: linkActive }}>
                   <Icon className="size-4" aria-hidden /> {label}
+                  {to === "/board" && waiting > 0 && (
+                    <span className="tnum ml-auto rounded-full bg-primary px-1.5 text-label font-semibold text-primary-ink" aria-label={`${waiting} open`}>
+                      {waiting}
+                    </span>
+                  )}
                 </A>
               ))}
             </div>
@@ -146,6 +156,7 @@ const page = (path: string, component: () => React.JSX.Element) => createRoute({
 
 const tree = root.addChildren([
   page("/", OverviewPage),
+  page("/board", NoticeBoardPage),
   page("/customers", CustomersPage),
   page("/customers/$id", CustomerPage),
   page("/users", UsersPage),

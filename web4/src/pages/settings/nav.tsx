@@ -4,13 +4,14 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { client, ok } from "../../api/client";
 import { recordNudge, useChatAppsNew } from "../../lib/chatApps";
+import { useMyConversations } from "../../lib/conversations";
 import { cx } from "../../lib/cx";
 import { useMode } from "../../mode/ModeContext";
 import { PageHeader } from "../../ui/core";
 import { NewChip } from "../../ui/NewChip";
 import { useAdmin } from "./parts";
 
-export const TABS = ["setup", "sender", "mailboxes", "limits", "team", "plan", "chat", "webhook", "tokens", "me", "security"] as const;
+export const TABS = ["setup", "sender", "mailboxes", "limits", "team", "plan", "chat", "webhook", "tokens", "me", "security", "messages"] as const;
 export type Tab = (typeof TABS)[number];
 export type Place = Tab | "dnc" | "policies";
 
@@ -53,6 +54,7 @@ const GROUPS: Group[] = [
     items: [
       { place: "me", label: "Name & look" },
       { place: "security", label: "Password & sessions" },
+      { place: "messages", label: "Messages" },
     ],
   },
 ];
@@ -77,6 +79,8 @@ export function SettingsLayout({ active, title = "Settings", subtitle, children 
   const { mode } = useMode();
   const groups = visibleItems(admin, settings.data?.country_rules === "on");
   const chatNew = useChatAppsNew();
+  // Answers from the team the person has not closed: the Messages badge.
+  const answered = (useMyConversations().data ?? []).filter((c) => c.status === "answered").length;
   // A job seeker is the sender: the section is about them, as its own page says.
   const labelOf = (item: Item) => (item.place === "sender" ? (mode === "job" ? "Your profile" : "Your company") : item.label);
   return (
@@ -107,10 +111,15 @@ export function SettingsLayout({ active, title = "Settings", subtitle, children 
                             search={{ tab: item.place }}
                             aria-current={on ? "page" : undefined}
                             onClick={item.place === "chat" && chatNew ? () => recordNudge("settings_tab") : undefined}
-                            className={cx(cls, item.place === "chat" && chatNew && "justify-between gap-2")}
+                            className={cx(cls, ((item.place === "chat" && chatNew) || (item.place === "messages" && answered > 0)) && "justify-between gap-2")}
                           >
                             {labelOf(item)}
                             {item.place === "chat" && chatNew && <NewChip />}
+                            {item.place === "messages" && answered > 0 && (
+                              <span className="tnum ml-auto rounded-full bg-primary px-1.5 text-label font-semibold text-primary-ink" aria-label={`${answered} answered`}>
+                                {answered}
+                              </span>
+                            )}
                           </Link>
                         )}
                       </li>

@@ -8,6 +8,8 @@ import { useActiveRun, useEngine } from "../lib/engine";
 import { shortDay } from "../lib/format";
 import { setupDone, useSetup } from "../lib/setup";
 import { useUsage } from "../lib/usage";
+import { askedOn, threadSearch, useMyRequest } from "../lib/conversations";
+import { AskMoreTime } from "../pages/settings/requests";
 import { useMode } from "../mode/ModeContext";
 import { buttonClass, Button } from "../ui/core";
 import { go, isViewing, rememberWorkspace, useCurrent, useIsAdmin } from "./session";
@@ -80,6 +82,19 @@ export function Banner({ gated = false }: { gated?: boolean }) {
   const onSetupCheck = /\/settings\/?$/.test(pathname);
   const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => ok(client.GET("/api/settings/workspace")) });
   const [dismissed, setDismissed] = useState(readDismissed);
+  // More time: asked from the banner itself; once asked, the banner says so and links to the answer.
+  const moreTime = useMyRequest("more_time");
+  const [askingTime, setAskingTime] = useState(false);
+  const timeAction = (variant: "button" | "link") =>
+    viewing ? undefined : moreTime.request ? (
+      <Link to="/settings" search={threadSearch(moreTime.request.id) as never} className={link}>
+        You asked for more time on {askedOn(moreTime.request.created_at)} · {moreTime.request.status === "answered" ? "Read the reply" : "Waiting"}
+      </Link>
+    ) : moreTime.loading ? undefined : (
+      <button type="button" onClick={() => setAskingTime(true)} className={variant === "button" ? buttonClass("secondary", "sm") : link}>
+        Ask for more time
+      </button>
+    );
   const queryClient = useQueryClient();
   const start = useMutation({
     mutationFn: () => ok(client.POST("/api/engine/start")),
@@ -124,7 +139,7 @@ export function Banner({ gated = false }: { gated?: boolean }) {
       tone: "attention-line",
       icon: Lock,
       text: `Your access ended${u.access_until ? ` on ${shortDay(u.access_until)}` : ""}. You can read everything, but nothing new is found or written.`,
-      action: plan("button"),
+      action: timeAction("button") ?? plan("button"),
     });
 
   if (!engine.loading && !engine.running && !onSearches) {
@@ -171,7 +186,7 @@ export function Banner({ gated = false }: { gated?: boolean }) {
         tone: "attention",
         icon: Clock,
         text: `Your access ends in ${days === 1 ? "1 day" : `${days} days`}, on ${shortDay(u.access_until)}.`,
-        action: plan("link"),
+        action: timeAction("link") ?? plan("link"),
       });
     }
   }
@@ -245,6 +260,7 @@ export function Banner({ gated = false }: { gated?: boolean }) {
       {shown.map((item) => (
         <Bar key={item.key} item={item} />
       ))}
+      <AskMoreTime open={askingTime} onClose={() => setAskingTime(false)} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /** Settings → Plan & credits: the plan, its AI credits and where they went, asking for more, allowances and access. */
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CircleAlert, CircleCheck, Lock } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -12,9 +12,11 @@ import { A, count } from "../../mode/dictionary";
 import { Block, Button, ErrorState } from "../../ui/core";
 import { Field, Input } from "../../ui/form";
 import { Notice } from "../../ui/Notice";
-import { useToast } from "../../ui/overlay";
 import { cx } from "../../lib/cx";
 import { Panel, Problem, Rows, useViewing } from "./parts";
+import { AskMoreTime, RequestLine } from "./requests";
+import { useToast } from "../../ui/overlay";
+import { useMyRequest } from "../../lib/conversations";
 
 type Usage = Schemas["UsageOut"];
 const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -148,6 +150,7 @@ function Plan({ usage, canAsk }: { usage: Usage; canAsk: boolean }) {
 
       <Panel title="Access">
         <AccessLine usage={usage} />
+        <AskForTime usage={usage} canAsk={canAsk} />
       </Panel>
 
       {usage.grants.length > 0 && (
@@ -168,46 +171,80 @@ function Plan({ usage, canAsk }: { usage: Usage; canAsk: boolean }) {
   );
 }
 
-/** Asking works for admins and members, also once access has ended (the server reads it as a read). */
+/**
+ * Asking works for admins and members, also once access has ended (the server reads it as a read).
+ * One request waits at a time: while it waits, its line shows here and the button is off.
+ */
 function AskForCredits({ out }: { out: boolean }) {
-  const toast = useToast();
+  const { request } = useMyRequest("credits");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const wanted = amount.trim() === "" ? null : Math.max(1, Math.round(Number(amount)));
   const ready = !!wanted || note.trim() !== "";
+  const waiting = request?.status === "waiting";
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  // The credit route keeps its audit row and the staff's email, and also opens the conversation.
   const ask = useMutation({
-    mutationFn: () => ok(client.POST("/api/usage/request-credits", { body: { amount: wanted, note } })),
+    mutationFn: () => ok(client.POST("/api/usage/request-credits", { body: { amount: wanted, note: note.trim() } })),
     onSuccess: () => {
-      toast({ message: "Sent. The team will get back to you." });
+      toast({ message: "Sent. The team answers in Settings → Messages." });
       setAmount("");
       setNote("");
+      void queryClient.invalidateQueries({ queryKey: ["my-conversations"] });
     },
   });
   return (
-    <Panel title="Ask for more credits" className={cx(out && "border-error")}>
-      <form
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (ready) ask.mutate();
-        }}
-      >
-        <Field label="How many" hint="Leave blank if unsure." className="max-w-56">
-          {(p) => <Input {...p} type="number" inputMode="numeric" min={1} placeholder="1,000" value={amount} onChange={(e) => setAmount(e.target.value)} />}
-        </Field>
-        <Field label="Note" hint="What you plan to run, or by when.">
-          {(p) => <Input {...p} maxLength={500} placeholder="Launching a second campaign next week" value={note} onChange={(e) => setNote(e.target.value)} />}
-        </Field>
-        <Problem error={ask.error} />
+    <Panel title="Ask for more credits" className={cx(out && !waiting && "border-error")}>
+      {request && <RequestLine request={request} className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line pb-4 text-body text-ink" />}
+      {waiting ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="primary" busy={ask.isPending} disabled={!ready} disabledReason="Fill in the request first.">
-            Send request
+          <Button variant="secondary" disabled disabledReason="One request at a time. Add to it in Messages.">
+            Ask for more credits
           </Button>
-          {!ready && <span className="text-small text-muted">Add an amount or a note.</span>}
+          <span className="text-small text-muted">One request at a time. Add to it in Messages.</span>
         </div>
-        <p className="text-small text-muted">The Outbound team reads every request. Members can ask too.</p>
-      </form>
+      ) : (
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (ready) ask.mutate();
+          }}
+        >
+          <Field label="How many" hint="Leave blank if unsure." className="max-w-56">
+            {(p) => <Input {...p} type="number" inputMode="numeric" min={1} placeholder="1,000" value={amount} onChange={(e) => setAmount(e.target.value)} />}
+          </Field>
+          <Field label="Note" hint="What you plan to run, or by when.">
+            {(p) => <Input {...p} maxLength={500} placeholder="Launching a second campaign next week" value={note} onChange={(e) => setNote(e.target.value)} />}
+          </Field>
+          <Problem error={ask.error} />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" variant="primary" busy={ask.isPending} disabled={!ready} disabledReason="Fill in the request first.">
+              Send request
+            </Button>
+            {!ready && <span className="text-small text-muted">Add an amount or a note.</span>}
+          </div>
+          <p className="text-small text-muted">The Outbound team reads every request and answers in Messages. Members can ask too.</p>
+        </form>
+      )}
     </Panel>
+  );
+}
+
+/** More time: the waiting request's line, or the button that asks (when access has an end). */
+function AskForTime({ usage, canAsk }: { usage: Usage; canAsk: boolean }) {
+  const { request } = useMyRequest("more_time");
+  const [asking, setAsking] = useState(false);
+  if (request) return <RequestLine request={request} className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-4 text-body text-ink" />;
+  if (!canAsk || (usage.access === "full" && !usage.access_until)) return null;
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <Button variant="secondary" onClick={() => setAsking(true)}>
+        Ask for more time
+      </Button>
+      <AskMoreTime open={asking} onClose={() => setAsking(false)} />
+    </div>
   );
 }
 
@@ -257,7 +294,7 @@ function AccessLine({ usage }: { usage: Usage }) {
     return line(
       <CircleAlert className="size-5 shrink-0 text-error" aria-hidden />,
       usage.access_until ? `Read-only since ${shortDay(usage.access_until)}` : "Read-only",
-      "Everything is kept. Ask for an extension above.",
+      "Everything is kept. Ask for more time below.",
     );
   return line(<Lock className="size-5 shrink-0 text-muted" aria-hidden />, "Locked", "Nobody can use this workspace until Outbound opens it again.");
 }
